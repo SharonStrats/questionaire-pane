@@ -68,7 +68,7 @@
     "eslint": "^10.0.1",
     "globals": "^17.1.0",
     "happy-dom": "^21.0.4",
-    "solidos-toolkit": "dev",
+    "solidos-toolkit": "^1.0.0-dev.bd52034e7c9ce7579c91671dc1676c80717c4120",
     "typescript": "^5.9.3"
   },
   "dependencies": {
