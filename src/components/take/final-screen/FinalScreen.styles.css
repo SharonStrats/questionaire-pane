@@ -229,6 +229,10 @@
   background: #fff;
 }
 
+.questionaire-pane-take-final-screen-deck-item:disabled {
+  cursor: default;
+}
+
 .questionaire-pane-take-final-screen-retry {
   display: flex;
   align-items: center;
@@ -382,7 +386,8 @@
   text-transform: uppercase;
 }
 
-.questionaire-pane-take-final-screen-answer-comparison p {
+.questionaire-pane-take-final-screen-answer-comparison p,
+.questionaire-pane-take-final-screen-answer-lines {
   margin: 16px 0 0;
   color: #4a5873;
   font-size: 11px;
@@ -391,11 +396,20 @@
   overflow-wrap: anywhere;
 }
 
+.questionaire-pane-take-final-screen-answer-lines {
+  padding: 0 0 0 18px;
+}
+
+.questionaire-pane-take-final-screen-answer-lines li + li {
+  margin-top: 6px;
+}
+
 .questionaire-pane-take-final-screen-answer-comparison .questionaire-pane-take-final-screen-correct-answer {
   background: #effaf7;
 }
 
-.questionaire-pane-take-final-screen-correct-answer p {
+.questionaire-pane-take-final-screen-correct-answer p,
+.questionaire-pane-take-final-screen-correct-answer .questionaire-pane-take-final-screen-answer-lines {
   color: #07866c;
 }
 
@@ -617,6 +631,11 @@
 
 .questionaire-pane-take-final-screen-correct-answer {
   color: #047857 !important;
+}
+
+.questionaire-pane-take-final-screen-review-item .questionaire-pane-take-final-screen-answer-lines {
+  margin: 4px 0 0;
+  padding-left: 18px;
 }
 
 .questionaire-pane-take-final-screen-explanation-button {

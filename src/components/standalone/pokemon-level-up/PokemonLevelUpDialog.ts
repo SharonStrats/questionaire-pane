@@ -128,8 +128,10 @@ export default class PokemonLevelUpDialog extends DialogComponent<PokemonProgres
               <solid-ui-button variant="secondary" ?disabled=${this.saving}
                 aria-label=${`Choose ${option.pokemon}`}
                 @click=${() => void this.choose(option.pokedexId)}>
-                <img src=${pokemonSpriteUrl(option.pokedexId)} alt="" width="96" height="96">
-                <span>${option.pokemon}</span>
+                <span class="pokemon-choice-content">
+                  <img src=${pokemonSpriteUrl(option.pokedexId)} alt="" width="96" height="96">
+                  <span>${option.pokemon}</span>
+                </span>
               </solid-ui-button>
             `)}
           </div>

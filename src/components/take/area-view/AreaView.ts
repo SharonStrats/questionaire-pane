@@ -340,6 +340,9 @@ export default class QuestionairePaneTakeQuestionAreaView extends WebComponent {
         <div class="questionaire-pane-take-question-area-view-card">
           <div class="questionaire-pane-take-question-area-view-progress">
             Question ${this.activeQuestionIndex + 1} of ${questions.length}
+            <div class="questionaire-pane-take-question-area-view-progress-track" aria-hidden="true">
+              <span style="width: ${((this.activeQuestionIndex + 1) / questions.length) * 100}%"></span>
+            </div>
           </div>
           ${image
             ? html`
@@ -393,7 +396,7 @@ export default class QuestionairePaneTakeQuestionAreaView extends WebComponent {
               @click=${() => this.goNext(questions)}
               ?disabled=${isLastQuestion && !answerComplete}
             >
-              ${isLastQuestion ? 'Finished' : 'Next'}
+              ${isLastQuestion ? 'Submit' : 'Next'}
             </button>
           </div>
         </div>

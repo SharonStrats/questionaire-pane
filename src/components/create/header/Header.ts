@@ -25,7 +25,7 @@ import '~icons/lucide/star'
 import '~icons/lucide/share-2'
 import '~icons/lucide/info'
 import '~icons/lucide/file-up'
-import QuestionnaireShareDialog from '../../standalone/questionnaire-share/QuestionnaireShareDialog'
+import QuestionnaireAccessControlModal from '../../standalone/questionnaire-access-control/AccessControlModal'
 
 function isNamedNode (term: unknown): term is NamedNode {
   return Boolean(
@@ -364,9 +364,9 @@ export default class QuestionairePaneCreateHeader extends WebComponent {
       if (solidLogicSingleton.store !== store) {
         throw new Error('This host does not expose its access-control service to the questionnaire.')
       }
-      showDialog<QuestionnaireShareDialog>(QuestionnaireShareDialog, {
+      showDialog<QuestionnaireAccessControlModal>(QuestionnaireAccessControlModal, {
         props: {
-          subjectUri: resource.uri,
+          resources: [{ uri: resource.uri, type: 'questionnaire', label: resource.label }],
           store
         }
       })

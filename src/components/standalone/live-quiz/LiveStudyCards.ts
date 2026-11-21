@@ -13,6 +13,7 @@ export interface LiveStudyCard {
 @customElement('questionaire-live-study-cards')
 export default class LiveStudyCards extends WebComponent {
   @property({ type: String }) accessor endpoint = ''
+  @property({ type: String }) accessor ticketEndpoint = ''
   @property({ type: String }) accessor deckUri = ''
   @property({ type: String }) accessor title = 'Study cards'
   @property({ attribute: false }) accessor cards: LiveStudyCard[] = []
@@ -38,7 +39,10 @@ export default class LiveStudyCards extends WebComponent {
   private async connect (): Promise<boolean> {
     if (!this.endpoint.trim()) { this.error = 'Enter the realtime game endpoint.'; return false }
     this.client?.disconnect()
-    this.client = new LiveQuizClient({ endpoint: this.endpoint })
+    this.client = new LiveQuizClient({
+      endpoint: this.endpoint,
+      ticketEndpoint: this.ticketEndpoint || undefined
+    })
     this.removeState = this.client.onState(state => {
       if (state.currentQuestionIndex !== this.state?.currentQuestionIndex) this.submitted = null
       this.state = state

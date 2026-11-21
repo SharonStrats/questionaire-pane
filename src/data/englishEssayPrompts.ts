@@ -6,6 +6,8 @@ export interface EnglishEssayPrompt {
   prompt: string
   suggestedWordRange: string
   suggestedMinutes: string
+  requiresSourceText: boolean
+  readingId?: 'the-open-window' | 'the-telltale-heart'
 }
 
 const prompt = (category: EnglishEssayCategory, number: number, text: string): EnglishEssayPrompt => ({
@@ -13,7 +15,11 @@ const prompt = (category: EnglishEssayCategory, number: number, text: string): E
   category,
   prompt: text,
   suggestedWordRange: '400–700 words',
-  suggestedMinutes: '30–45 minutes'
+  suggestedMinutes: '30–45 minutes',
+  requiresSourceText: category === 'analytical',
+  readingId: category !== 'analytical'
+    ? undefined
+    : [3, 4, 6, 8].includes(number) ? 'the-telltale-heart' : 'the-open-window'
 })
 
 export const englishEssayPrompts: EnglishEssayPrompt[] = [

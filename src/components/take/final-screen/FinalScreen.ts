@@ -4,7 +4,7 @@ import { customElement, WebComponent } from 'solid-ui'
 import type { LiveStore, NamedNode } from 'rdflib'
 import styles from './FinalScreen.styles.css'
 import { questionairePredicates } from '../../../service/predicates'
-import { formatReviewAnswer } from '../../../service/answerFormatting'
+import { formatReviewAnswerLines } from '../../../service/answerFormatting'
 import { readQuestionValue, readQuestionValues } from '../../../service/questionAccessors'
 import type { QuestionaireQuestionSummary } from '../../../service/questionQueries'
 import type { QuestionaireQuestionScore } from '../../../service/questionScoring'
@@ -102,6 +102,15 @@ export default class QuestionairePaneTakeFinalScreen extends WebComponent {
   }
 
   private getReviewScores (): QuestionaireQuestionScore[] {
+    if (this.questionSummaries.length === 0) return this.questionScores.filter(score => this.needsReview(score))
+    const scoresByUri = new Map(this.questionScores.map(score => [score.questionUri, score]))
+    return this.questionSummaries
+      .map(summary => scoresByUri.get(summary.question.uri))
+      .filter((score): score is QuestionaireQuestionScore => Boolean(score))
+      .filter(score => this.needsReview(score))
+  }
+
+  private getAllScores (): QuestionaireQuestionScore[] {
     if (this.questionSummaries.length === 0) return this.questionScores
     const scoresByUri = new Map(this.questionScores.map(score => [score.questionUri, score]))
     return this.questionSummaries
@@ -109,10 +118,19 @@ export default class QuestionairePaneTakeFinalScreen extends WebComponent {
       .filter((score): score is QuestionaireQuestionScore => Boolean(score))
   }
 
+  private renderAnswerLines (answers: string[]) {
+    return html`
+      <ul class="questionaire-pane-take-final-screen-answer-lines">
+        ${answers.map(answer => html`<li>${answer}</li>`)}
+      </ul>
+    `
+  }
+
   private renderReviewDeck () {
-    const scores = this.getReviewScores()
-    const currentIndex = Math.min(this.activeReviewIndex, scores.length - 1)
-    const score = scores[currentIndex]
+    const reviewScores = this.getReviewScores()
+    const allScores = this.getAllScores()
+    const currentIndex = Math.min(this.activeReviewIndex, reviewScores.length - 1)
+    const score = reviewScores[currentIndex]
     const summary = this.questionSummaries.find(item => item.question.uri === score.questionUri)
     const correctAnswers = summary ? this.getCorrectAnswers(summary.question, score) : []
     const explanation = summary && this.store
@@ -121,8 +139,9 @@ export default class QuestionairePaneTakeFinalScreen extends WebComponent {
     const percentage = this.availablePoints > 0
       ? Math.round((this.earnedPoints / this.availablePoints) * 100)
       : 0
-    const reviewCount = scores.filter(item => this.needsReview(item)).length
-    const correctCount = scores.length - reviewCount
+    const reviewCount = allScores.filter(item => this.needsReview(item)).length
+    const correctCount = allScores.length - reviewCount
+    const reviewIndexByUri = new Map(reviewScores.map((item, index) => [item.questionUri, index]))
     const currentNeedsReview = this.needsReview(score)
     const typeLabels = new Map<string, string>([
       [questionairePredicates.question.questionType.multipleChoice.value, 'Multiple choice'],
@@ -135,8 +154,6 @@ export default class QuestionairePaneTakeFinalScreen extends WebComponent {
       [questionairePredicates.question.questionType.confidence.value, 'Confidence']
     ])
     const questionTypeLabel = typeLabels.get(score.questionTypeUri) ?? 'Question'
-    const answerText = formatReviewAnswer(this.answers[score.questionUri] ?? null, score.questionTypeUri)
-
     return html`
       <section class="questionaire-pane-take-final-screen questionaire-pane-take-final-screen--review">
         <header class="questionaire-pane-take-final-screen-topbar">
@@ -178,13 +195,17 @@ export default class QuestionairePaneTakeFinalScreen extends WebComponent {
             <div class="questionaire-pane-take-final-screen-deck">
               <p>Review deck</p>
               <nav aria-label="Choose a question to review">
-                ${scores.map((item, index) => html`
+                ${allScores.map((item, index) => html`
                   <button
                     type="button"
                     class="questionaire-pane-take-final-screen-deck-item ${this.needsReview(item) ? 'is-review' : 'is-correct'}"
                     aria-label="Question ${index + 1}, ${this.needsReview(item) ? 'needs review' : 'correct'}"
-                    aria-current=${index === currentIndex ? 'step' : nothing}
-                    @click=${() => { this.activeReviewIndex = index }}
+                    aria-current=${reviewIndexByUri.get(item.questionUri) === currentIndex ? 'step' : nothing}
+                    ?disabled=${!this.needsReview(item)}
+                    @click=${() => {
+                      const reviewIndex = reviewIndexByUri.get(item.questionUri)
+                      if (reviewIndex !== undefined) this.activeReviewIndex = reviewIndex
+                    }}
                   >${index + 1}</button>
                 `)}
               </nav>
@@ -233,10 +254,10 @@ export default class QuestionairePaneTakeFinalScreen extends WebComponent {
             <div class="questionaire-pane-take-final-screen-progress">
               <div>
                 <span class="questionaire-pane-take-final-screen-progress-label">${currentNeedsReview ? 'Review this' : 'Correct answer'}</span>
-                <span class="questionaire-pane-take-final-screen-progress-count">Card ${currentIndex + 1} of ${scores.length}</span>
+                <span class="questionaire-pane-take-final-screen-progress-count">Card ${currentIndex + 1} of ${reviewScores.length}</span>
               </div>
               <div class="questionaire-pane-take-final-screen-progress-track" aria-hidden="true">
-                <span style="width: ${((currentIndex + 1) / scores.length) * 100}%"></span>
+                <span style="width: ${((currentIndex + 1) / reviewScores.length) * 100}%"></span>
               </div>
             </div>
 
@@ -246,11 +267,11 @@ export default class QuestionairePaneTakeFinalScreen extends WebComponent {
               <div class="questionaire-pane-take-final-screen-answer-comparison">
                 <div>
                   <span>Your answer</span>
-                  <p>${answerText}</p>
+                  ${this.renderAnswerLines(formatReviewAnswerLines(this.answers[score.questionUri] ?? null, score.questionTypeUri))}
                 </div>
                 <div class="questionaire-pane-take-final-screen-correct-answer">
                   <span>Correct answer</span>
-                  <p>${correctAnswers.length ? correctAnswers.join(' · ') : 'See the question instructions.'}</p>
+                    ${this.renderAnswerLines(correctAnswers.length ? correctAnswers : ['See the question instructions.'])}
                 </div>
               </div>
               ${score.evaluation?.feedback
@@ -281,11 +302,11 @@ export default class QuestionairePaneTakeFinalScreen extends WebComponent {
                 ?disabled=${currentIndex === 0}
                 @click=${() => { this.activeReviewIndex = Math.max(0, currentIndex - 1) }}
               >← <span>Previous card</span></button>
-              <span>${currentIndex + 1} / ${scores.length}</span>
+              <span>${currentIndex + 1} / ${reviewScores.length}</span>
               <button
                 type="button"
-                ?disabled=${currentIndex >= scores.length - 1}
-                @click=${() => { this.activeReviewIndex = Math.min(scores.length - 1, currentIndex + 1) }}
+                ?disabled=${currentIndex >= reviewScores.length - 1}
+                @click=${() => { this.activeReviewIndex = Math.min(reviewScores.length - 1, currentIndex + 1) }}
               ><span>Next card</span> →</button>
             </div>
           </div>
@@ -343,7 +364,8 @@ export default class QuestionairePaneTakeFinalScreen extends WebComponent {
                           <span class="questionaire-pane-take-final-screen-review-status">Review</span>
                           <strong>${summary?.title || 'Question'}</strong>
                         </div>
-                        <p><span>Your answer:</span> ${formatReviewAnswer(this.answers[score.questionUri] ?? null, score.questionTypeUri)}</p>
+                        <p><span>Your answer:</span></p>
+                        ${this.renderAnswerLines(formatReviewAnswerLines(this.answers[score.questionUri] ?? null, score.questionTypeUri))}
                         ${score.evaluation?.feedback
                           ? html`<p class="questionaire-pane-take-final-screen-feedback"><span>Grading feedback:</span> ${score.evaluation.feedback}</p>`
                           : nothing}
@@ -353,9 +375,8 @@ export default class QuestionairePaneTakeFinalScreen extends WebComponent {
                               AI score ${score.evaluation.score} of ${score.evaluation.maxScore}
                             </p>`
                           : nothing}
-                        <p class="questionaire-pane-take-final-screen-correct-answer">
-                          <span>Correct answer:</span> ${correctAnswers.length ? correctAnswers.join(' · ') : 'See the question instructions.'}
-                        </p>
+                        <p class="questionaire-pane-take-final-screen-correct-answer"><span>Correct answer:</span></p>
+                        ${this.renderAnswerLines(correctAnswers.length ? correctAnswers : ['See the question instructions.'])}
                         ${explanation
                           ? html`
                               <button

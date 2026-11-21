@@ -18,6 +18,7 @@ export interface EnglishPracticeDraft {
 export interface EnglishPracticeAttempt {
   id: string
   practiceType: EnglishPracticeType
+  grade?: number
   promptId: string
   prompt: string
   response: string
@@ -41,6 +42,10 @@ function validateIdentity (practiceType: EnglishPracticeType, promptId: string):
   if (!['paragraph', 'essay'].includes(practiceType) || !/^[a-z0-9-]+$/.test(promptId)) {
     throw new Error('English practice requires a valid practice type and prompt ID.')
   }
+}
+
+function validGrade (grade: number | undefined): boolean {
+  return grade === undefined || (Number.isInteger(grade) && grade >= 7 && grade <= 12)
 }
 
 function rootFor (document: NamedNode): NamedNode {
@@ -198,6 +203,7 @@ export async function saveEnglishPracticeAttempt (
   const paths = practicePaths(workspaceUrl, attempt.practiceType, attempt.promptId)
   if (!/^[a-zA-Z0-9-]+$/.test(attempt.id) ||
       !Number.isFinite(Date.parse(attempt.createdAt)) ||
+      !validGrade(attempt.grade) ||
       !isEssayFeedback(attempt.feedback)) {
     throw new Error('English practice attempt metadata or feedback is invalid.')
   }
@@ -212,6 +218,7 @@ export async function saveEnglishPracticeAttempt (
       target.add(subject, rdf('type'), quiz('EnglishPracticeAttempt'), paths.attempts)
       target.add(subject, dct('creator'), user, paths.attempts)
       target.add(subject, quiz('practiceType'), literal(attempt.practiceType), paths.attempts)
+      if (attempt.grade !== undefined) target.add(subject, quiz('grade'), literal(String(attempt.grade)), paths.attempts)
       target.add(subject, quiz('promptId'), literal(attempt.promptId), paths.attempts)
       target.add(subject, quiz('prompt'), literal(attempt.prompt), paths.attempts)
       target.add(subject, quiz('response'), literal(attempt.response), paths.attempts)
@@ -242,12 +249,14 @@ export async function loadEnglishPracticeAttempts (
       ? subject.uri.slice(`${document.uri}#attempt-`.length)
       : ''
     const practiceType = requiredLiteral(store, subject, 'practiceType', document)
+    const gradeTerm = store.any(subject, quiz('grade'), undefined, document)
+    const grade = gradeTerm?.termType === 'Literal' ? Number(gradeTerm.value) : undefined
     const promptId = requiredLiteral(store, subject, 'promptId', document)
     const prompt = requiredLiteral(store, subject, 'prompt', document)
     const response = requiredLiteral(store, subject, 'response', document)
     const serializedFeedback = requiredLiteral(store, subject, 'feedback', document)
     const createdAt = requiredLiteral(store, subject, 'createdAt', document)
-    if (!isEnglishPracticeType(practiceType)) throw new Error('Invalid English practice type.')
+    if (!isEnglishPracticeType(practiceType) || !validGrade(grade)) throw new Error('Invalid English practice metadata.')
     validateIdentity(practiceType, promptId)
     if (!/^[a-zA-Z0-9-]+$/.test(id) || !Number.isFinite(Date.parse(createdAt))) {
       throw new Error('Invalid English practice attempt metadata.')
@@ -261,6 +270,7 @@ export async function loadEnglishPracticeAttempts (
     if (!isEssayFeedback(feedback)) throw new Error(`Invalid saved feedback for English practice attempt ${id}.`)
     return {
       id, practiceType, promptId,
+      ...(grade === undefined ? {} : { grade }),
       prompt, response, feedback, createdAt
     }
   })

@@ -8,15 +8,19 @@ import {
   discoverSharedQuestionnaires,
   loadStoredQuestionnaireUris,
   loadStoredStudyDeckUris,
+  loadQuestionnaireMetrics,
+  loadResource,
   loadTypeIndexes,
   ownPublishedQuestionnaires,
   publishedQuestionnaireForTake,
   questionnairesInWorkspace,
+  sendQuestionnaireAccessRequestNotification,
   sendQuestionnaireShareNotification,
   sendStudyDeckShareNotification,
   storeSharedQuestionnaire,
   storeSharedStudyDeck
 } from './library'
+import { questionairePredicates } from '../service/predicates'
 
 const solid = (name: string) => sym(`http://www.w3.org/ns/solid/terms#${name}`)
 const rdf = Namespace('http://www.w3.org/1999/02/22-rdf-syntax-ns#')
@@ -24,6 +28,41 @@ const ldp = Namespace('http://www.w3.org/ns/ldp#')
 const quiz = Namespace('https://sharonstrats.github.io/solidnext-vocab/vocab/quiz#')
 
 describe('type-index questionnaire registrations', () => {
+  it('deduplicates concurrent resource reads without sharing across fetchers', async () => {
+    const store = graph() as any
+    const resource = sym('https://pod.example/profile/card')
+    let resolveFirst!: () => void
+    const firstFetcher = { load: vi.fn(() => new Promise<void>(resolve => { resolveFirst = resolve })) }
+    store.fetcher = firstFetcher
+
+    const first = loadResource(store, resource)
+    const second = loadResource(store, resource)
+    expect(firstFetcher.load).toHaveBeenCalledTimes(1)
+
+    const secondFetcher = { load: vi.fn().mockResolvedValue(undefined) }
+    store.fetcher = secondFetcher
+    const accountScoped = loadResource(store, resource)
+    expect(secondFetcher.load).toHaveBeenCalledTimes(1)
+
+    resolveFirst()
+    await Promise.all([first, second, accountScoped])
+  })
+
+  it('counts questionnaire questions without loading every question document', async () => {
+    const store = graph() as any
+    const subject = sym('https://pod.example/questionnaires/science/index.ttl#this')
+    const firstQuestion = sym('https://pod.example/questionnaires/science/questions/1.ttl#this')
+    const secondQuestion = sym('https://pod.example/questionnaires/science/questions/2.ttl#this')
+    store.add(st(subject, questionairePredicates.questionnaire.question, firstQuestion, subject.doc()))
+    store.add(st(subject, questionairePredicates.questionnaire.question, secondQuestion, subject.doc()))
+    store.fetcher = { load: vi.fn().mockResolvedValue(undefined) }
+
+    await expect(loadQuestionnaireMetrics(store, subject)).resolves.toEqual({ questionCount: 2 })
+    expect(store.fetcher.load).toHaveBeenCalledWith(subject.doc())
+    expect(store.fetcher.load).not.toHaveBeenCalledWith(firstQuestion.doc())
+    expect(store.fetcher.load).not.toHaveBeenCalledWith(secondQuestion.doc())
+  })
+
   it('reports registrations independently for public and private indexes', async () => {
     const store = graph() as any
     const me = sym('https://pod.example/profile/card#me')
@@ -308,6 +347,32 @@ describe('questionnaire Pod crawling', () => {
       expect(entries).toHaveLength(1)
       expect(entries[0].unavailableReason).toContain('no longer available')
       expect(entries[0].notification).toEqual(notification)
+    })
+
+    it('posts an access-request notification to the configured administrator inbox', async () => {
+      const store = graph() as any
+      const sender = sym('https://sender.example/profile/card#me')
+      const recipient = sym('https://recipient.example/profile/card#me')
+      const inbox = sym('https://recipient.example/inbox/')
+      const webOperation = vi.fn().mockResolvedValue(new Response('', { status: 201 }))
+
+      store.add(st(recipient, ldp('inbox'), inbox, recipient.doc()))
+      store.fetcher = { load: vi.fn().mockResolvedValue(undefined), webOperation }
+
+      await sendQuestionnaireAccessRequestNotification(
+        store,
+        sender,
+        recipient,
+        'grade-9-chemistry',
+        'Grade 9 Chemistry Quizzes'
+      )
+
+      expect(webOperation).toHaveBeenCalledWith('POST', inbox.uri, expect.objectContaining({
+        contentType: 'text/turtle',
+        data: expect.stringContaining('quiz:QuestionnaireAccessRequest')
+      }))
+      expect(webOperation.mock.calls[0][2].data).toContain(sender.uri)
+      expect(webOperation.mock.calls[0][2].data).toContain('Grade 9 Chemistry Quizzes')
     })
 
     it('posts a Turtle share record to the recipient inbox', async () => {

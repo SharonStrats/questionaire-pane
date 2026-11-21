@@ -86,3 +86,14 @@
   width: 14px;
   height: 14px;
 }
+
+@media (max-width: 620px) {
+  .questionaire-pane-create-question-header {
+    gap: 12px;
+    padding: 18px 16px 14px;
+  }
+
+  .questionaire-pane-create-question-header-badge-row {
+    gap: 8px;
+  }
+}

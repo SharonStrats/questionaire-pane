@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { sym } from 'rdflib'
 import { questionairePredicates } from '../../../service/predicates'
-import { formatReviewAnswer } from '../../../service/answerFormatting'
+import { formatReviewAnswer, formatReviewAnswerLines } from '../../../service/answerFormatting'
 import './FinalScreen'
 
 type FinalScreenElement = HTMLElement & {
@@ -38,6 +38,7 @@ describe('formatReviewAnswer', () => {
 
   it('keeps ordinary answer values readable', () => {
     expect(formatReviewAnswer(['first', 'second'], 'ordering')).toBe('first · second')
+    expect(formatReviewAnswerLines(['first', 'second'], 'ordering')).toEqual(['first', 'second'])
     expect(formatReviewAnswer(null, 'match')).toBe('No answer')
   })
 
@@ -76,13 +77,16 @@ describe('formatReviewAnswer', () => {
     expect(screen.shadowRoot?.querySelector('.questionaire-pane-take-final-screen-review-card h2')?.textContent)
       .toBe('Which planet is known as the Red Planet?')
     expect(screen.shadowRoot?.querySelectorAll('.questionaire-pane-take-final-screen-deck-item')).toHaveLength(2)
+    expect(screen.shadowRoot?.querySelector('.questionaire-pane-take-final-screen-deck-item.is-correct')?.textContent)
+      .toBe('2')
+    expect((screen.shadowRoot?.querySelector('.questionaire-pane-take-final-screen-deck-item.is-correct') as HTMLButtonElement)?.disabled)
+      .toBe(true)
+    expect(screen.shadowRoot?.querySelector('.questionaire-pane-take-final-screen-stats')?.textContent)
+      .toContain('1Correct')
     expect(screen.shadowRoot?.querySelector('.questionaire-pane-take-final-screen-answer-comparison')?.textContent)
       .toContain('Mercury')
 
-    screen.shadowRoot?.querySelector<HTMLButtonElement>('.questionaire-pane-take-final-screen-review-navigation button:last-child')?.click()
-    await screen.updateComplete
-    expect(screen.shadowRoot?.querySelector('.questionaire-pane-take-final-screen-review-card h2')?.textContent)
-      .toBe('Which planet is closest to the Sun?')
+    expect(screen.shadowRoot?.textContent).not.toContain('Which planet is closest to the Sun?')
 
     document.body.removeChild(screen)
   })

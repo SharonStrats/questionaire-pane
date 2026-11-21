@@ -10,6 +10,11 @@ describe('standalone identity provider defaults', () => {
     }
   })
 
+  it('uses the configured Solid issuer for the mobile test hostname', () => {
+    expect(getStandaloneLoginIssuer(new URL('https://quiz.sharontest.com'), null))
+      .toBe('https://sharonsolidosplayground.com')
+  })
+
   it('preserves an explicitly chosen provider and supports a configured default', () => {
     expect(getStandaloneLoginIssuer(quiz, 'https://chosen.example')).toBe('https://chosen.example')
     expect(getStandaloneLoginIssuer(quiz, null, ' https://configured.example ')).toBe('https://configured.example')

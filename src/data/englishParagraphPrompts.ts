@@ -7,6 +7,8 @@ export interface EnglishParagraphPrompt {
   prompt: string
   suggestedWordRange: string
   suggestedMinutes: string
+  requiresSourceText: boolean
+  readingId?: 'the-open-window' | 'the-telltale-heart'
 }
 
 const prompt = (
@@ -19,7 +21,11 @@ const prompt = (
   title,
   prompt: title,
   suggestedWordRange: '100–180 words',
-  suggestedMinutes: '10–20 minutes'
+  suggestedMinutes: '10–20 minutes',
+  requiresSourceText: category === 'analytical',
+  readingId: category !== 'analytical'
+    ? undefined
+    : [2, 4].includes(number) ? 'the-telltale-heart' : 'the-open-window'
 })
 
 export const englishParagraphPrompts: EnglishParagraphPrompt[] = [

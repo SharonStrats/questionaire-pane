@@ -6,8 +6,8 @@ open the printed URL. To use the standard local questionnaire port, run
 `npm run start:standalone:4200` and open `http://localhost:4200/standalone/`.
 For live-reload development, use `npm run watch:standalone:4200`; it opens the
 same URL automatically.
-In standalone Vite development, short-answer sidecar grading is explicitly
-configured to `http://localhost:5001` by default. Override it with
+In standalone Vite development, app services (including realtime ticket
+authentication) are configured to `http://localhost:5000` by default. Override it with
 `VITE_SOLID_APP_SERVICES_ENDPOINT` (or the legacy
 `VITE_QUIZ_SIDECAR_ENDPOINT`), for example:
 
@@ -27,6 +27,18 @@ It should be run with an origin allow-list that includes the standalone app.
 Do not use it for public games until authenticated connection tickets,
 authoritative scoring, reconnect handling, rate limits, room expiry, and Pod
 result persistence are implemented.
+
+Take and live quizzes share the ordering and matching answer web components.
+Drag ordering items by their grip or use the keyboard arrow keys when the grip
+is focused. For matching, select a definition and then its field; desktop
+drag-and-drop is also available. Live answers lock after they are recorded.
+
+The browser obtains its short-lived realtime ticket from Solid App Services,
+not from the Socket.IO service. Local development uses
+`POST http://localhost:5000/realtime/ticket`; a public reverse proxy must route
+`/realtime/*` to App Services and `/socket.io/*` to the realtime service. The
+ticket route is deliberately outside `/api/*` because some Cloudflare setups
+reject that prefix before the tunnel reaches App Services.
 
 Start the sidecar separately from `extrarepos/solid-ai-sidecar`. Configure its
 `CORS_ORIGINS` to include `http://localhost:4200`, the questionnaire standalone

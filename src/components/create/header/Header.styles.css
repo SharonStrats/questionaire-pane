@@ -1,8 +1,8 @@
 :host {
   display: block;
   width: 100%;
-  border-bottom: 1px solid var(--solid-ui-color-slate-200, #E2E8F0);
-  background: var(--solid-ui-color-white, #FFF);
+  border-bottom: 1px solid var(--solid-ui-color-slate-200, #e2e8f0);
+  background: var(--solid-ui-color-white, #fff);
 }
 
 .questionaire-pane-create-header {
@@ -24,14 +24,14 @@
 
 .questionaire-pane-create-header-icon {
   display: flex;
-  width: 30px;
-  height: 30px;
+  width: 42px;
+  height: 42px;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
   border-radius: 10px;
-  background: var(--solid-ui-color-lavender-300, #EDE9FE);
-  color: var(--solid-ui-color-indigo-500, #6366F1);
+  background: var(--solid-ui-color-lavender-300, #ede9fe);
+  color: var(--solid-ui-color-indigo-500, #6366f1);
 
   icon-lucide-pencil {
     width: 14px;
@@ -47,7 +47,7 @@
 }
 
 .questionaire-creator {
-  color: var(--solid-ui-color-gray-400, #99A1AF);
+  color: var(--solid-ui-color-gray-400, #99a1af);
   font-size: 10px;
   font-weight: 600;
   line-height: 1.2;
@@ -64,7 +64,7 @@
 
 .questionaire-pane-create-header-title-row h1 {
   margin: 0;
-  color: var(--solid-ui-color-slate-900, #1E293B);
+  color: var(--solid-ui-color-slate-900, #1e293b);
   font-size: 16px;
   font-weight: 500;
   line-height: 1.15;
@@ -78,13 +78,13 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: 42px;
+  height: 42px;
   border: 0;
   padding: 0;
   border-radius: 8px;
   background: transparent;
-  color: var(--solid-ui-color-slate-400, #94A3B8);
+  color: var(--solid-ui-color-slate-400, #94a3b8);
   cursor: pointer;
 
   icon-lucide-pencil {
@@ -97,13 +97,13 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: 42px;
+  height: 42px;
   padding: 0;
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: var(--solid-ui-color-slate-400, #94A3B8);
+  color: var(--solid-ui-color-slate-400, #94a3b8);
   cursor: pointer;
 
   icon-lucide-info {
@@ -126,7 +126,7 @@
 .questionaire-pane-create-header-instructions-dialog {
   width: min(100%, 560px);
   padding: 24px;
-  border: 1px solid var(--solid-ui-color-slate-200, #E2E8F0);
+  border: 1px solid var(--solid-ui-color-slate-200, #e2e8f0);
   border-radius: 16px;
   background: white;
   box-shadow: 0 16px 40px rgba(15, 23, 42, 0.18);
@@ -136,9 +136,9 @@
     box-sizing: border-box;
     margin-top: 20px;
     padding: 12px;
-    border: 1px solid var(--solid-ui-color-slate-200, #E2E8F0);
+    border: 1px solid var(--solid-ui-color-slate-200, #e2e8f0);
     border-radius: 10px;
-    color: var(--solid-ui-color-slate-900, #1E293B);
+    color: var(--solid-ui-color-slate-900, #1e293b);
     font: inherit;
     line-height: 1.5;
     resize: vertical;
@@ -153,14 +153,14 @@
 
   h2 {
     margin: 4px 0 0;
-    color: var(--solid-ui-color-slate-900, #1E293B);
+    color: var(--solid-ui-color-slate-900, #1e293b);
     font-size: 20px;
   }
 
   button {
     border: 0;
     background: transparent;
-    color: var(--solid-ui-color-slate-500, #64748B);
+    color: var(--solid-ui-color-slate-500, #64748b);
     font-size: 24px;
     line-height: 1;
     cursor: pointer;
@@ -169,7 +169,7 @@
 
 .questionaire-pane-create-header-instructions-kicker {
   margin: 0;
-  color: var(--solid-ui-color-indigo-500, #6366F1);
+  color: var(--solid-ui-color-indigo-500, #6366f1);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.1em;
@@ -185,7 +185,7 @@
   button {
     min-height: 32px;
     padding: 0 12px;
-    border: 1px solid var(--solid-ui-color-slate-200, #E2E8F0);
+    border: 1px solid var(--solid-ui-color-slate-200, #e2e8f0);
     border-radius: 8px;
     background: white;
     color: var(--solid-ui-color-slate-700, #334155);
@@ -193,8 +193,8 @@
   }
 
   button:last-child {
-    border-color: var(--solid-ui-color-indigo-500, #6366F1);
-    background: var(--solid-ui-color-indigo-500, #6366F1);
+    border-color: var(--solid-ui-color-indigo-500, #6366f1);
+    background: var(--solid-ui-color-indigo-500, #6366f1);
     color: white;
   }
 }
@@ -215,7 +215,7 @@
 }
 
 .questionaire-pane-create-header-format-label {
-  color: var(--solid-ui-color-slate-400, #94A3B8);
+  color: var(--solid-ui-color-slate-400, #94a3b8);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.12em;
@@ -230,9 +230,9 @@
   gap: 8px;
   min-height: 32px;
   padding: 0 12px;
-  border: 1px solid var(--solid-ui-color-slate-200, #E2E8F0);
+  border: 1px solid var(--solid-ui-color-slate-200, #e2e8f0);
   border-radius: 10px;
-  background: var(--solid-ui-color-white, #FFF);
+  background: var(--solid-ui-color-white, #fff);
   color: var(--solid-ui-color-slate-700, #334155);
   font-size: 12px;
   font-weight: 500;
@@ -251,7 +251,7 @@
 }
 
 .questionaire-pane-create-header-format {
-  --solid-ui-input-border-color: var(--solid-ui-color-slate-200, #E2E8F0);
+  --solid-ui-input-border-color: var(--solid-ui-color-slate-200, #e2e8f0);
 
   width: 118px;
   min-width: 118px;
@@ -270,7 +270,7 @@
   border: 0;
   border-radius: 0;
   background: transparent;
-  color: var(--solid-ui-color-slate-900, #1E293B);
+  color: var(--solid-ui-color-slate-900, #1e293b);
   font: inherit;
   font-size: 16px;
   font-weight: 500;
@@ -292,7 +292,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--solid-ui-color-slate-500, #64748B);
+  color: var(--solid-ui-color-slate-500, #64748b);
   font-size: 11px;
   line-height: 1.2;
   white-space: nowrap;
@@ -303,17 +303,17 @@
 .questionaire-pane-create-header-stat icon-lucide-clock-3 {
   width: 12px;
   height: 12px;
-  color: var(--solid-ui-color-slate-400, #94A3B8);
+  color: var(--solid-ui-color-slate-400, #94a3b8);
 }
 
 .questionaire-pane-create-header-action--muted {
-  color: var(--solid-ui-color-slate-400, #94A3B8);
+  color: var(--solid-ui-color-slate-400, #94a3b8);
 }
 
 .questionaire-pane-create-header-action--primary {
   border-color: transparent;
   background: #6d5ce7;
-  color: var(--solid-ui-color-white, #FFF);
+  color: var(--solid-ui-color-white, #fff);
 }
 
 .questionaire-pane-create-header-action--primary:hover,

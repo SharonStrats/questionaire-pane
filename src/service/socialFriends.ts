@@ -20,11 +20,11 @@ export interface WebIdSearchResult {
 
 type FriendsDirectory = Pick<typeof solidLogicSingleton.directory, 'search'>
 
-function labelFor (store: LiveStore, person: NamedNode): string {
-  return utils.label(person) ||
-    store.anyValue(person, ns.vcard('fn')) ||
+export function personLabel (store: LiveStore, person: NamedNode): string {
+  return store.anyValue(person, ns.vcard('fn')) ||
     store.anyValue(person, ns.foaf('name')) ||
     store.anyValue(person, ns.foaf('nick')) ||
+    utils.label(person) ||
     (() => {
       try { return new URL(person.uri).hostname } catch { return person.uri }
     })()
@@ -38,7 +38,7 @@ export async function loadFriendSummaries (store: LiveStore, me: NamedNode): Pro
       .filter(friend => friend.termType === 'NamedNode' && friend.uri && friend.uri !== me.uri)
       .map(friend => [friend.uri, {
         uri: friend.uri,
-        name: labelFor(store, friend),
+        name: personLabel(store, friend),
         nickname: store.anyValue(friend, ns.vcard('nickname')) || store.anyValue(friend, ns.foaf('nick')) || undefined,
         jobTitle: store.anyValue(friend, ns.vcard('role')) || undefined,
         organization: store.anyValue(friend, ns.vcard('organization-name')) || undefined
@@ -68,7 +68,7 @@ async function inspectWebId (store: LiveStore, uri: string): Promise<WebIdSearch
     store.anyValue(person, ns.vcard('hasPhoto')),
     store.anyValue(person, ns.schema('image'))
   ].find((value): value is string => typeof value === 'string' && /^https?:\/\//i.test(value))
-  const profileLabel = labelFor(store, person)
+  const profileLabel = personLabel(store, person)
   const pathParts = uri.split('/').filter(Boolean)
   return { uri, name: profileLabel === 'me' ? pathParts[pathParts.length - 3] || profileLabel : profileLabel, photo }
 }

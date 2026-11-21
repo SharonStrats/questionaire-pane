@@ -4,9 +4,10 @@
 
 .questionaire-pane-take-question-area-view {
   display: flex;
-  justify-content: center;
+  align-items: stretch;
+  justify-content: stretch;
   min-height: calc(100vh - 112px);
-  padding: 28px;
+  padding: 0;
   background: #f4f5f7;
 }
 
@@ -18,12 +19,10 @@
 }
 
 .questionaire-pane-take-question-area-view-card {
-  width: min(100%, 768px);
+  width: 100%;
+  min-height: 100%;
   padding: 32px;
-  border: 1px solid #e2e5ea;
-  border-radius: 16px;
   background: white;
-  box-shadow: 0 1px 1.5px rgba(0, 0, 0, 0.1), 0 1px 1px rgba(0, 0, 0, 0.1);
 }
 
 .questionaire-pane-take-question-area-view-progress {
@@ -33,6 +32,22 @@
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+
+.questionaire-pane-take-question-area-view-progress-track {
+  height: 6px;
+  margin-top: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e2e8f0;
+}
+
+.questionaire-pane-take-question-area-view-progress-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #6c5ce7;
+  transition: width 180ms ease;
 }
 
 .questionaire-pane-take-question-area-view-navigation {
@@ -134,7 +149,7 @@
 @media (max-width: 640px) {
   .questionaire-pane-take-question-area-view {
     min-height: calc(100dvh - 60px);
-    padding: 16px 12px;
+    padding: 0;
   }
 
   .questionaire-pane-take-question-area-view--completed {
@@ -159,7 +174,7 @@
 
 @media (max-width: 420px) {
   .questionaire-pane-take-question-area-view {
-    padding: 10px 8px;
+    padding: 0;
   }
 
   .questionaire-pane-take-question-area-view-card {

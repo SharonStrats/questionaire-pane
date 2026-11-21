@@ -32,3 +32,9 @@
 .questionaire-pane-create-question-base-body {
   margin-top: 16px;
 }
+
+@media (max-width: 620px) {
+  .questionaire-pane-create-question-base {
+    padding: 16px;
+  }
+}

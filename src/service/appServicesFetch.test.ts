@@ -34,6 +34,13 @@ describe('app services authenticated transport', () => {
     expect(session.authFetch).not.toHaveBeenCalled()
   })
 
+  it('can restrict credentials to a dedicated realtime ticket path', async () => {
+    const fetch = appServicesFetch(endpoint, '/realtime/')
+    await fetch(`${endpoint}/realtime/ticket`, { method: 'POST' })
+    expect(session.authFetch).toHaveBeenCalledOnce()
+    await expect(fetch(`${endpoint}/api/realtime/ticket`, { method: 'POST' })).rejects.toThrow('Refusing')
+  })
+
   it('refuses credential forwarding to other origins, paths, methods, or insecure endpoints', async () => {
     const fetch = appServicesFetch(endpoint)
     for (const url of ['https://evil.example/api/test', `${endpoint}/.oidc/token`, `${endpoint}/api/../../other`]) {

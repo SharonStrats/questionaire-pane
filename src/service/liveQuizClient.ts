@@ -36,25 +36,28 @@ type LiveQuizSocket = Pick<Socket, 'connect' | 'disconnect' | 'emit' | 'on' | 'o
 
 export interface LiveQuizClientOptions {
   endpoint: string
+  ticketEndpoint?: string
   socketFactory?: (endpoint: string, options: { autoConnect: boolean }) => LiveQuizSocket
-  ticketProvider?: (endpoint: string) => Promise<string>
+  ticketProvider?: (endpoint: string, ticketEndpoint?: string) => Promise<string>
 }
 
 export class LiveQuizClient {
   private readonly socket: LiveQuizSocket
   private readonly endpoint: string
-  private readonly ticketProvider: (endpoint: string) => Promise<string>
+  private readonly ticketEndpoint: string
+  private readonly ticketProvider: (endpoint: string, ticketEndpoint?: string) => Promise<string>
 
   constructor (options: LiveQuizClientOptions) {
     const endpoint = options.endpoint.trim()
     if (!endpoint) throw new Error('A realtime game endpoint is required.')
     this.endpoint = endpoint
+    this.ticketEndpoint = options.ticketEndpoint?.trim() || endpoint
     this.ticketProvider = options.ticketProvider ?? fetchRealtimeTicket
     this.socket = (options.socketFactory ?? io)(endpoint, { autoConnect: false })
   }
 
   connect (): Promise<void> {
-    return this.ticketProvider(this.endpoint).then(ticket => new Promise((resolve, reject) => {
+    return this.ticketProvider(this.endpoint, this.ticketEndpoint).then(ticket => new Promise((resolve, reject) => {
       this.socket.auth = { ticket }
       const onConnect = (): void => {
         cleanup()
@@ -85,6 +88,11 @@ export class LiveQuizClient {
     }
     this.socket.on('gameError', handler)
     return () => this.socket.off('gameError', handler)
+  }
+
+  onGameCancelled (listener: () => void): () => void {
+    this.socket.on('gameCancelled', listener)
+    return () => this.socket.off('gameCancelled', listener)
   }
 
   onChatMessage (listener: (message: LiveQuizChatMessage) => void): () => void {
@@ -127,6 +135,14 @@ export class LiveQuizClient {
 
   finishGame (): void {
     this.socket.emit('finishGame')
+  }
+
+  cancelGame (): void {
+    this.socket.emit('cancelGame')
+  }
+
+  leaveGame (): void {
+    this.socket.disconnect()
   }
 
   disconnect (): void {

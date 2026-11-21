@@ -72,13 +72,23 @@ button, input { font: inherit; }
 .page-header-register[hidden] { display: none; }
 .page-header-register:hover { background: #3a465e; }
 .page-header-register:focus-visible { outline: 2px solid #b8adff; outline-offset: 2px; }
+.page-header-login {
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid #586278;
+  border-radius: 8px;
+  color: #fff;
+  background: #303a50;
+  cursor: pointer;
+  font-size: 11px;
+}
+.page-header-login:hover { background: #3a465e; }
+.page-header-login:focus-visible { outline: 2px solid #b8adff; outline-offset: 2px; }
 .page-search { display: flex; align-items: center; gap: 6px; padding: 0 10px; border-radius: 7px; background: #303a50; color: #8993a8; }
 .page-search input { width: 130px; padding: 7px 0; border: 0; outline: 0; color: #fff; background: transparent; font-size: 11px; }
 .page-search input::placeholder { color: #8993a8; }
 .page-header-icon { width: 30px; height: 30px; border-color: #586278; font-size: 16px; }
 .page-header-inner solid-ui-provider { display: flex; align-items: center; }
-#PageHeader solid-ui-signup-button { display: none; }
-
 #app { max-width: 1280px; margin: 0 auto; padding: 24px; }
 #app.app-home { max-width: none; padding: 0; }
 .info, .error { padding: 12px; border-radius: 8px; background: #fff; }
@@ -191,8 +201,10 @@ button, input { font: inherit; }
 .pod-file-dialog-list button { padding: 11px 12px; border: 1px solid #e6e8ee; border-radius: 8px; color: #344054; background: #fff; cursor: pointer; text-align: left; }
 .pod-file-dialog-list button:hover { border-color: #b9b0f4; background: #f7f5ff; }
 .study-card-generator-header { display: flex; align-items: center; justify-content: flex-start; gap: 20px; margin-bottom: 12px; }
-.questionnaire-library .study-card-generator-header > button.study-card-back { display: inline-flex !important; width: 32px !important; height: 32px !important; min-height: 32px !important; align-items: center; justify-content: center; padding: 0 !important; margin: 0; border: 0 !important; border-radius: 8px; line-height: 0; box-shadow: none; color: #667085; background: transparent; cursor: pointer; }
-.questionnaire-library .study-card-generator-header > button.study-card-back icon-lucide-arrow-left { display: block; width: 18px !important; height: 18px !important; }
+.questionnaire-library .study-card-generator-header > button.study-card-back,
+.questionnaire-library .study-card-generator-header > button.study-card-generator-back { display: inline-flex !important; width: 42px !important; height: 42px !important; min-height: 42px !important; align-items: center; justify-content: center; padding: 0 !important; margin: 0; border: 0 !important; border-radius: 8px; line-height: 0; box-shadow: none; color: #667085; background: transparent; cursor: pointer; }
+.questionnaire-library .study-card-generator-header > button.study-card-back icon-lucide-arrow-left,
+.questionnaire-library .study-card-generator-header > button.study-card-generator-back icon-lucide-arrow-left { display: block; width: 18px !important; height: 18px !important; }
 .questionnaire-library .study-card-generator-header > button:hover { background: #f2f4f7; color: #344054; }
 .study-card-upload-heading > span { display: inline-flex; align-items: center; gap: 5px; color: #6c5ce7; font-size: 10px; font-weight: 700; letter-spacing: 1.4px; }
 .study-card-upload-heading > span icon-lucide-sparkles { width: 12px; height: 12px; }

@@ -1,6 +1,6 @@
-export function appServicesFetch (endpoint: string): typeof globalThis.fetch {
+export function appServicesFetch (endpoint: string, allowedPath = '/api/'): typeof globalThis.fetch {
   const base = new URL(endpoint)
-  const prefix = `${base.pathname.replace(/\/+$/, '')}/api/`
+  const prefix = `${base.pathname.replace(/\/+$/, '')}${allowedPath.startsWith('/') ? allowedPath : `/${allowedPath}`}`
   if (base.username || base.password || base.search || base.hash ||
       (base.protocol !== 'https:' && !(base.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(base.hostname)))) {
     throw new Error('App services require HTTPS (except localhost development).')

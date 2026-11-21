@@ -61,3 +61,25 @@ export async function markInboxNotificationRead (
   ]
   await updater.update(deleted, inserted)
 }
+
+export async function deleteInboxNotification (
+  store: LiveStore,
+  recipient: NamedNode,
+  notification: NamedNode
+): Promise<void> {
+  const fetcher = store.fetcher
+  if (!fetcher) throw new Error('Unable to clear the inbox item: no Solid fetcher is available.')
+
+  await fetcher.load(recipient.doc())
+  const inbox = store.any(recipient, ldp('inbox'))
+  if (inbox?.termType !== 'NamedNode') throw new Error('Your profile does not advertise an inbox.')
+  const inboxNode = sym(inbox.value)
+  await fetcher.load(inboxNode.doc())
+
+  if (!store.holds(inboxNode, ldp('contains'), notification, inboxNode.doc())) {
+    throw new Error('This notification is not in your inbox.')
+  }
+
+  const response = await fetcher.webOperation('DELETE', notification.uri, {})
+  if (!response.ok) throw new Error(`Unable to clear the inbox item: HTTP ${response.status}`)
+}

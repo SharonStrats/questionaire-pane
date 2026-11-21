@@ -2,7 +2,7 @@ import { html, nothing } from 'lit'
 import { state } from 'lit/decorators.js'
 import { property } from 'lit/decorators.js'
 import { customElement, WebComponent } from 'solid-ui'
-import type { QuestionnaireEntry, SharedQuestionnaireEntry, SharedStudyDeckEntry } from '../../../standalone/library'
+import type { QuestionnaireAccessRequestNotification, QuestionnaireEntry, SharedQuestionnaireEntry, SharedStudyDeckEntry } from '../../../standalone/library'
 import styles from './QuestionaireHome.styles.css'
 import type { HomeSection } from './homeNavigation'
 import brandIcon from '../../../assets/questionnaire-home/brand.svg'
@@ -19,6 +19,7 @@ import discoverPublicActiveIcon from '../../../assets/questionnaire-home/discove
 import discoverPrivateMutedIcon from '../../../assets/questionnaire-home/discover-private-muted.svg'
 import { pokemonForPoints, type PokemonProgress } from '../../../service/pokemonProgress'
 import type { ChatInboxNotification } from '../../../service/chatNotifications'
+import type { FriendConversation } from '../../../service/friendChatClient'
 
 import 'solid-ui/components/account'
 import 'solid-ui/components/button'
@@ -36,12 +37,34 @@ import '~icons/lucide/folder-open'
 import '~icons/lucide/playing-cards-fan'
 import '~icons/lucide/search'
 import '~icons/lucide/play'
+import '~icons/lucide/arrow-right'
+import '~icons/lucide/share-2'
 import '~icons/lucide/file-text'
 import '~icons/lucide/message-circle-more'
+import '~icons/lucide/mail-open'
+import '~icons/lucide/list-plus'
 import '~icons/lucide/book-open'
 import '~icons/lucide/flame'
 import '~icons/lucide/x'
 import '~icons/lucide/check'
+import '~icons/lucide/user-round-check'
+
+type InboxItem = {
+  key: string
+  kind: 'message' | 'quiz' | 'study-deck' | 'access-request'
+  title: string
+  detail: string
+  description: string
+  action: () => void
+  listAction: () => void
+  actionLabel: string
+  actionIcon: 'mail-open' | 'list-plus'
+  notificationUri: string
+  read: boolean
+  unavailableReason?: string
+  entry?: SharedQuestionnaireEntry
+  deck?: SharedStudyDeckEntry
+}
 
 @customElement('questionaire-home')
 export default class QuestionaireHome extends WebComponent {
@@ -52,6 +75,12 @@ export default class QuestionaireHome extends WebComponent {
 
   @property({ attribute: false })
   accessor publishedEntries: QuestionnaireEntry[] = []
+
+  @property({ attribute: false })
+  accessor accessRequestState: 'idle' | 'sending' | 'sent' | 'error' = 'idle'
+
+  @property({ attribute: false })
+  accessor accessRequestMessage = ''
 
   @property({ attribute: false })
   accessor savedEntries: QuestionnaireEntry[] = []
@@ -104,10 +133,19 @@ export default class QuestionaireHome extends WebComponent {
   accessor chatInboxNotifications: ChatInboxNotification[] = []
 
   @property({ attribute: false })
+  accessor chatConversations: FriendConversation[] = []
+
+  @property({ attribute: false })
+  accessor chatSenderNames: Record<string, string> = {}
+
+  @property({ attribute: false })
   accessor chatInboxUnread = 0
 
   @property({ attribute: false })
   accessor chatInboxStatus = ''
+
+  @property({ attribute: false })
+  accessor accessRequestNotifications: QuestionnaireAccessRequestNotification[] = []
 
   @property({ attribute: false })
   accessor pokemonProgress: PokemonProgress | undefined
@@ -122,6 +160,7 @@ export default class QuestionaireHome extends WebComponent {
     cardCount: number
     completedCardCount: number
     score?: number
+    owned?: boolean
   }> = []
 
   @property({ attribute: false })
@@ -144,6 +183,9 @@ export default class QuestionaireHome extends WebComponent {
 
   @state()
   private accessor searchQuery = ''
+
+  @state()
+  private accessor showAllQuizzes = false
 
   @state()
   private accessor friendSearchQuery = ''
@@ -170,27 +212,50 @@ export default class QuestionaireHome extends WebComponent {
     ).values()]
   }
 
+  private get sharedItemsToAddCount (): number {
+    return this.sharedEntries.filter(entry => entry.notification && !entry.stored && !entry.unavailableReason).length +
+      this.sharedStudyDecks.filter(deck => !deck.stored && !deck.unavailableReason).length
+  }
+
   private renderInboxPanel () {
     if (!this.inboxOpen) return nothing
     const shared = this.sharedEntries.filter(entry => entry.notification && !entry.stored && !entry.read).slice(0, 3)
     const sharedDecks = this.sharedStudyDecks.filter(entry => !entry.stored && !entry.read).slice(0, 3)
     const notifications = this.chatInboxNotifications.filter(item => !item.read).slice(0, 3)
+    const accessRequests = this.accessRequestNotifications.filter(item => !item.read).slice(0, 3)
     const rows = [
-      ...notifications.map(notification => ({
-        title: notification.message,
-        detail: notification.sender,
-        icon: html`<icon-lucide-message-circle-more aria-hidden="true"></icon-lucide-message-circle-more>`,
-        tone: 'purple',
-        notificationUri: notification.uri,
-        action: () => this.dispatchAction('questionaire-home-open-chat-invitation', notification)
-      })),
+      ...notifications.map(notification => {
+        const conversation = this.chatConversations.find(item => item.id === notification.conversationId)
+        const senderIndex = conversation?.participantWebIds.indexOf(notification.sender) ?? -1
+        const senderName = this.chatSenderNames[notification.sender] ||
+          (senderIndex >= 0
+          ? conversation?.participantNames[senderIndex] || notification.sender
+          : notification.sender)
+        const firstMessage = conversation?.messages[0]?.content || notification.message
+        const isInvitation = notification.message.toLocaleLowerCase().includes('invited')
+        const initials = senderName.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toLocaleUpperCase() || '?'
+        return {
+          title: isInvitation ? `${senderName} invited you to chat` : `${senderName} sent you a message`,
+          detail: firstMessage,
+          eyebrow: isInvitation ? 'New chat invitation' : 'New chat message',
+          icon: html`<span class="questionaire-home-inbox-avatar" aria-hidden="true">${initials}</span>`,
+          tone: 'chat',
+          notificationUri: notification.uri,
+          actionIcon: 'mail-open' as const,
+          actionLabel: 'Open chat',
+          action: () => this.dispatchAction('questionaire-home-open-chat-invitation', notification)
+        }
+      }),
       ...shared.map(entry => ({
         title: entry.title,
         detail: entry.description || 'Someone shared a questionnaire with you.',
         icon: html`<icon-lucide-file-check-corner aria-hidden="true"></icon-lucide-file-check-corner>`,
         tone: 'teal',
         notificationUri: entry.notification?.uri,
-        action: () => this.dispatchAction('questionaire-home-open', entry.subject)
+        eyebrow: 'Shared quiz',
+        actionIcon: 'list-plus' as const,
+        actionLabel: 'Add quiz to My quizzes',
+        action: () => this.dispatchAction('questionaire-home-store', entry)
       })),
       ...sharedDecks.map(entry => ({
         title: entry.title,
@@ -198,7 +263,21 @@ export default class QuestionaireHome extends WebComponent {
         icon: html`<icon-lucide-playing-cards-fan aria-hidden="true"></icon-lucide-playing-cards-fan>`,
         tone: 'gold',
         notificationUri: entry.notification.uri,
-        action: () => this.dispatchAction('questionaire-home-open-study-deck', entry.uri)
+        eyebrow: 'Shared study cards',
+        actionIcon: 'list-plus' as const,
+        actionLabel: 'Save study cards',
+        action: () => this.dispatchAction('questionaire-home-store-study-deck', entry)
+      })),
+      ...accessRequests.map(notification => ({
+        title: 'Quiz access request',
+        detail: `${notification.resourceLabel} · ${notification.requesterWebId}`,
+        icon: html`<icon-lucide-user-round-check aria-hidden="true"></icon-lucide-user-round-check>`,
+        tone: 'purple',
+        notificationUri: notification.uri,
+        eyebrow: 'New access request',
+        actionIcon: 'list-plus' as const,
+        actionLabel: 'Copy WebID',
+        action: () => this.dispatchAction('questionaire-home-copy-webid', notification.requesterWebId)
       }))
     ].slice(0, 3)
     return html`
@@ -211,22 +290,24 @@ export default class QuestionaireHome extends WebComponent {
               <span><icon-lucide-inbox aria-hidden="true"></icon-lucide-inbox></span>
               <div><small>Your space</small><h2 id="inbox-panel-title">Inbox</h2></div>
             </div>
-            <button type="button" aria-label="Close inbox" @click=${() => { this.inboxOpen = false }}>
-              <icon-lucide-x aria-hidden="true"></icon-lucide-x>
-            </button>
+            <button type="button" aria-label="Close inbox" @click=${() => { this.inboxOpen = false }}>×</button>
           </header>
           <div class="questionaire-home-inbox-list">
             ${rows.length ? rows.map(row => html`
-              <button class="questionaire-home-inbox-row" type="button" @click=${() => {
+              <div class="questionaire-home-inbox-row">
+                <i class="questionaire-home-inbox-dot" aria-hidden="true"></i>
+                <span class="questionaire-home-inbox-row-icon questionaire-home-inbox-row-icon--${row.tone}">${row.icon}</span>
+                <span class="questionaire-home-inbox-row-copy"><em class="questionaire-home-inbox-row-eyebrow">${row.eyebrow}</em><strong>${row.title}</strong><small>${row.detail}</small><em>Recently</em></span>
+                <solid-ui-button class="questionaire-home-inbox-row-action" variant="ghost"
+                  aria-label=${row.actionLabel} title=${row.actionLabel}
+                  @click=${() => {
                 if (row.notificationUri) this.dispatchAction('questionaire-home-mark-notification-read', row.notificationUri)
                 this.inboxOpen = false
                 row.action()
               }}>
-                <i class="questionaire-home-inbox-dot" aria-hidden="true"></i>
-                <span class="questionaire-home-inbox-row-icon questionaire-home-inbox-row-icon--${row.tone}">${row.icon}</span>
-                <span class="questionaire-home-inbox-row-copy"><strong>${row.title}</strong><small>${row.detail}</small><em>Recently</em></span>
-                <span class="questionaire-home-inbox-row-action">${row.icon}</span>
-              </button>
+                  ${this.renderInboxActionIcon(row.actionIcon, row.actionLabel.includes('Open') ? 'Open' : 'Add')}
+                </solid-ui-button>
+              </div>
             `) : html`<p class="questionaire-home-inbox-empty">No new messages or shares.</p>`}
           </div>
           <button class="questionaire-home-inbox-full" type="button" @click=${() => {
@@ -250,7 +331,8 @@ export default class QuestionaireHome extends WebComponent {
   private get inboxUnreadCount () {
     return this.sharedEntries.filter(entry => entry.notification && !entry.stored && !entry.read).length +
       this.sharedStudyDecks.filter(entry => !entry.stored && !entry.read).length +
-      this.chatInboxUnread
+      this.chatInboxUnread +
+      this.accessRequestNotifications.filter(notification => !notification.read).length
   }
 
   private renderHeaderCountBadge (count: number, kind: 'friends' | 'inbox') {
@@ -258,6 +340,27 @@ export default class QuestionaireHome extends WebComponent {
     return html`
       <span class="questionaire-home-header-badge questionaire-home-header-badge--${kind}" aria-hidden="true">
         ${count > 99 ? '99+' : count}
+      </span>
+    `
+  }
+
+  private renderInboxItemIcon (kind: InboxItem['kind']) {
+    return kind === 'message'
+      ? html`<icon-lucide-message-circle-more aria-hidden="true"></icon-lucide-message-circle-more>`
+      : kind === 'study-deck'
+        ? html`<icon-lucide-playing-cards-fan aria-hidden="true"></icon-lucide-playing-cards-fan>`
+        : kind === 'access-request'
+          ? html`<icon-lucide-user-round-check aria-hidden="true"></icon-lucide-user-round-check>`
+        : html`<icon-lucide-file-check-corner aria-hidden="true"></icon-lucide-file-check-corner>`
+  }
+
+  private renderInboxActionIcon (kind: InboxItem['actionIcon'], label: string) {
+    return html`
+      <span slot="icon" class="questionaire-home-inbox-action-content">
+        ${kind === 'mail-open'
+          ? html`<icon-lucide-mail-open aria-hidden="true"></icon-lucide-mail-open>`
+          : html`<icon-lucide-list-plus aria-hidden="true"></icon-lucide-list-plus>`}
+        <small>${label}</small>
       </span>
     `
   }
@@ -523,6 +626,7 @@ export default class QuestionaireHome extends WebComponent {
   private renderTakeCard (entry: QuestionnaireEntry, index: number) {
     const tone = ['violet', 'coral', 'teal'][index % 3]
     const average = this.quizAverages[entry.subject.uri]
+    const owned = this.publishedEntries.some(candidate => candidate.subject.uri === entry.subject.uri)
     return html`
       <article class="questionaire-home-take-card">
         <div class="questionaire-home-take-art questionaire-home-take-art--${tone}">
@@ -550,6 +654,12 @@ export default class QuestionaireHome extends WebComponent {
                   <icon-lucide-users aria-hidden="true"></icon-lucide-users>
                 </button>
               ` : nothing}
+              ${owned ? html`
+                <button type="button" aria-label=${`Share ${entry.title}`}
+                  @click=${() => this.dispatchAction('questionaire-home-share-quiz', entry.subject.uri)}>
+                  <icon-lucide-share-2 aria-hidden="true"></icon-lucide-share-2>
+                </button>
+              ` : nothing}
             </div>
           </div>
         </div>
@@ -558,6 +668,7 @@ export default class QuestionaireHome extends WebComponent {
   }
 
   private renderTakeSection (entries: QuestionnaireEntry[], showAll = false) {
+    const displayingAll = showAll || this.showAllQuizzes
     return html`
       <section class="questionaire-home-take-section" aria-labelledby="questionnaires-to-take">
         <div class="questionaire-home-take-heading">
@@ -566,18 +677,43 @@ export default class QuestionaireHome extends WebComponent {
             <h2 id="questionnaires-to-take">Quizzes to take <span>${entries.length}</span></h2>
             <p>Shared with you and ready to start</p>
           </div>
-          ${!showAll ? html`
-            <button type="button" @click=${() => this.dispatchAction('questionaire-home-scroll-files')}>
-              See all <span aria-hidden="true">→</span>
-            </button>
-          ` : nothing}
+          <div class="questionaire-home-take-actions">
+            ${this.sharedItemsToAddCount ? html`
+              <button
+                class="questionaire-home-add-shared-button"
+                type="button"
+                @click=${() => this.dispatchAction('questionaire-home-store-all-shared')}
+              >
+                Add shared items (${this.sharedItemsToAddCount})
+              </button>
+            ` : nothing}
+            ${!displayingAll ? html`
+              <button type="button" aria-expanded="false" @click=${() => { this.showAllQuizzes = true }}>
+                See all <span aria-hidden="true">→</span>
+              </button>
+            ` : nothing}
+          </div>
         </div>
         ${entries.length
-          ? html`<div class="questionaire-home-take-grid">${(showAll ? entries : entries.slice(0, 6)).map((entry, index) => this.renderTakeCard(entry, index))}</div>`
+          ? html`<div class="questionaire-home-take-grid">${(displayingAll ? entries : entries.slice(0, 6)).map((entry, index) => this.renderTakeCard(entry, index))}</div>`
           : html`
             <div class="questionaire-home-take-empty">
               <strong>No quizzes are ready yet</strong>
               <span>Create one or ask someone to share a quiz with you.</span>
+            </div>
+            <div class="questionaire-home-access-request">
+              <span class="questionaire-home-access-request-icon">
+                <icon-lucide-user-round-check aria-hidden="true"></icon-lucide-user-round-check>
+              </span>
+              <div>
+                <strong>Need access to Grade 9 Chemistry quizzes?</strong>
+                <span>Send a request with your WebID to the quiz administrator.</span>
+                ${this.accessRequestMessage ? html`<small class="questionaire-home-access-request-message questionaire-home-access-request-message--${this.accessRequestState}">${this.accessRequestMessage}</small>` : nothing}
+              </div>
+              <button type="button" ?disabled=${this.accessRequestState === 'sending' || this.accessRequestState === 'sent'}
+                @click=${() => this.dispatchAction('questionaire-home-request-access')}>
+                ${this.accessRequestState === 'sending' ? 'Sending…' : this.accessRequestState === 'sent' ? 'Requested' : 'Request'}
+              </button>
             </div>
           `}
       </section>
@@ -590,7 +726,14 @@ export default class QuestionaireHome extends WebComponent {
         <div class="questionaire-home-my-quizzes-heading">
           <span class="questionaire-home-kicker">Your learning space</span>
           <h1>My quizzes</h1>
-          <p>Quizzes shared with you and questionnaires you can take, alongside your study cards.</p>
+          <p>Quizzes shared with you and study cards ready for learning.</p>
+          ${this.publishedEntries.length ? html`
+            <solid-ui-button class="questionaire-home-manage-access" variant="primary"
+              @click=${() => this.dispatchAction('questionaire-home-manage-access')}>
+            <icon-lucide-share-2 slot="left-icon" aria-hidden="true"></icon-lucide-share-2>
+              Grant Quiz Access
+            </solid-ui-button>
+          ` : nothing}
         </div>
         ${this.status ? html`<p class="questionaire-home-status questionaire-home-status--${this.statusKind}">${this.status}</p>` : nothing}
         ${this.renderTakeSection(this.quizzesToTake, true)}
@@ -625,11 +768,13 @@ export default class QuestionaireHome extends WebComponent {
                   <small>${deck.completedCardCount} of ${deck.cardCount} completed</small>
                   <div class="questionaire-home-study-deck-actions">
                     <button type="button" aria-label=${`Open ${deck.title}`}
-                      @click=${() => this.dispatchAction('questionaire-home-open-study-deck', deck.uri)}>→</button>
-                    <button type="button" aria-label=${`Share ${deck.title}`}
-                      @click=${() => this.dispatchAction('questionaire-home-share-study-deck', deck.uri)}>
-                      <icon-lucide-users aria-hidden="true"></icon-lucide-users>
+                      @click=${() => this.dispatchAction('questionaire-home-open-study-deck', deck.uri)}>
+                      <icon-lucide-arrow-right aria-hidden="true"></icon-lucide-arrow-right>
                     </button>
+                    ${deck.owned ? html`<button class="questionaire-home-study-share-button" type="button" aria-label=${`Share ${deck.title}`}
+                      @click=${() => this.dispatchAction('questionaire-home-share-study-deck', deck.uri)}>
+                      <icon-lucide-share-2 aria-hidden="true"></icon-lucide-share-2>
+                    </button>` : nothing}
                   </div>
                 </div>
               </article>
@@ -652,6 +797,7 @@ export default class QuestionaireHome extends WebComponent {
   private renderQuizRow (entry: QuestionnaireEntry, showingShared = false) {
     const type = entry.kind === 'survey' ? 'survey' : 'quiz'
     const sharedEntry = entry as SharedQuestionnaireEntry
+    const owned = this.publishedEntries.some(candidate => candidate.subject.uri === entry.subject.uri)
     return html`
       <div class="questionaire-home-quiz-row">
         <div class="questionaire-home-card-icon"><icon-lucide-file-check-corner aria-hidden="true"></icon-lucide-file-check-corner></div>
@@ -673,6 +819,13 @@ export default class QuestionaireHome extends WebComponent {
             <button class="questionaire-home-live-button" type="button"
               @click=${() => this.dispatchAction('questionaire-home-play-together', entry)}>
               Play together
+            </button>
+          ` : nothing}
+          ${owned ? html`
+            <button class="questionaire-home-share-button" type="button"
+              aria-label=${`Share ${entry.title}`}
+              @click=${() => this.dispatchAction('questionaire-home-share-quiz', entry.subject.uri)}>
+              <icon-lucide-users aria-hidden="true"></icon-lucide-users>
             </button>
           ` : nothing}
           <button class="questionaire-home-take-button" type="button"
@@ -764,19 +917,6 @@ export default class QuestionaireHome extends WebComponent {
   }
 
   private renderInboxPage (entries: SharedQuestionnaireEntry[]) {
-    type InboxItem = {
-      key: string
-      kind: 'message' | 'quiz' | 'study-deck'
-      title: string
-      detail: string
-      description: string
-      action: () => void
-      notificationUri: string
-      read: boolean
-      unavailableReason?: string
-      entry?: SharedQuestionnaireEntry
-      deck?: SharedStudyDeckEntry
-    }
     const items: InboxItem[] = [
       ...this.chatInboxNotifications.map(notification => ({
         key: `chat:${notification.notificationId}`,
@@ -786,7 +926,10 @@ export default class QuestionaireHome extends WebComponent {
         description: 'New chat message',
         notificationUri: notification.uri,
         read: notification.read,
-        action: () => this.dispatchAction('questionaire-home-open-chat-invitation', notification)
+        action: () => this.dispatchAction('questionaire-home-open-chat-invitation', notification),
+        listAction: () => this.dispatchAction('questionaire-home-open-chat-invitation', notification),
+        actionLabel: 'Open chat',
+        actionIcon: 'mail-open' as const
       })),
       ...entries.filter(entry => entry.notification && !entry.stored).map(entry => ({
         key: `share:${entry.notificationId ?? entry.notification!.uri}`,
@@ -800,7 +943,12 @@ export default class QuestionaireHome extends WebComponent {
         entry,
         action: () => {
           if (!entry.unavailableReason) this.dispatchAction('questionaire-home-open', entry.subject)
-        }
+        },
+        listAction: () => {
+          if (!entry.unavailableReason) this.dispatchAction('questionaire-home-store', entry)
+        },
+        actionLabel: 'Add quiz to My quizzes',
+        actionIcon: 'list-plus' as const
       })),
       ...this.sharedStudyDecks.filter(entry => !entry.stored).map(deck => ({
         key: `study-deck:${deck.notificationId ?? deck.notification.uri}`,
@@ -814,7 +962,25 @@ export default class QuestionaireHome extends WebComponent {
         deck,
         action: () => {
           if (!deck.unavailableReason) this.dispatchAction('questionaire-home-open-study-deck', deck.uri)
-        }
+        },
+        listAction: () => {
+          if (!deck.unavailableReason) this.dispatchAction('questionaire-home-store-study-deck', deck)
+        },
+        actionLabel: 'Save study cards',
+        actionIcon: 'list-plus' as const
+      })),
+      ...this.accessRequestNotifications.map(notification => ({
+        key: `access-request:${notification.notificationId}`,
+        kind: 'access-request' as const,
+        title: 'Quiz access request',
+        detail: notification.requesterWebId,
+        description: notification.resourceLabel,
+        notificationUri: notification.uri,
+        read: notification.read,
+        action: () => this.dispatchAction('questionaire-home-copy-webid', notification.requesterWebId),
+        listAction: () => this.dispatchAction('questionaire-home-copy-webid', notification.requesterWebId),
+        actionLabel: 'Copy WebID',
+        actionIcon: 'list-plus' as const
       }))
     ]
     const query = this.inboxSearch.trim().toLocaleLowerCase()
@@ -848,31 +1014,35 @@ export default class QuestionaireHome extends WebComponent {
             <div class="questionaire-home-inbox-tabs"><button class="active" type="button">All</button><button type="button">Messages</button><button type="button">Shared with me</button></div>
             <div class="questionaire-home-inbox-items">
               ${visibleItems.length ? visibleItems.map(item => html`
-                <button class="questionaire-home-inbox-item ${selected?.key === item.key ? 'selected' : ''} ${item.read ? 'is-read' : 'is-unread'}" type="button"
-                  @click=${() => {
+                <div class="questionaire-home-inbox-item ${selected?.key === item.key ? 'selected' : ''} ${item.read ? 'is-read' : 'is-unread'}">
+                  <button class="questionaire-home-inbox-item-select" type="button"
+                    @click=${() => {
                     this.selectedInboxItem = item.key
                     if (!item.read) this.dispatchAction('questionaire-home-mark-notification-read', item.notificationUri)
                   }}>
                   <span class="questionaire-home-inbox-item-icon questionaire-home-inbox-item-icon--${item.kind}">
-                    ${item.kind === 'message'
-                      ? html`<icon-lucide-message-circle-more aria-hidden="true"></icon-lucide-message-circle-more>`
-                      : item.kind === 'study-deck'
-                        ? html`<icon-lucide-playing-cards-fan aria-hidden="true"></icon-lucide-playing-cards-fan>`
-                        : html`<icon-lucide-file-check-corner aria-hidden="true"></icon-lucide-file-check-corner>`}
+                    ${this.renderInboxItemIcon(item.kind)}
                   </span>
-                  <span><strong>${item.title}</strong><small>${item.detail}</small><em>${item.description} · ${item.read ? 'Read' : 'Unread'}</em></span><b>›</b>
-                </button>
+                  <span><strong>${item.title}</strong><small>${item.detail}</small><em>${item.description} · ${item.read ? 'Read' : 'Unread'}</em></span>
+                  </button>
+                  <solid-ui-button class="questionaire-home-inbox-item-action" variant="ghost"
+                    aria-label=${item.actionLabel} title=${item.actionLabel}
+                    ?disabled=${Boolean(item.unavailableReason)}
+                    @click=${(event: Event) => {
+                      event.stopPropagation()
+                      if (!item.read) this.dispatchAction('questionaire-home-mark-notification-read', item.notificationUri)
+                      item.listAction()
+                    }}>
+                    ${this.renderInboxActionIcon(item.actionIcon, item.actionIcon === 'mail-open' ? 'Open' : 'Add')}
+                  </solid-ui-button>
+                </div>
               `) : html`<p class="questionaire-home-inbox-page-empty">No inbox items found.</p>`}
             </div>
           </div>
           <div class="questionaire-home-inbox-detail">
             ${selected ? html`
               <span class="questionaire-home-inbox-detail-icon questionaire-home-inbox-item-icon--${selected.kind}">
-                ${selected.kind === 'message'
-                  ? html`<icon-lucide-message-circle-more aria-hidden="true"></icon-lucide-message-circle-more>`
-                  : selected.kind === 'study-deck'
-                    ? html`<icon-lucide-playing-cards-fan aria-hidden="true"></icon-lucide-playing-cards-fan>`
-                    : html`<icon-lucide-file-check-corner aria-hidden="true"></icon-lucide-file-check-corner>`}
+                ${this.renderInboxItemIcon(selected.kind)}
               </span>
               <small>${selected.description}</small>
               <h2>${selected.detail}</h2>
@@ -1009,32 +1179,32 @@ export default class QuestionaireHome extends WebComponent {
                   placeholder="Search quizzes">
               </label>
               <div class="questionaire-home-header-actions">
-                <button class="questionaire-home-header-icon" type="button"
+                <solid-ui-button class="questionaire-home-header-icon" variant="ghost"
                   aria-label=${this.friendCount
                     ? `Open friends, ${this.friendCount} ${this.friendCount === 1 ? 'friend' : 'friends'}`
                     : 'Open friends'}
                   @click=${() => { this.friendsOpen = true; this.dispatchAction('questionaire-home-open-friends') }}>
-                  <icon-lucide-users aria-hidden="true"></icon-lucide-users>
+                  <icon-lucide-users slot="icon" aria-hidden="true"></icon-lucide-users>
                   ${this.renderHeaderCountBadge(this.friendCount, 'friends')}
-                </button>
-                <button class="questionaire-home-header-icon" type="button"
+                </solid-ui-button>
+                <solid-ui-button class="questionaire-home-header-icon" variant="ghost"
                   aria-label=${inboxCount
                     ? `Open inbox, ${inboxCount} ${inboxCount === 1 ? 'item' : 'items'}`
                     : 'Open inbox'}
                   @click=${() => { this.inboxOpen = true; this.dispatchAction('questionaire-home-refresh-inbox') }}>
-                  <icon-lucide-inbox aria-hidden="true"></icon-lucide-inbox>
+                  <icon-lucide-inbox slot="icon" aria-hidden="true"></icon-lucide-inbox>
                   ${this.renderHeaderCountBadge(inboxCount, 'inbox')}
-                </button>
-                <button class="questionaire-home-header-icon" type="button"
+                </solid-ui-button>
+                <solid-ui-button class="questionaire-home-header-icon" variant="ghost"
                   aria-label="Chat with friends" title="Chat with friends"
                   @click=${() => this.dispatchAction('questionaire-home-open-chat')}>
-                  <icon-lucide-message-circle-more aria-hidden="true"></icon-lucide-message-circle-more>
+                  <icon-lucide-message-circle-more slot="icon" aria-hidden="true"></icon-lucide-message-circle-more>
                   ${this.chatUnread ? html`<span class="questionaire-home-sidebar-badge">${this.chatUnread}</span>` : nothing}
-                </button>
-                <button class="questionaire-home-pod-button" type="button" aria-label="Open my Pod" title="Open my Pod"
+                </solid-ui-button>
+                <solid-ui-button class="questionaire-home-pod-button" variant="ghost" aria-label="Open my Pod" title="Open my Pod"
                   @click=${() => this.dispatchAction('questionaire-home-open-pod')}>
-                  <icon-lucide-folder-open aria-hidden="true"></icon-lucide-folder-open>
-                </button>
+                  <icon-lucide-folder-open slot="icon" aria-hidden="true"></icon-lucide-folder-open>
+                </solid-ui-button>
                 <solid-ui-provider><solid-ui-account></solid-ui-account></solid-ui-provider>
               </div>
             </div>

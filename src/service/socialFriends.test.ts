@@ -1,8 +1,18 @@
 // @vitest-environment happy-dom
-import { graph, st, sym } from 'rdflib'
+import { graph, literal, st, sym } from 'rdflib'
 import { createDirectoryLogic, solidLogicSingleton } from 'solid-logic'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { searchContactsAndFriends, searchWebIds } from './socialFriends'
+import { personLabel, searchContactsAndFriends, searchWebIds } from './socialFriends'
+
+describe('personLabel', () => {
+  it('uses the same profile label sources as friend summaries', () => {
+    const store = graph() as any
+    const person = sym('https://pod.example/alice/profile/card#me')
+    store.add(person, sym('http://www.w3.org/2006/vcard/ns#fn'), literal('Alice Example'), person.doc())
+
+    expect(personLabel(store, person)).toBe('Alice Example')
+  })
+})
 
 describe('searchWebIds', () => {
   it('checks an exact WebID URL', async () => {

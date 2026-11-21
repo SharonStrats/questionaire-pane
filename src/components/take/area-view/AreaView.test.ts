@@ -126,7 +126,7 @@ async function startQuiz (): Promise<{
   const finishButton = area.shadowRoot?.querySelector<HTMLButtonElement>(
     '.questionaire-pane-take-question-area-view-nav-button--primary'
   )
-  expect(finishButton?.textContent).toContain('Finished')
+  expect(finishButton?.textContent).toContain('Submit')
   finishButton?.click()
   await settle(area)
   return { area, store, acl, reviewVisibilityEvents }
@@ -204,6 +204,15 @@ describe('questionnaire taking results', () => {
   })
 
   it('restarts the quiz from its review deck', async () => {
+    mocks.calculateQuestionnaireScore.mockReturnValue({
+      ...score,
+      earnedPoints: 0,
+      questionScores: [{
+        ...score.questionScores[0],
+        earnedPoints: 0,
+        correct: false
+      }]
+    })
     const { area, reviewVisibilityEvents } = await startQuiz()
     expect(reviewVisibilityEvents).toEqual([true])
     const finalScreen = area.shadowRoot?.querySelector('questionaire-pane-take-final-screen') as FinalScreenElement

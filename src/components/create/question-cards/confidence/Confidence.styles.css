@@ -13,3 +13,10 @@
 .questionaire-pane-create-question-confidence-input { padding: 12px 14px; font-size: 13px; }
 .questionaire-pane-create-question-confidence-scale { display: flex; gap: 8px; flex-wrap: wrap; }
 .questionaire-pane-create-question-confidence-scale span { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 36px; border: 1px solid #e2e5ea; border-radius: 10px; background: #f8fafc; color: #475569; font-size: 12px; font-weight: 600; }
+
+@media (max-width: 620px) {
+  .questionaire-pane-create-question-confidence {
+    gap: 16px;
+    padding: 18px 14px 14px;
+  }
+}

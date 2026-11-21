@@ -8,6 +8,10 @@ import 'solid-ui/components/dialog-content'
 import 'solid-ui/components/button'
 import '~icons/lucide/x'
 import '~icons/lucide/message-circle-more'
+import '../../../chat/themes/ChatThemePicker'
+import { getChatBubbleTheme, defaultChatBubbleTheme } from '../../../chat/themes/registry'
+import { renderChatBubble } from '../../../chat/themes/ChatBubble'
+import type { ChatBubbleTheme } from '../../../chat/themes/types'
 
 @customElement('questionaire-friend-chat-dialog')
 export default class FriendChatDialog extends DialogComponent<void> {
@@ -16,11 +20,13 @@ export default class FriendChatDialog extends DialogComponent<void> {
     solid-ui-dialog-content { display: block; width: min(470px, calc(100vw - 32px)); max-height: min(520px, calc(100vh - 100px)); overflow: auto; }
     solid-ui-dialog-header { user-select: none; }
     .drag-handle { flex: 1; cursor: move; touch-action: none; }
-    h1 { margin: 0; font-size: 15px; }
+    solid-ui-dialog-content, solid-ui-dialog-content * { font-size: 16px; }
+    h1 { margin: 0; font-size: 16px; }
     .close { width: 26px; height: 26px; cursor: pointer; }
     .close icon-lucide-x { width: 16px; height: 16px; }
     .note { margin: 6px 0 10px; color: #667085; font-size: 10px; line-height: 1.4; }
     .layout { display: grid; grid-template-columns: 138px minmax(0, 1fr); gap: 10px; }
+    .chat-title { box-sizing: border-box; width: 100%; margin-bottom: 8px; padding: 8px; border: 1px solid #d0d5dd; border-radius: 7px; font: inherit; }
     .friends { display: grid; align-content: start; gap: 4px; max-height: 300px; overflow: auto; }
     .person { display: flex; align-items: center; gap: 6px; padding: 6px; border: 1px solid #eaecf0; border-radius: 7px; text-align: left; color: #344054; background: #fff; cursor: pointer; }
     .person.selected { border-color: #6c5ce7; background: #f7f5ff; }
@@ -39,9 +45,9 @@ export default class FriendChatDialog extends DialogComponent<void> {
     .member small { color: #667085; font-size: 8px; }
     .member button { width: 14px; height: 14px; padding: 0; border: 0; border-radius: 50%; color: #4434a2; background: transparent; cursor: pointer; font-size: 12px; line-height: 12px; }
     ol { display: flex; flex: 1; flex-direction: column; gap: 6px; max-height: 250px; margin: 0; padding: 0; overflow: auto; list-style: none; }
-    li { align-self: flex-start; max-width: 90%; padding: 6px 8px; border-radius: 8px; color: #344054; background: #f2f4f7; overflow-wrap: anywhere; font-size: 10px; }
-    li.mine { align-self: flex-end; color: #4434a2; background: #eeeaff; }
-    li strong { display: block; margin-bottom: 2px; font-size: 9px; }
+    li { display: flex; max-width: 90%; align-self: flex-start; overflow-wrap: anywhere; font-size: 10px; }
+    li.mine { align-self: flex-end; }
+    li .chat-bubble { width: min(100%, 300px); }
     .empty { color: #667085; font-size: 10px; line-height: 1.4; }
     form { display: flex; gap: 6px; margin-top: 8px; }
     input { min-width: 0; flex: 1; padding: 7px; border: 1px solid #d0d5dd; border-radius: 7px; font: inherit; font-size: 10px; }
@@ -57,6 +63,8 @@ export default class FriendChatDialog extends DialogComponent<void> {
     .group { display: grid; gap: 3px; width: 100%; }
     .group small { color: #667085; font-size: 9px; font-weight: 400; }
     .notifications { padding: 4px 0; border: 0; background: transparent; color: #6c5ce7; cursor: pointer; font-size: 10px; }
+    .theme-button { padding: 4px 0; border: 0; color: #6c5ce7; background: transparent; cursor: pointer; font-size: 10px; }
+    .theme-panel { margin: 6px 0 8px; padding: 10px; border: 1px solid #eaecf0; border-radius: 8px; background: #fcfcfd; }
     .members { display: flex; align-items: center; gap: 4px; margin: 0 0 8px; }
     .member-avatar { display: grid; flex: 0 0 28px; width: 28px; height: 28px; border: 2px solid #fff; border-radius: 50%; place-items: center; color: #fff; font-size: 8px; font-weight: 700; }
     .add-member { display: none; width: 28px; height: 28px; margin-left: 7px; padding: 0; border: 1px solid #d8d2fa; border-radius: 50%; place-items: center; color: #5f52c9; background: #f7f5ff; cursor: pointer; font-size: 18px; line-height: 1; }
@@ -71,7 +79,17 @@ export default class FriendChatDialog extends DialogComponent<void> {
       .member-avatar + .member-avatar { margin-left: -6px; }
       .add-member { display: grid; }
     }
+
   `
+
+  private get selectedTheme (): ChatBubbleTheme {
+    return getChatBubbleTheme(this.selectedThemeId)
+  }
+
+  private selectTheme (theme: ChatBubbleTheme): void {
+    this.selectedThemeId = theme.id
+    localStorage.setItem('questionaire-chat-bubble-theme', theme.id)
+  }
 
   client!: FriendChatClient
   friends: FriendChatPerson[] = []
@@ -84,6 +102,9 @@ export default class FriendChatDialog extends DialogComponent<void> {
 
   @state()
   private accessor selected: string[] = []
+
+  @state()
+  private accessor chatTitle = ''
 
   @state()
   private accessor conversationId = ''
@@ -103,6 +124,12 @@ export default class FriendChatDialog extends DialogComponent<void> {
   @state()
   private accessor sending = false
 
+  @state()
+  private accessor selectedThemeId = defaultChatBubbleTheme.id
+
+  @state()
+  private accessor showingThemePicker = false
+
   private unsubscribe?: () => void
   private dragStart?: { x: number, y: number, left: number, top: number, width: number, height: number, dialog: HTMLDialogElement }
   private readonly dragMove = (event: PointerEvent): void => {
@@ -119,6 +146,7 @@ export default class FriendChatDialog extends DialogComponent<void> {
   }
 
   protected firstUpdated (): void {
+    this.selectedThemeId = getChatBubbleTheme(localStorage.getItem('questionaire-chat-bubble-theme')).id
     this.unsubscribe = this.client.subscribe(snapshot => { this.snapshot = snapshot })
     if (this.initialConversation) void this.openConversation(this.initialConversation)
   }
@@ -192,11 +220,12 @@ export default class FriendChatDialog extends DialogComponent<void> {
         const current = this.snapshot.conversations.find(item => item.id === this.conversationId)
         const conversation = current
           ? await this.client.addParticipants(current.id, this.selected.filter(uri => !current.participantWebIds.includes(uri)))
-          : await this.client.createConversation(this.selected)
+          : await this.client.createConversation(this.selected, this.chatTitle.trim())
         this.conversationId = conversation.id
         this.showingAddFriends = false
         this.client.setActiveConversation(conversation.id)
         this.selected = []
+        this.chatTitle = ''
         try {
           await this.onNotify?.(conversation, 'invitation')
         } catch (error) {
@@ -262,18 +291,38 @@ export default class FriendChatDialog extends DialogComponent<void> {
     return html`
       <solid-ui-dialog>
         <solid-ui-dialog-header slot="header">
-          <div class="drag-handle" @pointerdown=${this.startDrag}><h1>Chat with friends</h1></div>
+          <div class="drag-handle" @pointerdown=${this.startDrag}><h1>${conversation?.title || 'Chat with friends'}</h1></div>
           <solid-ui-button class="close" variant="ghost" aria-label="Close chat" @click=${this.dismiss}>
             <icon-lucide-x slot="icon"></icon-lucide-x>
           </solid-ui-button>
         </solid-ui-dialog-header>
         <solid-ui-dialog-content>
           <button class="notifications" @click=${this.enableNotifications}>Enable browser notifications</button>
+          <button class="theme-button" type="button" aria-expanded=${this.showingThemePicker}
+            @click=${() => { this.showingThemePicker = !this.showingThemePicker }}>
+            ${this.showingThemePicker ? 'Hide bubble themes' : 'Choose bubble theme'}
+          </button>
+          ${this.showingThemePicker ? html`
+            <div class="theme-panel">
+              <questionaire-chat-theme-picker
+                .selectedThemeId=${this.selectedThemeId}
+                .onSelect=${(theme: ChatBubbleTheme) => this.selectTheme(theme)}
+              ></questionaire-chat-theme-picker>
+            </div>
+          ` : nothing}
           ${this.snapshot.error ? html`<p class="error" role="alert">${this.snapshot.error}</p>
             <button class="retry" @click=${() => this.client.retry()}>Retry connection</button>` : nothing}
           <div class="layout">
             <nav class="friends ${this.conversationId && !this.showingAddFriends ? 'friends--collapsed' : ''}" aria-label="Chat friends">
               <p class="picker-label">${this.conversationId ? 'Add people to this chat' : 'Start a new chat'}</p>
+              ${!this.conversationId ? html`
+                <label>
+                  <span class="picker-label">Chat name</span>
+                  <input class="chat-title" aria-label="Chat name" maxlength="100" placeholder="Optional chat name"
+                    .value=${this.chatTitle}
+                    @input=${(event: Event) => { this.chatTitle = (event.target as HTMLInputElement).value }}>
+                </label>
+              ` : nothing}
               ${this.friends.map((person, index) => html`
                 <button class="person ${this.selected.includes(person.uri) ? 'selected' : ''}" aria-pressed=${this.selected.includes(person.uri)}
                   ?disabled=${Boolean(this.conversationId && this.snapshot.conversations.find(item => item.id === this.conversationId)?.participantWebIds.includes(person.uri))}
@@ -296,7 +345,7 @@ export default class FriendChatDialog extends DialogComponent<void> {
                   <div class="recent-chat-list">
                     ${conversations.map(item => html`
                       <button class="group" @click=${() => this.openConversation(item.id)}>
-                        <span>${titleFor(item)}</span>
+                        <span>${item.title || titleFor(item)}</span>
                         <small>${item.messages.length ? `${item.messages.length} messages` : 'No messages yet'}
                           ${this.snapshot.unread[item.id] ? ` · ${this.snapshot.unread[item.id]} new` : ''}</small>
                       </button>
@@ -319,7 +368,9 @@ export default class FriendChatDialog extends DialogComponent<void> {
                   </button>
                 </div>
                 <ol aria-live="polite">${messages.map(message => html`
-                  <li class=${message.senderWebId === this.client.webId ? 'mine' : ''}><strong>${message.senderName}</strong>${message.content}</li>
+                  <li class=${message.senderWebId === this.client.webId ? 'mine' : ''}>
+                    ${renderChatBubble(message.content, message.senderWebId === this.client.webId ? 'outgoing' : 'incoming', this.selectedTheme, message.senderName)}
+                  </li>
                 `)}</ol>
                 <form @submit=${this.send}>
                   <input aria-label="Message" placeholder="Type a message" maxlength="500" .value=${this.draft}

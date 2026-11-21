@@ -30,6 +30,7 @@ import { showPokemonLevelUp } from '../components/standalone/pokemon-level-up/Po
 import '../components/standalone/study-session-setup/StudySessionSetup'
 import { LiveQuizClient, type LiveQuizChatMessage } from '../service/liveQuizClient'
 import { getAppServicesEndpoint } from './quizSidecarConfig'
+import { appServicesFetch } from '../service/appServicesFetch'
 import '../components/provider/QuestionaireProvider'
 import '../components/create/main-view/MainView'
 import '../components/take/main-view/MainView'
@@ -39,12 +40,13 @@ import '../components/standalone/live-quiz/LiveStudyCards'
 import '../components/standalone/english-practice/EnglishPractice'
 import '../questionairePane.css'
 import './standalone.css'
-import { isHttpUrl, parseStandaloneUrl } from './url'
+import { isHttpUrl, loginReturnPath, parseStandaloneUrl } from './url'
 import { accountRegistrationUrl, getStandaloneLoginIssuer } from './accountLinks'
 import { replaceViewWithRestorableContent } from './viewNavigation'
 import {
   addToTypeIndex,
   crawlQuestionnaireContainers,
+  discoverInboxQuestionnaireAccessRequests,
   discoverInboxSharedQuestionnaires,
   discoverInboxSharedStudyDecks,
   findQuestionnaireWorkspace,
@@ -53,6 +55,7 @@ import {
   discoverSharedQuestionnaires,
   isPublishedQuestionnaire,
   loadQuestionnaireMetrics,
+  loadResource,
   loadStoredQuestionnaireUris,
   loadStoredStudyDeckUris,
   migrateQuestionnaireShareNotifications,
@@ -61,12 +64,16 @@ import {
   publishedQuestionnaireForTake,
   questionnaireClass,
   questionnairesInWorkspace,
+  sendQuestionnaireAccessRequestNotification,
   storeSharedQuestionnaire,
   storeSharedStudyDeck,
   type SharedStudyDeckEntry,
+  type QuestionnaireAccessRequestNotification,
+  type QuestionnaireEntry,
   type QuestionnaireIndexStatus,
   type SharedQuestionnaireEntry
 } from './library'
+import { deleteInboxNotification } from '../service/inboxNotifications'
 import { createContainerIfMissing } from '../service/types'
 import {
   hasUndeferredPokemonChoice,
@@ -78,13 +85,19 @@ import {
 import PodQuestionnaireDialog from './PodQuestionnaireDialog'
 import PodFileDialog from './PodFileDialog'
 import StudyCardConfirmDialog from './StudyCardConfirmDialog'
-import { addFriend, loadFriendSummaries, searchContactsAndFriends, searchWebIds, type FriendSummary, type WebIdSearchResult } from '../service/socialFriends'
-import { FriendChatClient } from '../service/friendChatClient'
+import { addFriend, loadFriendSummaries, personLabel, searchContactsAndFriends, searchWebIds, type FriendSummary, type WebIdSearchResult } from '../service/socialFriends'
+import { FriendChatClient, type FriendConversation } from '../service/friendChatClient'
 import type FriendChatDialog from '../components/standalone/friend-chat/FriendChatDialog'
 import '../components/standalone/friend-chat/FriendChatDialog'
-import QuestionnaireShareDialog from '../components/standalone/questionnaire-share/QuestionnaireShareDialog'
+import QuestionnaireAccessControlModal from '../components/standalone/questionnaire-access-control/AccessControlModal'
+import QuestionnaireAccessSelectionDialog from '../components/standalone/questionnaire-access/QuestionnaireAccessSelectionDialog'
 import { loadChatInboxNotifications, sendChatInboxNotifications, type ChatInboxNotification } from '../service/chatNotifications'
 import { markInboxNotificationRead } from '../service/inboxNotifications'
+
+const ACCESS_REQUEST_ADMIN_WEBID = typeof import.meta.env?.VITE_ACCESS_REQUEST_ADMIN_WEBID === 'string' &&
+  import.meta.env.VITE_ACCESS_REQUEST_ADMIN_WEBID.trim()
+  ? import.meta.env.VITE_ACCESS_REQUEST_ADMIN_WEBID.trim()
+  : 'https://sharonsolidosplayground.com/sharon/profile/card#me'
 
 declare global {
   interface Window {
@@ -118,7 +131,21 @@ app.addEventListener('questionaire-take-review-visibility', (event) => {
 function getQuizGameEndpoint (): string {
   const configured = import.meta.env.VITE_QUIZ_GAME_ENDPOINT?.trim()
   if (configured) return configured
-  if (import.meta.env.DEV) return 'http://localhost:5100'
+  if (import.meta.env.DEV && ['localhost', '127.0.0.1'].includes(window.location.hostname)) {
+    return 'http://localhost:5100'
+  }
+  return window.location.origin
+}
+
+function getQuizAppServicesEndpoint (): string {
+  const configured = getAppServicesEndpoint({
+    dev: import.meta.env.DEV,
+    appServicesEndpoint: import.meta.env.VITE_SOLID_APP_SERVICES_ENDPOINT,
+    legacySidecarEndpoint: import.meta.env.VITE_QUIZ_SIDECAR_ENDPOINT
+  })
+  if (configured && (!import.meta.env.DEV || ['localhost', '127.0.0.1'].includes(window.location.hostname))) {
+    return configured
+  }
   return window.location.origin
 }
 
@@ -133,11 +160,7 @@ function configureLoginIssuer (): void {
 }
 
 function configureQuizSidecar (): void {
-  const endpoint = getAppServicesEndpoint({
-    dev: import.meta.env.DEV,
-    appServicesEndpoint: import.meta.env.VITE_SOLID_APP_SERVICES_ENDPOINT,
-    legacySidecarEndpoint: import.meta.env.VITE_QUIZ_SIDECAR_ENDPOINT
-  })
+  const endpoint = getQuizAppServicesEndpoint()
   if (endpoint) {
     configureQuizAiService({
       sidecarEndpoint: endpoint,
@@ -165,8 +188,7 @@ function restoreLoginReturnUrl (): void {
   window.localStorage.removeItem(loginReturnUrlKey)
   if (!returnUrl) return
 
-  const targetUrl = new URL(returnUrl, window.location.origin)
-  history.replaceState(null, document.title, `${targetUrl.pathname}${targetUrl.search}${targetUrl.hash}`)
+  history.replaceState(null, document.title, loginReturnPath(returnUrl, window.location.origin))
 }
 
 configureLoginIssuer()
@@ -287,6 +309,50 @@ interface StudyDeckSummary {
   cardCount: number
   completedCardCount: number
   score?: number
+  owned: boolean
+}
+
+interface HomeMetadataCache {
+  savedAt: number
+  publishedEntries: Array<Omit<QuestionnaireEntry, 'subject'> & { subject: string }>
+  studyDecks: StudyDeckSummary[]
+}
+
+const homeMetadataCacheVersion = 1
+const homeMetadataCacheMaxAge = 7 * 24 * 60 * 60 * 1000
+
+function homeMetadataCacheKey (me: NamedNode): string {
+  return `questionaire-home-metadata-v${homeMetadataCacheVersion}:${me.uri}`
+}
+
+function readHomeMetadataCache (me: NamedNode): HomeMetadataCache | undefined {
+  try {
+    const raw = localStorage.getItem(homeMetadataCacheKey(me))
+    if (!raw) return undefined
+    const cached = JSON.parse(raw) as HomeMetadataCache
+    if (!Number.isFinite(cached.savedAt) || Date.now() - cached.savedAt > homeMetadataCacheMaxAge) return undefined
+    if (!Array.isArray(cached.publishedEntries) || !Array.isArray(cached.studyDecks)) return undefined
+    return cached
+  } catch {
+    return undefined
+  }
+}
+
+function writeHomeMetadataCache (
+  me: NamedNode,
+  publishedEntries: QuestionnaireEntry[],
+  studyDecks: StudyDeckSummary[]
+): void {
+  try {
+    const cached: HomeMetadataCache = {
+      savedAt: Date.now(),
+      publishedEntries: publishedEntries.map(entry => ({ ...entry, subject: entry.subject.uri })),
+      studyDecks
+    }
+    localStorage.setItem(homeMetadataCacheKey(me), JSON.stringify(cached))
+  } catch {
+    // Browser storage can be unavailable or full; the Pod remains authoritative.
+  }
 }
 
 function fileTitle (filename: string): string {
@@ -318,7 +384,7 @@ function parentContainerUrl (url: string): string | undefined {
 async function loadContainerChildren (url: string): Promise<PodContainer[]> {
   if (!store.fetcher) throw new Error('Unable to browse your Pod: no Solid fetcher is available.')
   const container = sym(url)
-  await store.fetcher.load(container.doc())
+  await loadResource(store, container)
   const children = store.each(container, ldp('contains'))
     .filter((term): term is NamedNode => term.termType === 'NamedNode')
     .filter(term => term.uri.endsWith('/'))
@@ -328,7 +394,7 @@ async function loadContainerChildren (url: string): Promise<PodContainer[]> {
 
 async function findStorageContainer (me: NamedNode): Promise<string | undefined> {
   if (!store.fetcher) return undefined
-  await store.fetcher.load(me.doc())
+  await loadResource(store, me)
   const storage = store.any(me, storagePredicate)
   return storage?.termType === 'NamedNode' ? (storage as NamedNode).uri : undefined
 }
@@ -338,7 +404,8 @@ const quizVocabulary = Namespace('https://sharonstrats.github.io/solidnext-vocab
 async function loadStudyDecks (
   storageUrl: string,
   user: NamedNode,
-  workspaceUrl: string
+  workspaceUrl: string,
+  options: { loadProgress?: boolean } = {}
 ): Promise<StudyDeckSummary[]> {
   let folders: PodContainer[]
   try {
@@ -353,8 +420,7 @@ async function loadStudyDecks (
   if (workspaceUrl) {
     for (const uri of await loadStoredStudyDeckUris(store, workspaceUrl)) deckUris.add(uri)
   }
-  const decks: StudyDeckSummary[] = []
-  for (const uri of deckUris) {
+  const summaries = await Promise.all([...deckUris].map(async uri => {
     const segments = uri.split('/').filter(Boolean)
     const folderLabel = segments[segments.length - 2] ?? 'Study cards'
     let title: string
@@ -371,17 +437,27 @@ async function loadStudyDecks (
       if (!ownedDeckUris.has(uri)) {
         throw new Error(`Unable to load shared study cards at ${uri}: ${error instanceof Error ? error.message : String(error)}`)
       }
-      continue
+      return undefined
     }
-    const progress = await loadStudyLearningProgress(store, user, storageUrl, uri)
-    decks.push({ uri, title, cardCount: cardUris.length, ...studyDeckMetrics(progress, cardUris) })
-  }
-  return decks.sort((left, right) => left.title.localeCompare(right.title))
+    const progress = options.loadProgress === false
+      ? undefined
+      : await loadStudyLearningProgress(store, user, storageUrl, uri)
+    return {
+      uri,
+      title,
+      cardCount: cardUris.length,
+      owned: ownedDeckUris.has(uri),
+      ...(progress ? studyDeckMetrics(progress, cardUris) : { completedCardCount: 0 })
+    }
+  }))
+  return summaries
+    .filter((deck): deck is StudyDeckSummary => deck !== undefined)
+    .sort((left, right) => left.title.localeCompare(right.title))
 }
 
 async function renderStudyDeck (me: NamedNode, uri: string): Promise<void> {
   if (!store.fetcher) throw new Error('Unable to open study cards: no Solid fetcher is available.')
-  await store.fetcher.load(sym(uri))
+  await loadResource(store, sym(uri))
   const deck = sym(`${uri}#deck`)
   const title = store.any(deck, quizVocabulary('name'))?.value || 'Study cards'
   const cards = store.each(deck, quizVocabulary('studyCard'))
@@ -904,7 +980,7 @@ async function openSubject (uri: string): Promise<void> {
   if (!isHttpUrl(uri)) throw new Error('The subject must be an HTTP(S) URL.')
   const subject = sym(uri)
   if (!store.fetcher) throw new Error('Unable to load questionnaire: no Solid fetcher is available.')
-  await store.fetcher.load(subject.doc())
+  await loadResource(store, subject)
   renderQuestionnaire(subject)
 }
 
@@ -928,7 +1004,7 @@ async function openSharedSubject (uri: string): Promise<void> {
   if (!isHttpUrl(uri)) throw new Error('The subject must be an HTTP(S) URL.')
   const subject = sym(uri)
   if (!store.fetcher) throw new Error('Unable to load questionnaire: no Solid fetcher is available.')
-  await store.fetcher.load(subject.doc())
+  await loadResource(store, subject)
   renderQuestionnaire(await publishedQuestionnaireForTake(store, subject))
 }
 
@@ -947,7 +1023,12 @@ async function createQuestionnaire (baseUrl: string, me: NamedNode, name?: strin
   renderQuestionnaire(created.newInstance)
 }
 
-function renderLiveQuiz (me: NamedNode, entry: { subject: NamedNode, title: string, questionCount: number }, endpoint: string): void {
+function renderLiveQuiz (
+  me: NamedNode,
+  entry: { subject: NamedNode, title: string, questionCount: number },
+  endpoint: string,
+  ticketEndpoint: string
+): void {
   document.querySelector<HTMLElement>('#PageHeader')?.setAttribute('hidden', '')
   app.classList.add('app-home')
   const section = document.createElement('section')
@@ -955,20 +1036,23 @@ function renderLiveQuiz (me: NamedNode, entry: { subject: NamedNode, title: stri
   const back = document.createElement('button')
   back.type = 'button'
   back.textContent = 'Home'
-  back.addEventListener('click', () => { void renderLibrary(me) })
+  const restorePreviousView = replaceViewWithRestorableContent(app, section, () => { void renderLibrary(me) })
+  back.addEventListener('click', restorePreviousView)
   const liveQuiz = document.createElement('questionaire-live-quiz') as HTMLElement & {
     endpoint: string
     quizUri: string
+    quizTitle: string
     questionCount: number
+    ticketEndpoint: string
     store: typeof store
   }
   liveQuiz.endpoint = endpoint
+  liveQuiz.ticketEndpoint = ticketEndpoint
   liveQuiz.quizUri = entry.subject.uri
+  liveQuiz.quizTitle = entry.title
   liveQuiz.questionCount = entry.questionCount
   liveQuiz.store = store
   section.append(back, liveQuiz)
-  app.innerHTML = ''
-  app.appendChild(section)
 }
 
 async function renderEnglishPractice (
@@ -1039,8 +1123,13 @@ async function renderLibrary (me: NamedNode): Promise<void> {
     sharedStudyDecks: SharedStudyDeckEntry[]
     chatUnread: number
     chatInboxNotifications: ChatInboxNotification[]
+    chatConversations: FriendConversation[]
+    chatSenderNames: Record<string, string>
     chatInboxUnread: number
     chatInboxStatus: string
+    accessRequestNotifications: QuestionnaireAccessRequestNotification[]
+    accessRequestState: 'idle' | 'sending' | 'sent' | 'error'
+    accessRequestMessage: string
   }
   app.appendChild(home)
   home.liveGameEndpoint = getQuizGameEndpoint()
@@ -1053,8 +1142,22 @@ async function renderLibrary (me: NamedNode): Promise<void> {
   home.studyDecks = []
   home.sharedStudyDecks = []
   home.chatInboxNotifications = []
+  home.chatConversations = []
+  home.chatSenderNames = {}
   home.chatInboxUnread = 0
+  home.accessRequestState = 'idle'
+  home.accessRequestMessage = ''
+  const cachedHome = readHomeMetadataCache(me)
+  if (cachedHome) {
+    home.publishedEntries = cachedHome.publishedEntries.map(entry => ({
+      ...entry,
+      subject: sym(entry.subject)
+    }))
+    home.studyDecks = cachedHome.studyDecks
+    if (import.meta.env.DEV) console.info('[questionaire-performance] home metadata cache: hit')
+  }
   home.chatInboxStatus = ''
+  home.accessRequestNotifications = []
   if (friendChatClient?.webId !== me.uri) {
     friendChatClient?.disconnect()
     friendChatDialog?.remove()
@@ -1065,25 +1168,51 @@ async function renderLibrary (me: NamedNode): Promise<void> {
   unsubscribeChatHome?.()
   unsubscribeChatHome = friendChatClient!.subscribe(snapshot => {
     home.chatUnread = Object.values(snapshot.unread).reduce((sum, value) => sum + value, 0)
+    home.chatConversations = snapshot.conversations
   })
   let workspaceUrl = ''
+  let inboxRefreshInFlight = false
+  let inboxRefreshQueued = false
+  const logPerformance = (label: string, startedAt: number): void => {
+    if (import.meta.env.DEV) {
+      console.info(`[questionaire-performance] ${label}: ${Math.round(performance.now() - startedAt)}ms`)
+    }
+  }
   const refreshInbox = (): void => {
+    if (inboxRefreshInFlight) {
+      inboxRefreshQueued = true
+      return
+    }
+    inboxRefreshInFlight = true
+    const startedAt = performance.now()
     home.chatInboxStatus = 'Refreshing inbox…'
     void (async () => {
-      const [chatResult, questionnaireResult, deckResult, storedQuestionnaireResult, storedDeckResult] =
+      const [chatResult, accessRequestResult, questionnaireResult, deckResult, storedQuestionnaireResult, storedDeckResult] =
         await Promise.allSettled([
           loadChatInboxNotifications(store, me),
+          discoverInboxQuestionnaireAccessRequests(store, me),
           discoverInboxSharedQuestionnaires(store, me),
           discoverInboxSharedStudyDecks(store, me),
           workspaceUrl ? loadStoredQuestionnaireUris(store, workspaceUrl) : Promise.resolve(new Set<string>()),
           workspaceUrl ? loadStoredStudyDeckUris(store, workspaceUrl) : Promise.resolve(new Set<string>())
         ])
       const warnings: string[] = []
+      if (accessRequestResult.status === 'fulfilled') {
+        home.accessRequestNotifications = accessRequestResult.value
+      } else {
+        warnings.push(accessRequestResult.reason instanceof Error
+          ? accessRequestResult.reason.message
+          : 'Unable to load questionnaire access requests.')
+      }
       if (chatResult.status === 'fulfilled') {
         const { notifications, warnings: chatWarnings } = chatResult.value
         const latest = new Map<string, ChatInboxNotification>()
         notifications.forEach(item => { if (!latest.has(item.conversationId)) latest.set(item.conversationId, item) })
         home.chatInboxNotifications = [...latest.values()]
+        home.chatSenderNames = Object.fromEntries([...latest.values()].map(item => [
+          item.sender,
+          personLabel(store, store.sym(item.sender))
+        ]))
         home.chatInboxUnread = notifications.filter(item => !item.read).length
         warnings.push(...chatWarnings)
       } else {
@@ -1140,6 +1269,13 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       home.chatInboxStatus = warnings.join(' ')
     })().catch(error => {
       home.chatInboxStatus = error instanceof Error ? error.message : 'Unable to refresh your inbox.'
+    }).finally(() => {
+      inboxRefreshInFlight = false
+      logPerformance('inbox refresh', startedAt)
+      if (inboxRefreshQueued) {
+        inboxRefreshQueued = false
+        refreshInbox()
+      }
     })
   }
   const notifyChat = (title: string, conversationId: string): void => {
@@ -1167,13 +1303,17 @@ async function renderLibrary (me: NamedNode): Promise<void> {
   void loadFriendSummaries(store, me).then(friends => {
     home.friends = friends
     home.friendCount = friends.length
+    home.chatSenderNames = {
+      ...home.chatSenderNames,
+      ...Object.fromEntries(friends.map(friend => [friend.uri, friend.name]))
+    }
     setChatFriends(friends)
   }).catch(error => {
     home.friendSearchStatus = error instanceof Error ? error.message : 'Unable to load friends.'
   })
   void (async () => {
     if (!store.fetcher) throw new Error('Unable to refresh friends: no Solid fetcher is available.')
-    await store.fetcher.load(me.doc())
+    await loadResource(store, me)
     const friends = await loadFriendSummaries(store, me)
     home.friends = friends
     home.friendCount = friends.length
@@ -1275,8 +1415,7 @@ async function renderLibrary (me: NamedNode): Promise<void> {
     let regenerating = false
     back.innerHTML = '<icon-lucide-arrow-left aria-hidden="true"></icon-lucide-arrow-left>'
     back.setAttribute('aria-label', 'Back to questionnaires')
-    back.style.cssText = 'width:32px;height:32px;min-height:32px;padding:0;border:0;display:inline-flex;align-items:center;justify-content:center;line-height:0;'
-    back.querySelector('icon-lucide-arrow-left')?.setAttribute('style', 'width:18px;height:18px;display:block;')
+    back.classList.add('study-card-generator-back')
     section.querySelector('.study-card-generator-header')?.prepend(back)
     section.append(dropzone, uploadDivider, pasteNotes, pasteEditor, privacyNote, sourceName, actions, howItWorks, status, reviewActions, preview)
     app.innerHTML = ''
@@ -1504,6 +1643,50 @@ async function renderLibrary (me: NamedNode): Promise<void> {
   }
   home.addEventListener('questionaire-home-open-chat', () => openFriendChat())
   home.addEventListener('questionaire-home-refresh-inbox', refreshInbox)
+  home.addEventListener('questionaire-home-request-access', () => {
+    if (home.accessRequestState === 'sending' || home.accessRequestState === 'sent') return
+    const endpoint = getQuizAppServicesEndpoint()
+    if (!endpoint) {
+      home.accessRequestState = 'error'
+      home.accessRequestMessage = 'Access requests are not configured yet.'
+      return
+    }
+    home.accessRequestState = 'sending'
+    home.accessRequestMessage = ''
+    void (async () => {
+      const request = appServicesFetch(endpoint)
+      const response = await request(`${endpoint.replace(/\/+$/, '')}/api/access-requests/questionnaires`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          resourceKey: 'grade-9-chemistry',
+          resourceLabel: 'Grade 9 Chemistry Quizzes'
+        })
+      })
+      const payload = await response.json().catch(() => ({})) as { message?: string }
+      if (!response.ok) throw new Error(payload.message || 'Unable to send the access request.')
+      home.accessRequestState = 'sent'
+      home.accessRequestMessage = payload.message || 'Your request was sent.'
+      try {
+        await sendQuestionnaireAccessRequestNotification(
+          store,
+          me,
+          sym(ACCESS_REQUEST_ADMIN_WEBID),
+          'grade-9-chemistry',
+          'Grade 9 Chemistry Quizzes'
+        )
+        home.accessRequestMessage = `${home.accessRequestMessage} The administrator was also notified in their Solid inbox.`
+        refreshInbox()
+      } catch (inboxError) {
+        const detail = inboxError instanceof Error ? inboxError.message : 'Solid inbox notification failed.'
+        home.accessRequestMessage = `${home.accessRequestMessage} Email was sent, but the Solid inbox notification could not be delivered: ${detail}`
+      }
+    })().catch(error => {
+      home.accessRequestState = 'error'
+      home.accessRequestMessage = error instanceof Error ? error.message : 'Unable to send the access request.'
+    })
+  })
+  refreshInbox()
   home.addEventListener('questionaire-home-mark-notification-read', event => {
     const uri = (event as CustomEvent<string>).detail
     if (!uri) return
@@ -1515,10 +1698,25 @@ async function renderLibrary (me: NamedNode): Promise<void> {
         entry.notification?.uri === sym(uri).uri ? { ...entry, read: true } : entry)
       home.sharedStudyDecks = home.sharedStudyDecks.map(entry =>
         entry.notification.uri === sym(uri).uri ? { ...entry, read: true } : entry)
+      home.accessRequestNotifications = home.accessRequestNotifications.map(notification =>
+        notification.uri === sym(uri).uri ? { ...notification, read: true } : notification)
     }).catch(error => {
       const failure = error instanceof Error ? error.message : 'Unable to mark the inbox item as read.'
       home.chatInboxStatus = failure
       setStatus(failure, 'error')
+    })
+  })
+  home.addEventListener('questionaire-home-copy-webid', event => {
+    const webId = (event as CustomEvent<string>).detail
+    if (!webId) return
+    if (!navigator.clipboard) {
+      home.chatInboxStatus = 'Clipboard access is unavailable in this browser.'
+      return
+    }
+    void navigator.clipboard.writeText(webId).then(() => {
+      home.chatInboxStatus = 'Requester WebID copied to the clipboard.'
+    }).catch(error => {
+      home.chatInboxStatus = error instanceof Error ? error.message : 'Unable to copy the requester WebID.'
     })
   })
   home.addEventListener('questionaire-home-open-chat-invitation', event => {
@@ -1538,12 +1736,52 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       if (solidLogicSingleton.store !== store) {
         throw new Error('This host does not expose its access-control service to study cards.')
       }
-      showDialog<QuestionnaireShareDialog>(QuestionnaireShareDialog, {
-        props: { subjectUri: uri, store, resourceType: 'study-deck' }
+      const deck = home.studyDecks.find(candidate => candidate.uri === uri)
+      showDialog<QuestionnaireAccessControlModal>(QuestionnaireAccessControlModal, {
+        props: { resources: [{ uri, type: 'study-deck', label: deck?.title }], store }
       })
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Unable to open study-card sharing.', 'error')
     }
+  })
+  home.addEventListener('questionaire-home-share-quiz', event => {
+    const uri = (event as CustomEvent<string>).detail
+    if (!uri) return
+    try {
+      const quiz = home.publishedEntries.find(candidate => candidate.subject.uri === uri)
+      showDialog<QuestionnaireAccessControlModal>(QuestionnaireAccessControlModal, {
+        props: { resources: [{ uri, type: 'questionnaire', label: quiz?.title }], store }
+      })
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Unable to open quiz sharing.', 'error')
+    }
+  })
+  home.addEventListener('questionaire-home-manage-access', () => {
+    showDialog<QuestionnaireAccessSelectionDialog>(QuestionnaireAccessSelectionDialog, {
+      props: {
+        publishedEntries: home.publishedEntries,
+        studyDecks: home.studyDecks,
+        onManageAccess: ({ subjects, studyDeckUris }) => {
+          queueMicrotask(() => showDialog<QuestionnaireAccessControlModal>(QuestionnaireAccessControlModal, {
+            props: {
+              resources: [
+                ...subjects.map(subject => ({
+                  uri: subject.uri,
+                  type: 'questionnaire' as const,
+                  label: home.publishedEntries.find(entry => entry.subject.uri === subject.uri)?.title
+                })),
+                ...studyDeckUris.map(uri => ({
+                  uri,
+                  type: 'study-deck' as const,
+                  label: home.studyDecks.find(deck => deck.uri === uri)?.title
+                }))
+              ],
+              store
+            }
+          }))
+        }
+      }
+    })
   })
   home.addEventListener('questionaire-home-store-study-deck', event => {
     const entry = (event as CustomEvent<SharedStudyDeckEntry>).detail
@@ -1552,10 +1790,15 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       workspaceUrl ||= await ensureQuestionnaireWorkspace(store, me)
       home.workspaceReady = true
       await storeSharedStudyDeck(store, me, workspaceUrl, entry)
+      await deleteInboxNotification(store, me, entry.notification)
       home.sharedStudyDecks = home.sharedStudyDecks.map(deck =>
         deck.uri === entry.uri ? { ...deck, stored: true } : deck)
       const storageUrl = await findStorageContainer(me)
-      if (storageUrl) home.studyDecks = await loadStudyDecks(storageUrl, me, workspaceUrl)
+      if (storageUrl) {
+        home.studyDecks = await loadStudyDecks(storageUrl, me, workspaceUrl)
+        writeHomeMetadataCache(me, home.publishedEntries, home.studyDecks)
+      }
+      refreshInbox()
       home.status = `${entry.title} is now in your study-card library.`
       home.statusKind = 'info'
     })().catch(error => {
@@ -1576,6 +1819,18 @@ async function renderLibrary (me: NamedNode): Promise<void> {
     })
   })
 
+  void (async () => {
+    const storageUrl = await findStorageContainer(me)
+    if (storageUrl) {
+      const decks = await loadStudyDecks(storageUrl, me, '', { loadProgress: false })
+      home.studyDecks = decks
+      writeHomeMetadataCache(me, home.publishedEntries, decks)
+    }
+  })().catch(error => {
+    home.status = error instanceof Error ? error.message : 'Unable to load saved or shared study cards.'
+    home.statusKind = 'error'
+  })
+
   setStatus('Preparing your Questionnaires workspace…')
   try {
     workspaceUrl = await findQuestionnaireWorkspace(store, me) ?? ''
@@ -1585,16 +1840,30 @@ async function renderLibrary (me: NamedNode): Promise<void> {
     home.workspaceReady = false
     setStatus(error instanceof Error ? error.message : 'Unable to prepare your Questionnaires workspace.', 'error')
   }
-  void (async () => {
-    const storageUrl = await findStorageContainer(me)
-    if (storageUrl) home.studyDecks = await loadStudyDecks(storageUrl, me, workspaceUrl)
-  })().catch(error => {
-    home.status = error instanceof Error ? error.message : 'Unable to load saved or shared study cards.'
-    home.statusKind = 'error'
-  })
+  if (workspaceUrl) {
+    void (async () => {
+      const storageUrl = await findStorageContainer(me)
+      if (storageUrl) {
+        const decks = await loadStudyDecks(storageUrl, me, workspaceUrl)
+        home.studyDecks = decks
+        writeHomeMetadataCache(me, home.publishedEntries, decks)
+      }
+    })().catch(error => {
+      home.status = error instanceof Error ? error.message : 'Unable to refresh shared study cards.'
+      home.statusKind = 'error'
+    })
+  }
+  let fastPublishedPromise: Promise<QuestionnaireEntry[]> | undefined
+  let fastPublishedSubjectUris = new Set<string>()
   try {
     statuses = await loadTypeIndexes(store, me)
     subjects = [...statuses.keys()].map(uri => sym(uri))
+    fastPublishedSubjectUris = new Set(subjects.map(subject => subject.uri))
+    fastPublishedPromise = ownPublishedQuestionnaires(store, subjects)
+    void fastPublishedPromise.then(entries => {
+      home.publishedEntries = entries
+      writeHomeMetadataCache(me, entries, home.studyDecks)
+    })
     // Show the home from the type-index results immediately. Individual
     // documents can hydrate their titles and metrics after the first paint.
     renderEntries()
@@ -1618,6 +1887,7 @@ async function renderLibrary (me: NamedNode): Promise<void> {
     }
   }
   renderEntries()
+  const metricsStartedAt = performance.now()
   void Promise.all(home.entries.map(async entry => {
     try {
       const metrics = await loadQuestionnaireMetrics(store, entry.subject)
@@ -1629,8 +1899,17 @@ async function renderLibrary (me: NamedNode): Promise<void> {
     } catch {
       // Keep the initially discovered entry visible when metric documents are unavailable.
     }
-  }))
-  home.publishedEntries = await ownPublishedQuestionnaires(store, subjects)
+  })).then(() => logPerformance('questionnaire counts loaded', metricsStartedAt))
+  const publishedStartedAt = performance.now()
+  const fastPublishedEntries = await (typeof fastPublishedPromise === 'undefined'
+    ? ownPublishedQuestionnaires(store, subjects)
+    : fastPublishedPromise)
+  const hasWorkspaceOnlySubjects = subjects.some(subject => !fastPublishedSubjectUris.has(subject.uri))
+  home.publishedEntries = hasWorkspaceOnlySubjects
+    ? await ownPublishedQuestionnaires(store, subjects)
+    : fastPublishedEntries
+  writeHomeMetadataCache(me, home.publishedEntries, home.studyDecks)
+  logPerformance('published quizzes loaded', publishedStartedAt)
   let storedUris = new Set<string>()
   if (workspaceUrl) {
     try {
@@ -1639,7 +1918,7 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       const savedResults = await Promise.all(savedSubjects.map(async subject => {
         try {
           if (!store.fetcher) throw new Error('No Pod fetcher is available.')
-          await store.fetcher.load(subject.doc())
+          await loadResource(store, subject)
           return { subject }
         } catch (error) {
           return { error: `${subject.uri}: ${error instanceof Error ? error.message : 'Unable to load saved questionnaire.'}` }
@@ -1751,12 +2030,7 @@ async function renderLibrary (me: NamedNode): Promise<void> {
   home.addEventListener('questionaire-home-play-together', (event) => {
     const entry = (event as CustomEvent<{ subject: NamedNode, title: string, questionCount: number }>).detail
     if (!entry?.subject || !home.liveGameEndpoint) return
-    renderLiveQuiz(me, entry, home.liveGameEndpoint)
-  })
-  home.addEventListener('questionaire-home-open-friends', () => {
-    setStatus(home.friendCount
-      ? `${home.friendCount} friend${home.friendCount === 1 ? '' : 's'} loaded from your profile.`
-      : 'No outgoing foaf:knows friends were found in your profile.')
+    renderLiveQuiz(me, entry, home.liveGameEndpoint, getQuizAppServicesEndpoint())
   })
   home.addEventListener('questionaire-home-search-friends', event => {
     const query = (event as CustomEvent<string>).detail?.trim() ?? ''
@@ -1803,15 +2077,90 @@ async function renderLibrary (me: NamedNode): Promise<void> {
   home.addEventListener('questionaire-home-store', (event) => {
     const entry = (event as CustomEvent<SharedQuestionnaireEntry>).detail
     if (!entry?.subject || !workspaceUrl) return
-    void storeSharedQuestionnaire(store, me, workspaceUrl, entry).then(() => {
+    void storeSharedQuestionnaire(store, me, workspaceUrl, entry).then(async () => {
+      if (entry.notification) {
+        await deleteInboxNotification(store, me, entry.notification)
+      }
       home.sharedEntries = home.sharedEntries.map(candidate =>
         candidate.subject.uri === entry.subject.uri ? { ...candidate, stored: true } : candidate
       )
       if (!home.savedEntries.some(candidate => candidate.subject.uri === entry.subject.uri)) {
         home.savedEntries = [...home.savedEntries, entry]
       }
+      refreshInbox()
     }).catch(error => {
       message(error instanceof Error ? error.message : 'Unable to store this questionnaire.', 'error')
+    })
+  })
+  home.addEventListener('questionaire-home-store-all-shared', () => {
+    if (!workspaceUrl) {
+      home.status = 'Your Questionnaires workspace is not ready yet.'
+      home.statusKind = 'error'
+      return
+    }
+
+    const quizzes = home.sharedEntries.filter(entry =>
+      entry.notification && !entry.stored && !entry.unavailableReason
+    )
+    const decks = home.sharedStudyDecks.filter(deck => !deck.stored && !deck.unavailableReason)
+    if (!quizzes.length && !decks.length) return
+
+    home.status = `Adding ${quizzes.length + decks.length} shared item${quizzes.length + decks.length === 1 ? '' : 's'}…`
+    home.statusKind = 'info'
+    void (async () => {
+      const failures: string[] = []
+      const storedQuizUris = new Set<string>()
+      const storedDeckUris = new Set<string>()
+
+      for (const entry of quizzes) {
+        try {
+          await storeSharedQuestionnaire(store, me, workspaceUrl, entry)
+          if (entry.notification) await deleteInboxNotification(store, me, entry.notification)
+          storedQuizUris.add(entry.subject.uri)
+        } catch (error) {
+          failures.push(`${entry.title}: ${error instanceof Error ? error.message : 'Unable to add this quiz.'}`)
+        }
+      }
+
+      for (const deck of decks) {
+        try {
+          await storeSharedStudyDeck(store, me, workspaceUrl, deck)
+          await deleteInboxNotification(store, me, deck.notification)
+          storedDeckUris.add(deck.uri)
+        } catch (error) {
+          failures.push(`${deck.title}: ${error instanceof Error ? error.message : 'Unable to add these study cards.'}`)
+        }
+      }
+
+      home.sharedEntries = home.sharedEntries.map(entry =>
+        storedQuizUris.has(entry.subject.uri) ? { ...entry, stored: true } : entry
+      )
+      home.sharedStudyDecks = home.sharedStudyDecks.map(deck =>
+        storedDeckUris.has(deck.uri) ? { ...deck, stored: true } : deck
+      )
+      if (storedQuizUris.size) {
+        const added = quizzes.filter(entry => storedQuizUris.has(entry.subject.uri))
+        const existing = new Set(home.savedEntries.map(entry => entry.subject.uri))
+        home.savedEntries = [...home.savedEntries, ...added.filter(entry => !existing.has(entry.subject.uri))]
+      }
+      if (storedDeckUris.size) {
+        const storageUrl = await findStorageContainer(me)
+        if (storageUrl) {
+          home.studyDecks = await loadStudyDecks(storageUrl, me, workspaceUrl)
+          writeHomeMetadataCache(me, home.publishedEntries, home.studyDecks)
+        }
+      }
+      refreshInbox()
+      if (failures.length) {
+        home.status = `Some shared items could not be added: ${failures.join(' ')}`
+        home.statusKind = 'error'
+      } else {
+        home.status = `Added ${storedQuizUris.size + storedDeckUris.size} shared item${storedQuizUris.size + storedDeckUris.size === 1 ? '' : 's'} to your library.`
+        home.statusKind = 'info'
+      }
+    })().catch(error => {
+      home.status = error instanceof Error ? error.message : 'Unable to add shared items.'
+      home.statusKind = 'error'
     })
   })
   home.addEventListener('questionaire-home-add-index', (event) => {
@@ -1861,20 +2210,28 @@ async function renderLibrary (me: NamedNode): Promise<void> {
 
 function ensurePageHeaderProvider (): void {
   const header = document.querySelector<HTMLElement>('#PageHeader')
-  if (!header || header.querySelector('solid-ui-provider')) return
+  if (!header) return
+  const loggedIn = Boolean(authn.currentUser())
+  if (header.dataset.authState === (loggedIn ? 'logged-in' : 'logged-out')) return
   header.innerHTML = `
     <div class="page-header-inner">
       <a class="page-brand" href="/" aria-label="Solid home">S</a>
+      <a class="page-header-register" href="${accountRegistrationUrl}"
+        target="_blank" rel="noopener noreferrer"${loggedIn ? ' hidden' : ''}>Sign up</a>
       <div class="page-header-spacer"></div>
-      <a class="page-header-register" href="${accountRegistrationUrl}" hidden
-        target="_blank" rel="noopener noreferrer">Sign up</a>
       <button class="page-header-icon" type="button" aria-label="Bookmarks">♡</button>
-      <solid-ui-provider><solid-ui-account></solid-ui-account></solid-ui-provider>
+      <solid-ui-provider>
+        ${loggedIn
+          ? '<solid-ui-account></solid-ui-account>'
+          : '<solid-ui-login-button><button class="page-header-login" type="button" slot="trigger">Log in</button></solid-ui-login-button>'}
+      </solid-ui-provider>
     </div>
   `
+  header.dataset.authState = loggedIn ? 'logged-in' : 'logged-out'
 }
 
 function updatePageHeaderRegistrationLink (loggedIn = Boolean(authn.currentUser())): void {
+  ensurePageHeaderProvider()
   const registrationLink = document.querySelector<HTMLElement>('#PageHeader .page-header-register')
   if (registrationLink) registrationLink.hidden = loggedIn
 }
@@ -1910,10 +2267,12 @@ async function start (): Promise<void> {
 // Keep the requested URL intact while allowing the login flow to resume the
 // create route after the identity provider redirects back to this app.
 authSession.events.on('login', () => {
+  ensurePageHeaderProvider()
   updatePageHeaderRegistrationLink(true)
   void start()
 })
 authSession.events.on('logout', () => {
+  ensurePageHeaderProvider()
   updatePageHeaderRegistrationLink(false)
   unsubscribeChatHome?.()
   unsubscribeChatHome = undefined

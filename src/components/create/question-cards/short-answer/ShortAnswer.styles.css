@@ -299,5 +299,28 @@
 .questionaire-pane-create-question-short-answer-note icon-lucide-info {
   width: 12px;
   height: 12px;
-  flex-shrink: 0;
+}
+
+@media (max-width: 620px) {
+  .questionaire-pane-create-question-short-answer {
+    gap: 16px;
+    padding: 18px 14px 14px;
+  }
+
+  .questionaire-pane-create-question-short-answer-answer,
+  .questionaire-pane-create-question-short-answer-criterion {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .questionaire-pane-create-question-short-answer-answer > input,
+  .questionaire-pane-create-question-short-answer-criterion > input:first-child {
+    min-width: 0;
+    flex-basis: calc(100% - 40px);
+  }
+
+  .questionaire-pane-create-question-short-answer-criterion-points {
+    flex-basis: 72px;
+    width: 72px;
+  }
 }

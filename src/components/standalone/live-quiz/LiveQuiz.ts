@@ -1,4 +1,5 @@
 import { html, nothing } from 'lit'
+import { keyed } from 'lit/directives/keyed.js'
 import { property } from 'lit/decorators.js'
 import { state } from 'lit/decorators.js'
 import { customElement, WebComponent } from 'solid-ui'
@@ -8,12 +9,15 @@ import { LiveQuizClient, type LiveQuizChatMessage, type LiveQuizState } from '..
 import { loadQuestionaireQuestionSummaries, type QuestionaireQuestionSummary } from '../../../service/questionQueries'
 import styles from './LiveQuiz.styles.css'
 import '~icons/lucide/message-circle-more'
+import '../../shared/OrderingAnswer'
+import '../../shared/MatchingAnswer'
 
 export interface LiveQuizClientLike {
   connect: () => Promise<void>
   disconnect: () => void
   onState: (listener: (state: LiveQuizState) => void) => () => void
   onError: (listener: (message: string) => void) => () => void
+  onGameCancelled: (listener: () => void) => () => void
   onChatMessage: (listener: (message: LiveQuizChatMessage) => void) => () => void
   sendChatMessage: (content: string) => void
   createGame: (input: { name: string, quizUri: string, questionCount: number }) => void
@@ -22,6 +26,8 @@ export interface LiveQuizClientLike {
   advanceQuestion: () => void
   submitAnswer: (questionIndex: number, score: number) => void
   finishGame: () => void
+  cancelGame: () => void
+  leaveGame: () => void
 }
 
 export type LiveQuizClientFactory = (endpoint: string) => LiveQuizClientLike
@@ -34,13 +40,22 @@ export default class LiveQuiz extends WebComponent {
   accessor endpoint = ''
 
   @property({ type: String })
+  accessor ticketEndpoint = ''
+
+  @property({ type: String })
   accessor quizUri = ''
+
+  @property({ type: String })
+  accessor quizTitle = ''
 
   @property({ type: Number })
   accessor questionCount = 0
 
   @property({ attribute: false })
-  accessor clientFactory: LiveQuizClientFactory = (endpoint: string) => new LiveQuizClient({ endpoint })
+  accessor clientFactory: LiveQuizClientFactory = (endpoint: string) => new LiveQuizClient({
+    endpoint,
+    ticketEndpoint: this.ticketEndpoint || undefined
+  })
 
   @property({ attribute: false })
   accessor store: LiveStore | undefined = undefined
@@ -48,6 +63,7 @@ export default class LiveQuiz extends WebComponent {
   private client?: LiveQuizClientLike
   private removeStateListener?: () => void
   private removeErrorListener?: () => void
+  private removeCancelledListener?: () => void
   private removeChatListener?: () => void
   private state?: LiveQuizState
   private chatMessages: LiveQuizChatMessage[] = []
@@ -57,9 +73,15 @@ export default class LiveQuiz extends WebComponent {
   private connected = false
   private submittedQuestionIndex: number | null = null
   private questionSummaries: QuestionaireQuestionSummary[] = []
+  private loadedQuestionUri = ''
+  private orderingAnswer: string[] = []
+  private matchAnswer: string[] = []
 
   @state()
   private accessor chatOpen = false
+
+  @state()
+  private accessor hintVisible = false
 
   disconnectedCallback (): void {
     this.removeListeners()
@@ -71,9 +93,11 @@ export default class LiveQuiz extends WebComponent {
   private removeListeners (): void {
     this.removeStateListener?.()
     this.removeErrorListener?.()
+    this.removeCancelledListener?.()
     this.removeChatListener?.()
     this.removeStateListener = undefined
     this.removeErrorListener = undefined
+    this.removeCancelledListener = undefined
     this.removeChatListener = undefined
   }
 
@@ -92,13 +116,22 @@ export default class LiveQuiz extends WebComponent {
     this.removeStateListener = client.onState(state => {
       if (state.currentQuestionIndex !== this.state?.currentQuestionIndex) {
         this.submittedQuestionIndex = null
+        this.hintVisible = false
+        this.orderingAnswer = this.questionSummaries[state.currentQuestionIndex ?? -1]?.items?.slice() ?? []
+        this.matchAnswer = []
       }
       this.state = state
+      if (state.quizUri && state.quizUri !== this.loadedQuestionUri) {
+        void this.loadQuestions(state.quizUri)
+      }
       this.requestUpdate()
     })
     this.removeErrorListener = client.onError(message => {
       this.error = message
       this.requestUpdate()
+    })
+    this.removeCancelledListener = client.onGameCancelled(() => {
+      this.resetGame('The game was cancelled.')
     })
     this.removeChatListener = client.onChatMessage(message => {
       this.chatMessages = [...this.chatMessages, message].slice(-100)
@@ -119,10 +152,16 @@ export default class LiveQuiz extends WebComponent {
 
   private async loadQuestions (quizUri: string): Promise<void> {
     if (!this.store) return
+    this.loadedQuestionUri = quizUri
     try {
       this.questionSummaries = await loadQuestionaireQuestionSummaries(this.store, sym(quizUri) as NamedNode)
+      if (this.state?.currentQuestionIndex !== null && this.state?.currentQuestionIndex !== undefined) {
+        this.orderingAnswer = this.questionSummaries[this.state.currentQuestionIndex]?.items?.slice() ?? []
+        this.matchAnswer = []
+      }
       this.requestUpdate()
     } catch (error) {
+      this.loadedQuestionUri = ''
       this.error = error instanceof Error ? error.message : 'Unable to load the published quiz questions.'
       this.requestUpdate()
     }
@@ -176,9 +215,20 @@ export default class LiveQuiz extends WebComponent {
     if (!this.state || this.state.currentQuestionIndex === null) return
     const form = event.currentTarget as HTMLFormElement
     const question = this.questionSummaries[this.state.currentQuestionIndex]
+    const isOrdering = question?.typeUri.endsWith('#OrderingQuestion') ?? false
+    const isMatching = question?.typeUri.endsWith('#MatchQuestion') ?? false
+    const isFillInTheBlank = question?.typeUri.endsWith('#FillInTheBlankQuestion') ?? false
     const selectedOption = this.value(form, 'option')
-    const score = question?.options.length
-      ? question.correctOptions.includes(selectedOption) ? 100 : 0
+    const textAnswers = new FormData(form).getAll('blank').map(String)
+    const score = isOrdering
+      ? JSON.stringify(this.orderingAnswer) === JSON.stringify(question?.items ?? []) ? 100 : 0
+      : isMatching
+        ? JSON.stringify(this.matchAnswer) === JSON.stringify(this.matchPairs(question)) ? 100 : 0
+        : isFillInTheBlank
+          ? textAnswers.length > 0 && textAnswers.every((answer, index) =>
+              question?.answers?.[index]?.trim().toLowerCase() === answer.trim().toLowerCase()) ? 100 : 0
+      : question?.options.length
+      ? question.correctOptions.some(option => option.trim().toLowerCase() === selectedOption.trim().toLowerCase()) ? 100 : 0
       : Number(this.value(form, 'score'))
     if (!Number.isFinite(score) || score < 0 || score > 100) {
       this.error = 'Enter a score from 0 to 100 for this answer.'
@@ -188,7 +238,21 @@ export default class LiveQuiz extends WebComponent {
     this.error = ''
     this.client?.submitAnswer(this.state.currentQuestionIndex, score)
     this.submittedQuestionIndex = this.state.currentQuestionIndex
+    this.hintVisible = false
     this.requestUpdate()
+  }
+
+  private matchPairs (question: QuestionaireQuestionSummary | undefined): string[] {
+    if (!question) return []
+    return (question.leftItems ?? []).map((left, index) => `${left}|||${question.rightItems?.[index] ?? ''}`)
+  }
+
+  private renderFillInTheBlank (question: QuestionaireQuestionSummary): unknown {
+    const parts = question.title.split(/(\[_{2,}\]|_{3,})/)
+    let blankIndex = 0
+    return parts.map(part => /^(\[_{2,}\]|_{3,})$/.test(part)
+      ? html`<input class="live-quiz-blank" name="blank" type="text" aria-label=${`Blank ${++blankIndex}`} required>`
+      : part)
   }
 
   private advanceQuestion (): void {
@@ -199,6 +263,29 @@ export default class LiveQuiz extends WebComponent {
   private finishGame (): void {
     this.error = ''
     this.client?.finishGame()
+  }
+
+  private cancelGame (): void {
+    this.client?.cancelGame()
+  }
+
+  private leaveGame (): void {
+    this.client?.leaveGame()
+    this.resetGame('You left the game.')
+  }
+
+  private resetGame (message = ''): void {
+    this.client?.disconnect()
+    this.client = undefined
+    this.state = undefined
+    this.connected = false
+    this.isHost = false
+    this.submittedQuestionIndex = null
+    this.orderingAnswer = []
+    this.matchAnswer = []
+    this.chatMessages = []
+    this.error = message
+    this.requestUpdate()
   }
 
   private selectMode (mode: 'create' | 'join'): void {
@@ -273,7 +360,11 @@ export default class LiveQuiz extends WebComponent {
     return html`
       <section class="live-quiz-lobby" aria-live="polite">
         <div class="live-quiz-lobby-heading">
-          <div><span class="eyebrow">Lobby</span><h2>${this.state.lobbyId}</h2></div>
+          <div>
+            <span class="eyebrow">Lobby</span>
+            <h2>${this.quizTitle || 'Quiz lobby'}</h2>
+            <p class="live-quiz-lobby-code">Code: <strong>${this.state.lobbyId}</strong></p>
+          </div>
           <span class="status">${this.state.status}</span>
         </div>
         <p class="live-quiz-meta">${this.state.questionCount} questions · ${this.state.players.length} participant${this.state.players.length === 1 ? '' : 's'}</p>
@@ -282,9 +373,18 @@ export default class LiveQuiz extends WebComponent {
         </ul>
         ${this.state.status === 'playing' ? this.renderQuestion() : nothing}
         ${this.state.status === 'finished' ? this.renderResults() : nothing}
-        ${this.isHost && this.state.status === 'waiting'
-          ? html`<button class="primary" type="button" @click=${this.startGame}>Start game</button>`
-          : nothing}
+        ${this.isHost && (this.state.status === 'waiting' || this.state.status === 'playing')
+          ? html`
+            <div class="live-quiz-lobby-actions">
+              ${this.state.status === 'waiting'
+                ? html`<button class="primary" type="button" @click=${this.startGame}>Start game</button>`
+                : nothing}
+              <button class="secondary" type="button" @click=${this.cancelGame}>Cancel game</button>
+            </div>
+          `
+          : this.state.status === 'waiting'
+            ? html`<button class="secondary" type="button" @click=${this.leaveGame}>Leave game</button>`
+            : nothing}
       </section>
     `
   }
@@ -294,6 +394,9 @@ export default class LiveQuiz extends WebComponent {
     const questionNumber = this.state.currentQuestionIndex + 1
     const submitted = this.submittedQuestionIndex === this.state.currentQuestionIndex
     const question = this.questionSummaries[this.state.currentQuestionIndex]
+    const isOrdering = question?.typeUri.endsWith('#OrderingQuestion') ?? false
+    const isMatching = question?.typeUri.endsWith('#MatchQuestion') ?? false
+    const isFillInTheBlank = question?.typeUri.endsWith('#FillInTheBlankQuestion') ?? false
     const allPlayersAnswered = this.state.players
       .filter(player => player.connected)
       .every(player => player.answered > this.state!.currentQuestionIndex!)
@@ -303,13 +406,49 @@ export default class LiveQuiz extends WebComponent {
         <span class="eyebrow">Question ${questionNumber} of ${this.state.questionCount}</span>
         <h3>${question?.title || `Answer question ${questionNumber}`}</h3>
         <p>${question ? `Question type: ${question.typeUri.split('#').pop() || question.typeUri}` : 'Loading the published question…'}</p>
+        ${question?.hint ? html`
+          <button class="live-quiz-hint-toggle" type="button" ?disabled=${submitted} @click=${() => { this.hintVisible = !this.hintVisible }}>
+            ${this.hintVisible ? 'Hide hint' : 'Show hint'}
+          </button>
+          ${this.hintVisible ? html`<p class="live-quiz-hint"><strong>Hint:</strong> ${question.hint}</p>` : nothing}
+        ` : nothing}
         <form class="live-quiz-answer-form" @submit=${this.submitAnswer}>
-          ${question?.options.length
+          ${isMatching
+            ? keyed(questionNumber, html`
+              <questionaire-matching-answer
+                .leftItems=${question?.leftItems ?? []}
+                .rightItems=${question?.rightItems ?? []}
+                .answer=${this.matchAnswer}
+                .disabled=${submitted}
+                @questionaire-card-answer-changed=${(event: CustomEvent<{ answer: string[] }>) => {
+                  event.stopPropagation()
+                  if (submitted) return
+                  this.matchAnswer = event.detail.answer
+                  this.requestUpdate()
+                }}
+              ></questionaire-matching-answer>
+            `)
+            : isFillInTheBlank
+              ? html`<div class="live-quiz-fill-in-the-blank">${this.renderFillInTheBlank(question!)}</div>`
+              : isOrdering
+            ? keyed(questionNumber, html`
+              <questionaire-ordering-answer
+                .answer=${this.orderingAnswer}
+                .disabled=${submitted}
+                @questionaire-card-answer-changed=${(event: CustomEvent<{ answer: string[] }>) => {
+                  event.stopPropagation()
+                  if (submitted) return
+                  this.orderingAnswer = event.detail.answer
+                  this.requestUpdate()
+                }}
+              ></questionaire-ordering-answer>
+            `)
+            : question?.options.length
             ? html`
               <fieldset ?disabled=${submitted}>
                 <legend>Choose an answer</legend>
                 ${question.options.map(option => html`
-                  <label><input name="option" type="radio" value=${option} required> ${option}</label>
+                  <label><input name="option" type="radio" value=${option} .checked=${false} required> ${option === 'true' ? 'True' : option === 'false' ? 'False' : option}</label>
                 `)}
               </fieldset>
             `
@@ -341,9 +480,19 @@ export default class LiveQuiz extends WebComponent {
   }
 
   render () {
+    if (this.state?.status === 'playing' || this.state?.status === 'finished') {
+      return html`
+        <section class="live-quiz-shell live-quiz-game-shell">
+          ${this.state.status === 'finished' ? html`<header><span class="eyebrow">Live quiz</span><h1>${this.quizTitle || 'Quiz results'}</h1></header>` : nothing}
+          ${this.error ? html`<p class="live-quiz-error" role="alert">${this.error}<button type="button" @click=${this.clearError}>Dismiss</button></p>` : nothing}
+          ${this.state.status === 'finished' ? this.renderResults() : html`${this.renderQuestion()}${this.isHost ? html`<button class="secondary" type="button" @click=${this.cancelGame}>Cancel game</button>` : nothing}`}
+        </section>
+      `
+    }
+
     return html`
       <section class="live-quiz-shell">
-        <header><span class="eyebrow">Live quiz</span><h1>Play together</h1><p>Start a lobby or join one with a code.</p></header>
+        <header><span class="eyebrow">Live quiz</span><h1>${this.quizTitle || 'Play together'}</h1><p>Start a lobby or join one with a code.</p></header>
         <label class="endpoint">Realtime game endpoint<input .value=${this.endpoint} @input=${(event: InputEvent) => { this.endpoint = (event.target as HTMLInputElement).value }} type="url" required></label>
         <div class="live-quiz-tabs" role="tablist">
           <button type="button" class=${this.mode === 'create' ? 'active' : ''} @click=${() => this.selectMode('create')}>Create</button>

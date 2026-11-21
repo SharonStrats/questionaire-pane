@@ -8,12 +8,11 @@ import '~icons/lucide/x'
 
 class StudyCardConfirmDialog extends DialogComponent<void> {
   static styles = css`
-    solid-ui-dialog-content { display: block; min-width: min(390px, 80vw); }
-    solid-ui-dialog-header h1 { font-size: 1rem; }
-    p { margin: 0; color: #475467; font-size: .85rem; line-height: 1.45; }
+    solid-ui-dialog-content { display: block; min-width: min(390px, 80vw); font-size: 16px; }
+    solid-ui-dialog-content *, solid-ui-dialog-header h1 { font-size: 16px; }
+    p { margin: 0; color: #475467; line-height: 1.45; }
     .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
-    .actions solid-ui-button { --solid-ui-button-font-size: .75rem; }
-    label { display: grid; gap: 6px; margin-bottom: 10px; color: #344054; font-size: .75rem; font-weight: 600; }
+    label { display: grid; gap: 6px; margin-bottom: 10px; color: #344054; font-weight: 600; }
     input { box-sizing: border-box; width: 100%; padding: 9px 10px; border: 1px solid #c8cedb; border-radius: 8px; color: #344054; font: inherit; }
     solid-ui-button.close { display: inline-flex; width: 2rem; height: 2rem; }
   `

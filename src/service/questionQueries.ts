@@ -1,14 +1,19 @@
 import { sym, type LiveStore, type NamedNode } from 'rdflib'
 import { ensureTrailingSlash } from './types'
 import { questionairePredicates } from './predicates'
-import { readQuestionTypeUri, readQuestionValues } from './questionAccessors'
+import { readQuestionTypeUri, readQuestionValue, readQuestionValues } from './questionAccessors'
 
 export interface QuestionaireQuestionSummary {
   question: NamedNode
   title: string
   typeUri: string
   options: string[]
+  items?: string[]
   correctOptions: string[]
+  hint?: string
+  answers?: string[]
+  leftItems?: string[]
+  rightItems?: string[]
 }
 
 export async function loadQuestionaireQuestionSummaries (store: LiveStore, subject: NamedNode): Promise<QuestionaireQuestionSummary[]> {
@@ -33,12 +38,23 @@ export async function loadQuestionaireQuestionSummaries (store: LiveStore, subje
       const question = statement.object as NamedNode
       await fetcher.load(question.doc())
 
+      const correctOptions = readQuestionValues(store, question, 'correctOption')
+      const options = readQuestionValues(store, question, 'option')
+      const typeUri = readQuestionTypeUri(store, question)
+
       return {
         question,
         title: store.any(question, questionairePredicates.question.title, undefined, question.doc())?.value ?? '',
-        typeUri: readQuestionTypeUri(store, question),
-        options: readQuestionValues(store, question, 'option'),
-        correctOptions: readQuestionValues(store, question, 'correctOption')
+        typeUri,
+        options: typeUri.endsWith('#TrueFalseQuestion')
+          ? ['true', 'false']
+          : [...options, ...correctOptions.filter((option) => !options.includes(option))],
+        items: readQuestionValues(store, question, 'item'),
+        correctOptions,
+        hint: readQuestionValue(store, question, 'hint'),
+        answers: readQuestionValues(store, question, 'answer'),
+        leftItems: readQuestionValues(store, question, 'leftItem'),
+        rightItems: readQuestionValues(store, question, 'rightItem')
       }
     })
   )

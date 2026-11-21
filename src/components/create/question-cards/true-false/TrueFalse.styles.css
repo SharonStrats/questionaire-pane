@@ -258,5 +258,20 @@
 .questionaire-pane-create-question-true-false-note icon-lucide-info {
   width: 12px;
   height: 12px;
-  flex-shrink: 0;
+}
+
+@media (max-width: 620px) {
+  .questionaire-pane-create-question-true-false {
+    gap: 16px;
+    padding: 18px 14px 14px;
+  }
+
+  .questionaire-pane-create-question-true-false-choice-row {
+    flex-wrap: wrap;
+  }
+
+  .questionaire-pane-create-question-true-false-choice {
+    flex: 1 1 120px;
+    justify-content: center;
+  }
 }

@@ -26,3 +26,11 @@ export function isHttpUrl (value: string): boolean {
     return false
   }
 }
+
+export function loginReturnPath (returnUrl: string, origin: string): string {
+  const targetUrl = new URL(returnUrl, origin)
+  if (targetUrl.searchParams.has('base') || targetUrl.searchParams.has('baseUrl')) {
+    return `${targetUrl.pathname}${targetUrl.hash}`
+  }
+  return `${targetUrl.pathname}${targetUrl.search}${targetUrl.hash}`
+}

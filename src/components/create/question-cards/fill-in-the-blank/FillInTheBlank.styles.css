@@ -227,7 +227,27 @@
 .questionaire-pane-create-question-fill-in-the-blank-note icon-lucide-info {
   width: 12px;
   height: 12px;
-  flex-shrink: 0;
+}
+
+@media (max-width: 620px) {
+  .questionaire-pane-create-question-fill-in-the-blank {
+    gap: 16px;
+    padding: 18px 14px 14px;
+  }
+
+  .questionaire-pane-create-question-fill-in-the-blank-question-actions {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .questionaire-pane-create-question-fill-in-the-blank-answer-row {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .questionaire-pane-create-question-fill-in-the-blank-answer-editor {
+    flex-basis: calc(100% - 68px);
+  }
 }
 
 .questionaire-pane-create-question-fill-in-the-blank-type-card {

@@ -7,6 +7,7 @@ import type { LiveStore, NamedNode } from 'rdflib'
 import styles from './EnglishPractice.styles.css'
 import { englishParagraphPrompts } from '../../../data/englishParagraphPrompts'
 import { englishEssayPrompts } from '../../../data/englishEssayPrompts'
+import { englishReadingTexts, loadEnglishReadingText, type EnglishReadingText } from '../../../data/englishReadingTexts'
 import { EssayFeedbackClient, type EssayFeedback } from '../../../service/essayFeedbackClient'
 import { EnglishPromptGenerationClient, type GeneratedEnglishPrompt } from '../../../service/englishPromptGenerationClient'
 import {
@@ -20,6 +21,10 @@ import {
 
 import '~icons/lucide/book-open'
 import '~icons/lucide/sparkles'
+import '~icons/lucide/star'
+import '~icons/lucide/lightbulb'
+import '~icons/lucide/pen-line'
+import '~icons/lucide/arrow-right'
 
 @customElement('questionaire-english-practice')
 export default class EnglishPractice extends WebComponent {
@@ -42,6 +47,9 @@ export default class EnglishPractice extends WebComponent {
 
   @state()
   private accessor practiceType: EnglishPracticeType = 'paragraph'
+
+  @state()
+  private accessor grade = 9
 
   @state()
   private accessor selectedPromptId = englishParagraphPrompts[0].id
@@ -71,6 +79,9 @@ export default class EnglishPractice extends WebComponent {
   private accessor showHistory = false
 
   @state()
+  private accessor historyFilter: 'all' | EnglishPracticeType = 'all'
+
+  @state()
   private accessor error = ''
 
   @state()
@@ -91,6 +102,20 @@ export default class EnglishPractice extends WebComponent {
   @state()
   private accessor generatingPrompts = false
 
+  @state()
+  private accessor readingOpen = false
+
+  @state()
+  private accessor readingLoading = false
+
+  @state()
+  private accessor readingError = ''
+
+  @state()
+  private accessor readingText = ''
+
+  private loadedReadingId = ''
+
   private draftTimer?: ReturnType<typeof setTimeout>
   private pendingDraftSave: Promise<void> = Promise.resolve()
   private draftDirty = false
@@ -103,6 +128,24 @@ export default class EnglishPractice extends WebComponent {
     void this.loadCurrentDraft()
   }
 
+  private get filteredAttempts (): EnglishPracticeAttempt[] {
+    return this.historyFilter === 'all'
+      ? this.attempts
+      : this.attempts.filter(attempt => attempt.practiceType === this.historyFilter)
+  }
+
+  private feedbackScore (feedback: EssayFeedback): number | undefined {
+    const scores = feedback.criterionFeedback
+      ?.map(item => item.score)
+      .filter((score): score is number => score !== undefined)
+    if (!scores?.length) return undefined
+    return Math.round(scores.reduce((total, score) => total + score, 0) / scores.length * 20)
+  }
+
+  private attemptWordCount (attempt: EnglishPracticeAttempt): number {
+    return attempt.response.trim() ? attempt.response.trim().split(/\s+/).length : 0
+  }
+
   private get prompts () {
     const curated = this.practiceType === 'paragraph' ? englishParagraphPrompts : englishEssayPrompts
     return [...curated, ...this.generatedPrompts]
@@ -110,6 +153,68 @@ export default class EnglishPractice extends WebComponent {
 
   private get selectedPrompt () {
     return this.prompts.find(prompt => prompt.id === this.selectedPromptId) ?? this.prompts[0]
+  }
+
+  private get selectedPromptCategory (): string {
+    const category = 'category' in this.selectedPrompt
+      ? this.selectedPrompt.category
+      : this.selectedPrompt.writingType
+    return category === 'descriptive-creative'
+      ? 'Descriptive and creative writing'
+      : `${category[0].toUpperCase()}${category.slice(1)} writing`
+  }
+
+  private setGrade (value: string): void {
+    const grade = Number(value)
+    if (Number.isInteger(grade) && grade >= 7 && grade <= 12) this.grade = grade
+  }
+
+  private get selectedReading (): EnglishReadingText | undefined {
+    const readingId = 'readingId' in this.selectedPrompt ? this.selectedPrompt.readingId : undefined
+    return readingId ? englishReadingTexts[readingId] : undefined
+  }
+
+  private get selectedPromptRequiresReading (): boolean {
+    if ('requiresSourceText' in this.selectedPrompt) return this.selectedPrompt.requiresSourceText
+    return /\banaly[sz]|text response|character|setting|theme|author|story|conflict|dialogue|scene/.test(
+      `${this.selectedPrompt.writingType} ${this.selectedPrompt.prompt}`.toLowerCase()
+    )
+  }
+
+  private resetReading (): void {
+    this.readingText = ''
+    this.readingError = ''
+    this.loadedReadingId = ''
+    this.readingOpen = false
+  }
+
+  private async ensureReadingText (): Promise<string | undefined> {
+    const reading = this.selectedReading
+    if (!reading) return undefined
+    if (this.loadedReadingId === reading.id && this.readingText) return this.readingText
+    this.readingLoading = true
+    this.readingError = ''
+    try {
+      const text = await loadEnglishReadingText(reading)
+      this.readingText = text
+      this.loadedReadingId = reading.id
+      return text
+    } catch (error) {
+      this.readingError = error instanceof Error ? error.message : 'Unable to load the reading.'
+      throw error
+    } finally {
+      this.readingLoading = false
+    }
+  }
+
+  private async openReading (): Promise<void> {
+    if (!this.selectedReading) return
+    this.readingOpen = true
+    await this.ensureReadingText().catch(() => undefined)
+  }
+
+  private closeReading (): void {
+    this.readingOpen = false
   }
 
   private dismissPeel (): void {
@@ -210,6 +315,7 @@ export default class EnglishPractice extends WebComponent {
     }
     this.responseText = ''
     this.feedback = undefined
+    this.resetReading()
     this.generatedPrompts = []
     this.practiceType = practiceType
     this.selectedPromptId = this.prompts[0].id
@@ -223,7 +329,7 @@ export default class EnglishPractice extends WebComponent {
     this.error = ''
     try {
       this.generatedPrompts = await new EnglishPromptGenerationClient({ endpoint: this.endpoint }).generate({
-        yearLevel: 9,
+        yearLevel: this.grade,
         curriculum: 'Australian Victorian Curriculum',
         subject: 'English',
         writingType: this.practiceType,
@@ -251,6 +357,7 @@ export default class EnglishPractice extends WebComponent {
     }
     this.responseText = ''
     this.feedback = undefined
+    this.resetReading()
     this.selectedPromptId = promptId
     this.draftStatus = ''
     this.loadingDraft = false
@@ -295,29 +402,51 @@ export default class EnglishPractice extends WebComponent {
   private async continueAttempt (attempt: EnglishPracticeAttempt): Promise<void> {
     if (!await this.flushPendingSave()) return
     this.practiceType = attempt.practiceType
+    this.grade = attempt.grade ?? 9
     this.selectedPromptId = attempt.promptId
-    this.responseText = attempt.response
+    this.responseText = attempt.practiceType === 'paragraph' ? '' : attempt.response
     this.feedback = attempt.feedback
     this.showHistory = false
+    if (attempt.practiceType === 'essay') this.scheduleDraftSave()
+  }
+
+  private get responseWordCount (): number {
+    return this.responseText.trim() ? this.responseText.trim().split(/\s+/).length : 0
+  }
+
+  private async chooseDifferentPrompt (): Promise<void> {
+    const currentIndex = this.prompts.findIndex(prompt => prompt.id === this.selectedPromptId)
+    const nextPrompt = this.prompts[(currentIndex + 1) % this.prompts.length]
+    if (nextPrompt) await this.changePrompt(nextPrompt.id)
+  }
+
+  private async retryParagraph (): Promise<void> {
+    if (!await this.flushPendingSave()) return
+    this.responseText = ''
+    this.feedback = undefined
     this.scheduleDraftSave()
   }
 
   private async assess (): Promise<void> {
-    if (!this.endpoint || !this.responseText.trim() || this.pendingAttempt) return
-    if (!await this.flushPendingSave()) return
+    if (!this.endpoint || !this.responseText.trim() || this.pendingAttempt || this.loading) return
     this.loading = true
-    this.error = ''
-    this.feedback = undefined
-    const response = this.responseText
-    const paragraphCount = response.trim().split(/\n\s*\n/).filter(Boolean).length || 1
     try {
+      if (!await this.flushPendingSave()) return
+      this.error = ''
+      this.feedback = undefined
+      const response = this.responseText
+      const paragraphCount = response.trim().split(/\n\s*\n/).filter(Boolean).length || 1
+      const sourceText = await this.ensureReadingText()
       const feedback = await new EssayFeedbackClient({ endpoint: this.endpoint }).assess({
         essay: response,
         assignment: [
-          'Year level: 9',
+          `Grade/Year level: ${this.grade}`,
           `Writing format: ${this.practiceType}`,
           `Expected length: ${this.selectedPrompt.suggestedWordRange}`,
-          `Task: ${this.selectedPrompt.prompt}`
+          `Task: ${this.selectedPrompt.prompt}`,
+          ...(sourceText && this.selectedReading
+            ? [`Reading title: ${this.selectedReading.title}`, `Reading text:\n${sourceText}`]
+            : [])
         ].join('\n'),
         paragraphCount,
         rubric: [
@@ -330,10 +459,14 @@ export default class EnglishPractice extends WebComponent {
           { criterion: 'Critical thinking: explanation, analysis and evaluation appropriate to the task', points: 5 }
         ]
       })
+      this.responseText = ''
+      this.draftDirty = true
+      await this.flushDraft().catch(() => undefined)
       this.feedback = feedback
       this.pendingAttempt = {
         id: crypto.randomUUID(),
         practiceType: this.practiceType,
+        grade: this.grade,
         promptId: this.selectedPromptId,
         prompt: this.selectedPrompt.prompt,
         response,
@@ -382,36 +515,440 @@ export default class EnglishPractice extends WebComponent {
   }
 
   private renderHistory () {
+    const filteredAttempts = this.filteredAttempts
+    const scoredAttempts = this.attempts
+      .map(attempt => this.feedbackScore(attempt.feedback))
+      .filter((score): score is number => score !== undefined)
+    const averageScore = scoredAttempts.length
+      ? Math.round(scoredAttempts.reduce((total, score) => total + score, 0) / scoredAttempts.length)
+      : undefined
     return html`
-      <section class="english-practice-card english-practice-history" aria-labelledby="english-attempts-heading">
+      <section class="english-practice-history" aria-labelledby="english-attempts-heading">
         <div class="english-practice-history-heading">
           <div>
             <span class="english-practice-label">English learning history</span>
             <h2 id="english-attempts-heading">My English attempts</h2>
-            <p>Your responses and feedback are private in your Pod.</p>
+            <p>See what is improving and choose a response to revisit.</p>
           </div>
           <button type="button" @click=${() => { this.showHistory = false }}>Back to practice</button>
+        </div>
+        <div class="english-practice-history-stats" aria-label="English practice summary">
+          <div>
+            <strong>${this.attempts.length}</strong>
+            <span>Total attempts</span>
+          </div>
+          <div>
+            <strong>${averageScore ?? '—'}</strong>
+            <span>Average score</span>
+          </div>
+          <div>
+            <strong>${new Set(this.attempts.map(attempt => attempt.practiceType)).size}</strong>
+            <span>Practice types</span>
+          </div>
+        </div>
+        <div class="english-practice-history-toolbar">
+          <div>
+            <h3>Recent feedback</h3>
+            <p>Your saved writing and feedback, stored privately in your Pod.</p>
+          </div>
+          <div class="english-practice-history-filters" role="group" aria-label="Filter attempts">
+            ${(['all', 'paragraph', 'essay'] as const).map(filter => html`
+              <button type="button" ?aria-pressed=${this.historyFilter === filter}
+                class=${this.historyFilter === filter ? 'selected' : ''}
+                @click=${() => { this.historyFilter = filter }}>
+                ${filter === 'all' ? 'All' : filter === 'paragraph' ? 'Paragraph' : 'Essay'}
+              </button>
+            `)}
+          </div>
         </div>
         ${this.loadingHistory ? html`<p role="status">Loading your English attempts…</p>` : nothing}
         ${!this.loadingHistory && this.attempts.length === 0
           ? html`<p>You do not have any saved English attempts yet. Get AI feedback on a paragraph or essay to start your history.</p>`
           : nothing}
-        ${this.attempts.map(attempt => html`
-          <details class="english-practice-attempt">
-            <summary>
-              <span><strong>${attempt.practiceType === 'paragraph' ? 'Paragraph practice' : 'Essay practice'}</strong>${attempt.prompt}</span>
-              <time datetime=${attempt.createdAt}>${new Date(attempt.createdAt).toLocaleString()}</time>
-            </summary>
-            <div class="english-practice-attempt-content">
-              <h3>Your response</h3>
-              <p class="english-practice-attempt-response">${attempt.response}</p>
-              ${this.renderFeedback(attempt.feedback)}
-              <button type="button" @click=${() => { void this.continueAttempt(attempt) }}>
-                Continue with this response
-              </button>
+        ${!this.loadingHistory && this.attempts.length > 0 && filteredAttempts.length === 0
+          ? html`<p>No attempts match this filter.</p>`
+          : nothing}
+        <div class="english-practice-attempt-list">
+          ${filteredAttempts.map(attempt => {
+            const score = this.feedbackScore(attempt.feedback)
+            const strength = attempt.feedback.strengths[0] ?? 'Keep developing your response.'
+            const nextStep = attempt.feedback.nextChallenge ??
+              attempt.feedback.areasToImprove[0] ??
+              'Review the feedback and try one more improvement.'
+            return html`
+              <article class="english-practice-attempt">
+                <div class="english-practice-attempt-score" aria-label=${score === undefined ? 'Score unavailable' : `Score ${score} out of 100`}>
+                  <strong>${score ?? '—'}</strong>
+                  ${score === undefined ? nothing : html`<small>/100</small>`}
+                </div>
+                <div class="english-practice-attempt-main">
+                  <div class="english-practice-attempt-meta">
+                    <span class="english-practice-attempt-chip">${attempt.practiceType === 'paragraph' ? 'Paragraph practice' : 'Essay practice'}</span>
+                    ${attempt.grade === undefined ? nothing : html`<span class="english-practice-attempt-chip">${`Grade ${attempt.grade}`}</span>`}
+                    <span class="english-practice-attempt-chip">${this.attemptWordCount(attempt)} words</span>
+                    <time datetime=${attempt.createdAt}>${new Date(attempt.createdAt).toLocaleString()}</time>
+                  </div>
+                  <h3>${attempt.prompt}</h3>
+                  <div class="english-practice-attempt-insights">
+                    <div class="strength">
+                      <span>✧ Strength</span>
+                      <p>${strength}</p>
+                    </div>
+                    <div class="next-step">
+                      <span>♧ Next step</span>
+                      <p>${nextStep}</p>
+                    </div>
+                  </div>
+                </div>
+                <button type="button" class="english-practice-review-button"
+                  @click=${() => { void this.continueAttempt(attempt) }}>
+                  Review feedback <span aria-hidden="true">›</span>
+                </button>
+              </article>
+            `
+          })}
+        </div>
+      </section>
+    `
+  }
+
+  private renderReadingPromptCard () {
+    if (!this.selectedPromptRequiresReading) return nothing
+    return html`
+      <aside class="english-reading-card" aria-label="Reading text">
+        <strong>Reading text</strong>
+        ${this.selectedReading
+          ? html`
+            <p>Use this sample text to find evidence for your response.</p>
+            <button type="button" @click=${this.openReading} ?disabled=${this.readingLoading}>
+              ${this.readingLoading ? 'Loading text…' : 'Read the text'}
+            </button>
+          `
+          : html`<p>This prompt expects you to refer to a story or text you have read.</p>`}
+      </aside>
+    `
+  }
+
+  private renderReadingDialog () {
+    const reading = this.selectedReading
+    if (!this.readingOpen || !reading) return nothing
+    return html`
+      <div class="english-reading-backdrop" @click=${(event: Event) => {
+        if (event.target === event.currentTarget) this.closeReading()
+      }}>
+        <section class="english-reading-dialog" role="dialog" aria-modal="true"
+          aria-labelledby="english-reading-title">
+          <header>
+            <div>
+              <span class="english-practice-label">Source reading</span>
+              <h2 id="english-reading-title">${reading.title}</h2>
+              <p>By ${reading.author}</p>
             </div>
-          </details>
-        `)}
+            <button type="button" aria-label="Close reading" @click=${this.closeReading}>×</button>
+          </header>
+          ${this.readingLoading ? html`<p role="status">Loading the reading…</p>` : nothing}
+          ${this.readingError ? html`<p class="english-practice-error" role="alert">${this.readingError}</p>` : nothing}
+          ${this.readingText ? html`<div class="english-reading-text">${this.readingText}</div>` : nothing}
+          <footer>
+            <small>${reading.note}</small>
+            <a href=${reading.sourceUrl} target="_blank" rel="noopener noreferrer">View source</a>
+          </footer>
+        </section>
+      </div>
+    `
+  }
+
+  private renderParagraphPractice () {
+    return html`
+      <main class="english-paragraph-practice">
+        <aside class="english-paragraph-sidebar" aria-label="Paragraph practice instructions">
+          <span class="english-practice-eyebrow">Paragraph practice</span>
+          <h1>${this.selectedPrompt.prompt}</h1>
+          <p>Write a clear, well-structured paragraph responding to the question below.</p>
+          <div class="english-paragraph-tags">
+            <span>${this.selectedPromptCategory}</span>
+            <span>${this.selectedPrompt.suggestedWordRange}</span>
+            <select class="english-paragraph-grade-select" aria-label="Grade" .value=${String(this.grade)}
+              ?disabled=${this.loading || this.loadingDraft}
+              @change=${(event: Event) => this.setGrade((event.target as HTMLSelectElement).value)}>
+              ${[7, 8, 9, 10, 11, 12].map(grade => html`
+                <option value=${String(grade)}>Grade ${grade}</option>
+              `)}
+            </select>
+          </div>
+          <div class="english-paragraph-stats">
+            <div><strong>◷</strong><span><b>${this.selectedPrompt.suggestedMinutes}</b><small>Practice time</small></span></div>
+            <div><strong>✎</strong><span><b>${this.selectedPrompt.suggestedWordRange}</b><small>Suggested length</small></span></div>
+          </div>
+          <div class="english-paragraph-feedback-note">
+            <strong>✧</strong>
+            <span>Feedback covers ideas, structure, evidence, vocabulary, sentences, grammar and critical thinking.</span>
+          </div>
+          ${this.renderReadingPromptCard()}
+          <hr>
+          <h2>Your response should include</h2>
+          <ul class="english-paragraph-checklist">
+            <li><span>✓</span>A clear topic sentence</li>
+            <li><span>✓</span>At least two supporting reasons</li>
+            <li><span>✓</span>A strong closing sentence</li>
+          </ul>
+          <button type="button" class="english-paragraph-prompt-button" ?disabled=${this.loading || this.loadingDraft}
+            @click=${this.chooseDifferentPrompt}>↻ <span>Generate a different prompt</span></button>
+          <button type="button" class="english-practice-history-button english-paragraph-history-button"
+            ?disabled=${this.loadingHistory} @click=${this.showAttempts}>
+            ${this.loadingHistory ? 'Loading attempts…' : `My English attempts${this.attempts.length ? ` (${this.attempts.length})` : ''}`}
+          </button>
+        </aside>
+
+        <section class="english-paragraph-editor" aria-labelledby="english-paragraph-response-heading">
+          <header>
+            <div>
+              <span class="english-practice-eyebrow">Writing practice</span>
+              <h2 id="english-paragraph-response-heading">Your response</h2>
+            </div>
+            <p aria-live="polite">✓ Draft saves automatically to your Pod</p>
+          </header>
+          ${!this.peelDismissed ? html`
+            <aside class="english-paragraph-peel" aria-label="PEEL writing guide">
+              <div class="english-peel-guide-heading">
+                <div><span>Writing guide</span><h3>Build your paragraph with PEEL</h3></div>
+                <button type="button" aria-label="Dismiss PEEL guide" @click=${this.dismissPeel}>×</button>
+              </div>
+              <ol>
+                <li><strong>P</strong><span><b>Point</b>State your main idea.</span></li>
+                <li><strong>E</strong><span><b>Evidence</b>Add a fact or example.</span></li>
+                <li><strong>E</strong><span><b>Explain</b>Show how it supports your point.</span></li>
+                <li><strong>L</strong><span><b>Link</b>Connect back to the question.</span></li>
+              </ol>
+              <p><b>Example:</b> Mobile phones can reduce concentration. Notifications distract students from lessons, making it harder to understand new information. Therefore, restricting phone use can create a more focused learning environment.</p>
+            </aside>
+          ` : nothing}
+          <label class="english-paragraph-response-field" ?aria-busy=${this.loadingDraft}>
+            <span class="sr-only">Your paragraph</span>
+            <textarea rows="14" placeholder="Start with a clear topic sentence…" .value=${this.responseText}
+              ?disabled=${this.loading || this.loadingDraft}
+              @input=${(event: Event) => {
+                this.responseText = (event.target as HTMLTextAreaElement).value
+                this.feedback = undefined
+                this.scheduleDraftSave()
+              }}></textarea>
+          </label>
+          <footer class="english-paragraph-editor-footer">
+            <div class="english-paragraph-word-count">
+              <span><b>${this.responseWordCount}</b> words</span>
+              <span>Target ${this.selectedPrompt.suggestedWordRange}</span>
+            </div>
+            <button type="button" class="english-paragraph-submit" ?disabled=${this.loading || this.loadingDraft || Boolean(this.pendingAttempt) || !this.responseText.trim() || !this.endpoint}
+              @click=${this.assess}>
+              ${this.loading ? 'Submitting…' : 'Submit for feedback'} <span aria-hidden="true">→</span>
+            </button>
+          </footer>
+          <p class="english-practice-save-status" role="status">${this.draftStatus}</p>
+          ${this.error ? html`<p class="english-practice-error" role="alert">${this.error}</p>` : nothing}
+        </section>
+      </main>
+    `
+  }
+
+  private renderParagraphFeedback (feedback: EssayFeedback) {
+    const criteria = feedback.criterionFeedback ?? []
+    const score = this.feedbackScore(feedback)
+    const scoredCount = criteria.filter(item => item.score !== undefined).length
+    return html`
+      <main class="english-paragraph-feedback-view" aria-label="AI writing feedback">
+        <section class="paragraph-feedback-summary" aria-labelledby="paragraph-feedback-heading">
+          <div class="paragraph-feedback-summary-top">
+            <div>
+              <span class="paragraph-feedback-eyebrow"><icon-lucide-sparkles aria-hidden="true"></icon-lucide-sparkles> Feedback ready</span>
+              <h1 id="paragraph-feedback-heading">Your paragraph feedback</h1>
+              <p>${feedback.overallFeedback}</p>
+            </div>
+            ${score !== undefined ? html`
+              <div class="paragraph-feedback-score" role="img"
+                aria-label=${`Average score ${score} out of 100, based on ${scoredCount} scored ${scoredCount === 1 ? 'area' : 'areas'}`}>
+                <svg viewBox="0 0 100 100" aria-hidden="true">
+                  <circle class="score-track" cx="50" cy="50" r="44"></circle>
+                  <circle class="score-value" cx="50" cy="50" r="44" pathLength="100" stroke-dasharray=${`${score} 100`}></circle>
+                </svg>
+                <div><strong>${score}</strong><span>out of 100</span></div>
+              </div>
+            ` : nothing}
+          </div>
+          ${scoredCount ? html`
+            <div class="paragraph-feedback-overview" aria-label="Scores by area">
+              ${criteria.filter(item => item.score !== undefined).map(item => html`
+                <div>
+                  <div class="paragraph-feedback-overview-label">
+                    <span>${item.criterion.split(':')[0]}</span>
+                    <strong>${item.score}/${item.maxScore ?? 5}</strong>
+                  </div>
+                  <progress max=${item.maxScore ?? 5} value=${item.score ?? 0}
+                    aria-label=${`${item.criterion.split(':')[0]} score`}></progress>
+                </div>
+              `)}
+            </div>
+          ` : nothing}
+        </section>
+
+        <section class="english-paragraph-submission" aria-label="Question">
+          <div>
+            <span class="english-practice-label">Question</span>
+            <h2>${this.selectedPrompt.prompt}</h2>
+          </div>
+          <button type="button" class="english-practice-history-button" ?disabled=${this.loading} @click=${this.retryParagraph}>
+            Try again
+          </button>
+        </section>
+        ${this.error ? html`<p class="english-practice-error" role="alert">${this.error}</p>` : nothing}
+
+        <div class="paragraph-feedback-insights">
+          <section class="paragraph-feedback-insight strengths">
+            <header>
+              <span class="paragraph-feedback-icon"><icon-lucide-star aria-hidden="true"></icon-lucide-star></span>
+              <div><h2>What’s working</h2><p>Your strengths</p></div>
+            </header>
+            ${feedback.strengths.length ? html`<ul>${feedback.strengths.map(item => html`<li>${item}</li>`)}</ul>` : html`<p>No strengths were provided.</p>`}
+          </section>
+          <section class="paragraph-feedback-insight improvements">
+            <header>
+              <span class="paragraph-feedback-icon"><icon-lucide-lightbulb aria-hidden="true"></icon-lucide-lightbulb></span>
+              <div><h2>Priority improvements</h2><p>What to work on next</p></div>
+            </header>
+            ${feedback.areasToImprove.length ? html`<ul>${feedback.areasToImprove.map(item => html`<li>${item}</li>`)}</ul>` : html`<p>No improvements were provided.</p>`}
+          </section>
+        </div>
+
+        ${criteria.length ? html`
+          <section class="paragraph-feedback-rubric" aria-labelledby="paragraph-rubric-heading">
+            <header>
+              <div>
+                <span class="paragraph-feedback-eyebrow">Detailed feedback</span>
+                <h2 id="paragraph-rubric-heading">Your rubric breakdown</h2>
+                <p>Evidence from your writing and a practical next step for each area.</p>
+              </div>
+              <span class="paragraph-feedback-count">${criteria.length} ${criteria.length === 1 ? 'area' : 'areas'} reviewed</span>
+            </header>
+            <div class="paragraph-feedback-rubric-grid">
+              ${criteria.map((item, index) => {
+                const [title, ...description] = item.criterion.split(':')
+                return html`
+                  <article class="paragraph-feedback-criterion">
+                    <header>
+                      <span class="paragraph-feedback-number">${index + 1}</span>
+                      <div><h3>${title}</h3>${description.length ? html`<p>${description.join(':').trim()}</p>` : nothing}</div>
+                      ${item.score !== undefined ? html`<strong>${item.score}<small>/${item.maxScore ?? 5}</small></strong>` : nothing}
+                    </header>
+                    ${item.score !== undefined ? html`
+                      <progress max=${item.maxScore ?? 5} value=${item.score} aria-label=${`${title} score`}></progress>
+                    ` : nothing}
+                    <p class="paragraph-feedback-assessment">${item.assessment}</p>
+                    ${item.evidence ? html`
+                      <div class="paragraph-feedback-detail evidence">
+                        <icon-lucide-pen-line aria-hidden="true"></icon-lucide-pen-line>
+                        <div><h4>Evidence from your writing</h4><p>${item.evidence}</p></div>
+                      </div>
+                    ` : nothing}
+                    ${item.nextStep ? html`
+                      <div class="paragraph-feedback-detail next-step">
+                        <icon-lucide-lightbulb aria-hidden="true"></icon-lucide-lightbulb>
+                        <div><h4>Try this next</h4><p>${item.nextStep}</p></div>
+                      </div>
+                    ` : nothing}
+                    ${item.exampleRevision ? html`
+                      <div class="paragraph-feedback-detail evidence">
+                        <icon-lucide-pen-line aria-hidden="true"></icon-lucide-pen-line>
+                        <div><h4>Example improvement</h4><p>${item.exampleRevision}</p></div>
+                      </div>
+                    ` : nothing}
+                  </article>
+                `
+              })}
+            </div>
+          </section>
+        ` : nothing}
+        ${feedback.nextChallenge ? html`
+          <section class="paragraph-feedback-challenge" aria-labelledby="paragraph-challenge-heading">
+            <span class="paragraph-feedback-icon"><icon-lucide-arrow-right aria-hidden="true"></icon-lucide-arrow-right></span>
+            <div><h2 id="paragraph-challenge-heading">Your next challenge</h2><p>${feedback.nextChallenge}</p></div>
+          </section>
+        ` : nothing}
+      </main>
+    `
+  }
+
+  private renderEssayPractice () {
+    return html`
+      <section class="english-practice-card" aria-labelledby="english-practice-coming-soon">
+        <div class="english-practice-icon" aria-hidden="true">
+          <icon-lucide-book-open></icon-lucide-book-open>
+        </div>
+        <div>
+          <span class="english-practice-label">Practice workspace</span>
+          <h2 id="english-practice-coming-soon">Your English practice starts here</h2>
+          <p>Choose a prompt, write a response, and review AI feedback. Your draft and each submitted English attempt are saved privately to your Pod.</p>
+        </div>
+        <div class="english-practice-form" aria-label="English practice setup">
+          <label>
+            Practice type
+            <select .value=${this.practiceType} ?disabled=${this.loading || this.loadingDraft}
+              @change=${(event: Event) => { void this.changePracticeType((event.target as HTMLSelectElement).value as EnglishPracticeType) }}>
+              <option value="paragraph">Paragraph practice</option>
+              <option value="essay">Essay practice</option>
+            </select>
+          </label>
+          <label>
+            Grade
+            <select aria-label="Grade" .value=${String(this.grade)}
+              ?disabled=${this.loading || this.loadingDraft}
+              @change=${(event: Event) => this.setGrade((event.target as HTMLSelectElement).value)}>
+              ${[7, 8, 9, 10, 11, 12].map(grade => html`
+                <option value=${String(grade)}>Grade ${grade}</option>
+              `)}
+            </select>
+          </label>
+          <label>
+            Prompt
+            <solid-ui-combobox class="english-practice-prompt-combobox" select-only aria-label="Prompt"
+              .value=${this.selectedPromptId} ?disabled=${this.loading || this.loadingDraft}
+              @change=${(event: Event) => { void this.changePrompt((event.currentTarget as HTMLElement & { value: string }).value) }}>
+              ${this.prompts.map(item => html`<solid-ui-combobox-option value=${item.id}>${item.prompt}</solid-ui-combobox-option>`)}
+            </solid-ui-combobox>
+          </label>
+          <div class="english-practice-prompt-generation">
+            <label>
+              Generate prompts about
+              <input type="text" placeholder="e.g. life skills" .value=${this.promptTopic}
+                ?disabled=${this.loading || this.loadingDraft || this.generatingPrompts}
+                @input=${(event: Event) => { this.promptTopic = (event.target as HTMLInputElement).value }}>
+            </label>
+            <label>
+              Difficulty
+              <select .value=${this.promptDifficulty} ?disabled=${this.loading || this.loadingDraft || this.generatingPrompts}
+                @change=${(event: Event) => { this.promptDifficulty = (event.target as HTMLSelectElement).value as typeof this.promptDifficulty }}>
+                <option value="easy">Easy</option>
+                <option value="medium">Medium</option>
+                <option value="hard">Hard</option>
+              </select>
+            </label>
+            <button type="button" ?disabled=${this.loading || this.loadingDraft || this.generatingPrompts || !this.promptTopic.trim() || !this.endpoint}
+              @click=${this.generatePrompts}>${this.generatingPrompts ? 'Generating…' : 'Generate a new set of 10'}</button>
+          </div>
+          <button type="button" ?disabled=${this.loading || this.loadingDraft || Boolean(this.pendingAttempt) || !this.responseText.trim() || !this.endpoint}
+            @click=${this.assess}>
+            <icon-lucide-sparkles aria-hidden="true"></icon-lucide-sparkles>
+            ${this.loading ? 'Assessing…' : 'Get AI feedback'}
+          </button>
+        </div>
+        <label class="english-practice-response" ?aria-busy=${this.loadingDraft}>Your essay
+          <textarea rows="9" placeholder="Write your response here…" .value=${this.responseText}
+            ?disabled=${this.loading || this.loadingDraft}
+            @input=${(event: Event) => { this.responseText = (event.target as HTMLTextAreaElement).value; this.feedback = undefined; this.scheduleDraftSave() }}></textarea>
+        </label>
+        <p class="english-practice-note">Practice time: ${this.selectedPrompt.suggestedMinutes}; suggested length: ${this.selectedPrompt.suggestedWordRange}. Feedback covers ideas, structure, evidence, vocabulary, sentences, grammar and critical thinking.</p>
+        ${this.renderReadingPromptCard()}
+        <p class="english-practice-save-status" role="status">${this.draftStatus}</p>
+        ${this.error ? html`<p class="english-practice-error" role="alert">${this.error}</p>` : nothing}
+        ${this.feedback ? this.renderFeedback(this.feedback) : nothing}
       </section>
     `
   }
@@ -419,118 +956,27 @@ export default class EnglishPractice extends WebComponent {
   render () {
     return html`
       <main class="english-practice-shell">
-        <header class="english-practice-header">
-          <div>
-            <span class="english-practice-eyebrow">English</span>
-            <h1>Practice English</h1>
-            <p>Build confidence with short, focused practice sessions.</p>
-          </div>
-          <button type="button" class="english-practice-history-button" ?disabled=${this.loadingHistory}
-            @click=${this.showAttempts}>
-            ${this.loadingHistory ? 'Loading attempts…' : `My English attempts${this.attempts.length ? ` (${this.attempts.length})` : ''}`}
-          </button>
-        </header>
-
-        ${this.showHistory ? this.renderHistory() : html`
-          <section class="english-practice-card" aria-labelledby="english-practice-coming-soon">
-            <div class="english-practice-icon" aria-hidden="true">
-              <icon-lucide-book-open></icon-lucide-book-open>
-            </div>
+        ${this.practiceType === 'paragraph' && !this.showHistory ? nothing : html`
+          <header class="english-practice-header">
             <div>
-              <span class="english-practice-label">Practice workspace</span>
-              <h2 id="english-practice-coming-soon">Your English practice starts here</h2>
-              <p>Choose a prompt, write a response, and review AI feedback. Your draft and each submitted English attempt are saved privately to your Pod.</p>
+              <span class="english-practice-eyebrow">English</span>
+              <h1>Practice English</h1>
+              <p>Build confidence with short, focused practice sessions.</p>
             </div>
-            <div class="english-practice-form" aria-label="English practice setup">
-              <label>
-                Practice type
-                <select .value=${this.practiceType} ?disabled=${this.loading || this.loadingDraft}
-                  @change=${(event: Event) => {
-                    void this.changePracticeType((event.target as HTMLSelectElement).value as EnglishPracticeType)
-                  }}>
-                  <option value="paragraph">Paragraph practice</option>
-                  <option value="essay">Essay practice</option>
-                </select>
-              </label>
-              <label>
-                Prompt
-                <solid-ui-combobox
-                  class="english-practice-prompt-combobox"
-                  select-only
-                  aria-label="Prompt"
-                  .value=${this.selectedPromptId}
-                  ?disabled=${this.loading || this.loadingDraft}
-                  @change=${(event: Event) => {
-                    void this.changePrompt((event.currentTarget as HTMLElement & { value: string }).value)
-                  }}
-                >
-                  ${this.prompts.map(item => html`<solid-ui-combobox-option value=${item.id}>${item.prompt}</solid-ui-combobox-option>`)}
-                </solid-ui-combobox>
-              </label>
-              <div class="english-practice-prompt-generation">
-                <label>
-                  Generate prompts about
-                  <input type="text" placeholder="e.g. life skills" .value=${this.promptTopic}
-                    ?disabled=${this.loading || this.loadingDraft || this.generatingPrompts}
-                    @input=${(event: Event) => { this.promptTopic = (event.target as HTMLInputElement).value }}>
-                </label>
-                <label>
-                  Difficulty
-                  <select .value=${this.promptDifficulty} ?disabled=${this.loading || this.loadingDraft || this.generatingPrompts}
-                    @change=${(event: Event) => { this.promptDifficulty = (event.target as HTMLSelectElement).value as typeof this.promptDifficulty }}>
-                    <option value="easy">Easy</option>
-                    <option value="medium">Medium</option>
-                    <option value="hard">Hard</option>
-                  </select>
-                </label>
-                <button type="button" ?disabled=${this.loading || this.loadingDraft || this.generatingPrompts || !this.promptTopic.trim() || !this.endpoint}
-                  @click=${this.generatePrompts}>
-                  ${this.generatingPrompts ? 'Generating…' : 'Generate a new set of 10'}
-                </button>
-              </div>
-              <button type="button" ?disabled=${this.loading || this.loadingDraft || Boolean(this.pendingAttempt) || !this.responseText.trim() || !this.endpoint}
-                @click=${this.assess}>
-                <icon-lucide-sparkles aria-hidden="true"></icon-lucide-sparkles>
-                ${this.loading ? 'Assessing…' : 'Get AI feedback'}
-              </button>
-            </div>
-            <label class="english-practice-response" ?aria-busy=${this.loadingDraft}>${this.practiceType === 'paragraph' ? 'Your paragraph' : 'Your essay'}
-              <textarea rows="9" placeholder="Write your response here…" .value=${this.responseText}
-                ?disabled=${this.loading || this.loadingDraft}
-                @input=${(event: Event) => {
-                  this.responseText = (event.target as HTMLTextAreaElement).value
-                  this.feedback = undefined
-                  this.scheduleDraftSave()
-                }}></textarea>
-            </label>
-            <p class="english-practice-note">Practice time: ${this.selectedPrompt.suggestedMinutes}; suggested length: ${this.selectedPrompt.suggestedWordRange}. Feedback covers ideas, structure, evidence, vocabulary, sentences, grammar and critical thinking.</p>
-            <p class="english-practice-save-status" role="status">${this.draftStatus}</p>
-            ${!this.peelDismissed && this.practiceType === 'paragraph' ? html`
-              <aside class="english-peel-guide" aria-label="PEEL paragraph structure">
-                <div class="english-peel-guide-heading">
-                  <div><span>Writing guide</span><h3>Use the PEEL paragraph structure</h3></div>
-                  <button type="button" aria-label="Dismiss PEEL guide" @click=${this.dismissPeel}>×</button>
-                </div>
-                <ol>
-                  <li><strong>P — Point</strong><span>State the main idea or argument.</span></li>
-                  <li><strong>E — Evidence</strong><span>Give an example, quotation, fact or detail.</span></li>
-                  <li><strong>E — Explanation</strong><span>Explain how the evidence supports your point.</span></li>
-                  <li><strong>L — Link</strong><span>Connect back to the question or overall argument.</span></li>
-                </ol>
-                <p><strong>Example:</strong> Mobile phones can reduce concentration. Notifications distract students from lessons, making it harder to understand new information. Therefore, restricting phone use can create a more focused learning environment.</p>
-              </aside>
-            ` : nothing}
-            ${this.pendingAttempt ? html`
-              <button type="button" class="english-practice-retry-save"
-                @click=${() => { void this.persistPendingAttempt().catch(() => undefined) }}>
-                Save this attempt to your Pod
-              </button>
-            ` : nothing}
-            ${this.error ? html`<p class="english-practice-error" role="alert">${this.error}</p>` : nothing}
-            ${this.feedback ? this.renderFeedback(this.feedback) : nothing}
-          </section>
+            <button type="button" class="english-practice-history-button" ?disabled=${this.loadingHistory}
+              @click=${this.showAttempts}>
+              ${this.loadingHistory ? 'Loading attempts…' : `My English attempts${this.attempts.length ? ` (${this.attempts.length})` : ''}`}
+            </button>
+          </header>
         `}
+
+        ${this.showHistory
+          ? this.renderHistory()
+          : this.practiceType === 'paragraph'
+            ? (this.feedback ? this.renderParagraphFeedback(this.feedback) : this.renderParagraphPractice())
+            : this.renderEssayPractice()}
       </main>
+      ${this.renderReadingDialog()}
     `
   }
 }

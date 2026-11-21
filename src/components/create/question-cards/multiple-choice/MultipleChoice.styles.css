@@ -366,5 +366,24 @@
 .questionaire-pane-create-question-multiple-choice-note icon-lucide-info {
   width: 12px;
   height: 12px;
-  flex-shrink: 0;
+}
+
+@media (max-width: 620px) {
+  .questionaire-pane-create-question-multiple-choice {
+    gap: 16px;
+    padding: 18px 14px 14px;
+  }
+
+  .questionaire-pane-create-question-multiple-choice-option {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .questionaire-pane-create-question-multiple-choice-option input {
+    flex-basis: calc(100% - 42px);
+  }
+
+  .questionaire-pane-create-question-multiple-choice-option-correct {
+    margin-left: 34px;
+  }
 }

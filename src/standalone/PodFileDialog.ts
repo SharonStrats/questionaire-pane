@@ -14,22 +14,24 @@ const ldp = Namespace('http://www.w3.org/ns/ldp#')
 
 class PodFileDialog extends DialogComponent<void> {
   static styles = css`
-    solid-ui-dialog-content { display: block; min-width: min(620px, 80vw); overflow: visible; }
-    solid-ui-dialog-header h1 { font-size: var(--solid-ui-font-size-lg, 1.125rem); }
-    .status { color: #6b7280; font-size: var(--solid-ui-font-size-xs, 0.75rem); }
-    .error { color: #a33; font-size: var(--solid-ui-font-size-xs, 0.75rem); }
+    solid-ui-dialog-content { display: block; min-width: min(620px, 80vw); overflow: visible; font-size: 16px; }
+    solid-ui-dialog-content *, solid-ui-dialog-header h1 { font-size: 16px; }
+    .status { color: #6b7280; }
+    .error { color: #a33; }
     ul { max-height: min(55vh, 480px); margin: 12px 0 0; overflow-y: auto; padding: 0; border-top: 1px solid #e5e7eb; list-style: none; }
     li { display: block; border-bottom: 1px solid #e5e7eb; }
     solid-ui-button.item {
       --solid-ui-button-font-weight: 400;
       --solid-ui-font-size-md: var(--solid-ui-font-size-xs, 0.75rem);
       --solid-ui-button-border-color: transparent;
-      --solid-ui-button-justify-content: flex-start;
-      --solid-ui-button-text-align: left;
       display: flex;
       width: 100%;
       color: #1a2235;
-      font-size: var(--solid-ui-font-size-xs, 0.75rem);
+      text-align: left;
+    }
+    .item-label {
+      min-width: 0;
+      flex: 1;
       text-align: left;
     }
     .item icon-lucide-folder, .item icon-lucide-file {
@@ -111,7 +113,7 @@ class PodFileDialog extends DialogComponent<void> {
                       ${folder
                         ? html`<icon-lucide-folder slot="icon" aria-hidden="true"></icon-lucide-folder>`
                         : html`<icon-lucide-file slot="icon" aria-hidden="true"></icon-lucide-file>`}
-                      ${label}
+                      <span class="item-label">${label}</span>
                     </solid-ui-button>
                   </li>
                 `

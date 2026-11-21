@@ -18,6 +18,7 @@ export interface FriendMessage {
 
 export interface FriendConversation {
   id: string
+  title?: string
   creatorWebId: string
   participantWebIds: string[]
   participantNames: string[]
@@ -155,8 +156,8 @@ export class FriendChatClient {
     return conversation
   }
 
-  createConversation (recipients: string[]): Promise<FriendConversation> {
-    return this.requestConversation('createFriendConversation', { recipients })
+  createConversation (recipients: string[], title = ''): Promise<FriendConversation> {
+    return this.requestConversation('createFriendConversation', { recipients, title })
   }
 
   addParticipants (conversationId: string, recipients: string[]): Promise<FriendConversation> {

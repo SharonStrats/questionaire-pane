@@ -314,5 +314,20 @@
 .questionaire-pane-create-question-ordering-note icon-lucide-info {
   width: 12px;
   height: 12px;
-  flex-shrink: 0;
+}
+
+@media (max-width: 620px) {
+  .questionaire-pane-create-question-ordering {
+    gap: 16px;
+    padding: 18px 14px 14px;
+  }
+
+  .questionaire-pane-create-question-ordering-item {
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .questionaire-pane-create-question-ordering-item-input {
+    min-width: 0;
+  }
 }

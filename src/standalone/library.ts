@@ -2,7 +2,6 @@ import { Namespace, literal, st, sym, type LiveStore, type NamedNode } from 'rdf
 import { disco } from '../namespaces'
 import { createContainerIfMissing, createDocumentIfMissing } from '../service/types'
 import { questionairePredicates } from '../service/predicates'
-import { loadQuestionaireQuestionSummaries } from '../service/questionQueries'
 import { createNotificationId, isInboxNotificationRead } from '../service/inboxNotifications'
 
 const pim = Namespace('http://www.w3.org/ns/pim/space#')
@@ -56,6 +55,16 @@ export interface SharedStudyDeckEntry {
   }
 }
 
+export interface QuestionnaireAccessRequestNotification {
+  uri: string
+  requesterWebId: string
+  resourceKey: string
+  resourceLabel: string
+  notificationId: string
+  created: string
+  read: boolean
+}
+
 export interface KnownPerson {
   kind: 'person' | 'group'
   uri: string
@@ -86,8 +95,40 @@ function labelFor (store: LiveStore, subject: NamedNode): string {
 }
 
 async function load (store: LiveStore, resource: NamedNode): Promise<void> {
+  await loadResource(store, resource)
+}
+
+type InFlightLoad = {
+  fetcher: object
+  promise: Promise<void>
+}
+
+// Deduplicate concurrent reads without retaining stale data. The fetcher
+// identity scopes requests to the current Solid session/account.
+const inFlightLoads = new WeakMap<object, Map<string, InFlightLoad>>()
+const missingStoredRegistries = new WeakMap<object, Set<string>>()
+
+export async function loadResource (store: LiveStore, resource: NamedNode): Promise<void> {
   if (!store.fetcher) throw new Error('No Solid fetcher is available.')
-  await store.fetcher.load(resource.doc())
+  const fetcher = store.fetcher as object
+  let loads = inFlightLoads.get(store)
+  if (!loads) {
+    loads = new Map()
+    inFlightLoads.set(store, loads)
+  }
+  const key = resource.doc().uri
+  const existing = loads.get(key)
+  if (existing?.fetcher === fetcher) {
+    await existing.promise
+    return
+  }
+
+  let promise: Promise<void>
+  promise = Promise.resolve(store.fetcher.load(resource.doc())).then(() => undefined).finally(() => {
+    if (loads?.get(key)?.promise === promise) loads.delete(key)
+  })
+  loads.set(key, { fetcher, promise })
+  await promise
 }
 
 export async function loadTypeIndexes (store: LiveStore, me: NamedNode): Promise<Map<string, QuestionnaireIndexStatus>> {
@@ -179,12 +220,12 @@ export async function discoverInboxSharedQuestionnaires (
   await load(store, inbox)
   const notifications = namedNodes(store.each(inbox, ldp('contains'), undefined, inbox.doc()))
   const entries = new Map<string, { entry: SharedQuestionnaireEntry, created: string }>()
-  for (const notification of notifications) {
+  await Promise.all(notifications.map(async notification => {
     try {
       await load(store, notification)
-      if (!store.holds(notification, rdf('type'), quiz('QuestionnaireShare'), notification.doc())) continue
+      if (!store.holds(notification, rdf('type'), quiz('QuestionnaireShare'), notification.doc())) return
       const subject = store.any(notification, quiz('sharedQuestionnaire'), undefined, notification.doc())
-      if (subject?.termType !== 'NamedNode') continue
+      if (subject?.termType !== 'NamedNode') return
       const questionnaireSubject = subject as NamedNode
       let publishedSubject = questionnaireSubject
       let unavailableReason: string | undefined
@@ -223,8 +264,41 @@ export async function discoverInboxSharedQuestionnaires (
     } catch {
       // Ignore malformed or unavailable inbox items without hiding other shares.
     }
-  }
+  }))
   return [...entries.values()].map(({ entry }) => entry)
+}
+
+export async function discoverInboxQuestionnaireAccessRequests (
+  store: LiveStore,
+  me: NamedNode
+): Promise<QuestionnaireAccessRequestNotification[]> {
+  await load(store, me)
+  const inbox = store.any(me, ldp('inbox')) as NamedNode | undefined
+  if (inbox?.termType !== 'NamedNode' || !store.fetcher) return []
+  await load(store, inbox)
+  const notifications = namedNodes(store.each(inbox, ldp('contains'), undefined, inbox.doc()))
+  const requests: QuestionnaireAccessRequestNotification[] = []
+  for (const notification of notifications) {
+    try {
+      await load(store, notification)
+      if (!store.holds(notification, rdf('type'), quiz('QuestionnaireAccessRequest'), notification.doc())) continue
+      const requester = store.any(notification, quiz('requestedBy'), undefined, notification.doc())
+      if (requester?.termType !== 'NamedNode') continue
+      const requesterNode = requester as NamedNode
+      requests.push({
+        uri: notification.uri,
+        requesterWebId: requesterNode.uri,
+        resourceKey: store.anyValue(notification, quiz('resourceKey'), undefined, notification.doc()) ?? '',
+        resourceLabel: store.anyValue(notification, quiz('resourceLabel'), undefined, notification.doc()) ?? 'Questionnaire access request',
+        notificationId: store.anyValue(notification, quiz('notificationId'), undefined, notification.doc()) ?? notification.uri,
+        created: store.anyValue(notification, dct('created'), undefined, notification.doc()) ?? '',
+        read: isInboxNotificationRead(store, notification)
+      })
+    } catch {
+      // Ignore malformed or unavailable inbox items without hiding valid requests.
+    }
+  }
+  return requests.sort((a, b) => b.created.localeCompare(a.created))
 }
 
 export async function storeSharedQuestionnaire (
@@ -262,13 +336,20 @@ async function loadStoredUris (
   registryUrl: string,
   predicateName: string
 ): Promise<Set<string>> {
+  const missing = missingStoredRegistries.get(store)
+  if (missing?.has(registryUrl)) return new Set()
   const registry = sym(registryUrl)
   const predicate = quiz(predicateName)
   try {
     await load(store, registry)
   } catch (error) {
     const failure = error as { status?: number, response?: { status?: number } }
-    if (failure.status === 404 || failure.response?.status === 404) return new Set()
+    if (failure.status === 404 || failure.response?.status === 404) {
+      const current = missing ?? new Set<string>()
+      current.add(registryUrl)
+      missingStoredRegistries.set(store, current)
+      return new Set()
+    }
     throw error
   }
   return new Set(
@@ -337,12 +418,12 @@ export async function discoverInboxSharedStudyDecks (
   await load(store, inbox)
   const notifications = namedNodes(store.each(inbox, ldp('contains'), undefined, inbox.doc()))
   const entries = new Map<string, { entry: SharedStudyDeckEntry, created: string }>()
-  for (const notification of notifications) {
+  await Promise.all(notifications.map(async notification => {
     try {
       await load(store, notification)
-      if (!store.holds(notification, rdf('type'), quiz('StudyDeckShare'), notification.doc())) continue
+      if (!store.holds(notification, rdf('type'), quiz('StudyDeckShare'), notification.doc())) return
       const target = store.any(notification, quiz('sharedStudyDeck'), undefined, notification.doc())
-      if (target?.termType !== 'NamedNode') continue
+      if (target?.termType !== 'NamedNode') return
       const deck = target as NamedNode
       let unavailableReason: string | undefined
       try {
@@ -372,7 +453,7 @@ export async function discoverInboxSharedStudyDecks (
     } catch {
       // Ignore unavailable or malformed inbox items without hiding other shares.
     }
-  }
+  }))
   return [...entries.values()].map(({ entry }) => entry)
 }
 
@@ -406,6 +487,39 @@ export async function sendQuestionnaireShareNotification (
     contentType: 'text/turtle'
   })
   if (!response.ok) throw new Error(`Unable to send questionnaire notification: HTTP ${response.status}`)
+}
+
+export async function sendQuestionnaireAccessRequestNotification (
+  store: LiveStore,
+  sender: NamedNode,
+  recipient: NamedNode,
+  resourceKey: string,
+  resourceLabel: string
+): Promise<void> {
+  if (!store.fetcher) throw new Error('Unable to notify the administrator: no Solid fetcher is available.')
+  await load(store, recipient)
+  const inbox = store.any(recipient, ldp('inbox')) as NamedNode | undefined
+  if (inbox?.termType !== 'NamedNode') {
+    throw new Error('The administrator profile does not advertise an inbox.')
+  }
+  const notification = `
+ @prefix dct: <http://purl.org/dc/terms/> .
+ @prefix quiz: <https://sharonstrats.github.io/solidnext-vocab/vocab/quiz#> .
+ @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+ <> a quiz:QuestionnaireAccessRequest ;
+     quiz:requestedBy <${sender.uri}> ;
+     quiz:resourceKey "${resourceKey}" ;
+     quiz:resourceLabel "${resourceLabel}" ;
+     quiz:notificationId "${createNotificationId()}" ;
+     quiz:notificationVersion 1 ;
+     quiz:read false ;
+     dct:created "${new Date().toISOString()}"^^xsd:dateTime .
+ `
+  const response = await store.fetcher.webOperation('POST', inbox.uri, {
+    data: notification,
+    contentType: 'text/turtle'
+  })
+  if (!response.ok) throw new Error(`Unable to send access-request notification: HTTP ${response.status}`)
 }
 
 export async function sendStudyDeckShareNotification (
@@ -518,20 +632,24 @@ export async function ownPublishedQuestionnaires (
   subjects: Iterable<NamedNode>
 ): Promise<QuestionnaireEntry[]> {
   const published = new Map<string, NamedNode>()
-  for (const subject of subjects) {
+  const candidates = await Promise.all([...subjects].map(async subject => {
     try {
-      const version = await publishedQuestionnaireForTake(store, subject)
-      const parent = (store.each(undefined, dct('hasVersion'), version) as NamedNode[])
-        .find(candidate => candidate.termType === 'NamedNode')
-      const key = parent?.uri ?? version.uri
-      const existing = published.get(key)
-      if (!existing || publishedDate(store, version) > publishedDate(store, existing)) {
-        published.set(key, version)
-      }
+      return await publishedQuestionnaireForTake(store, subject)
     } catch {
       // Drafts and unavailable questionnaires do not belong in the Take library.
+      return undefined
     }
-  }
+  }))
+  candidates.forEach(version => {
+    if (!version) return
+    const parent = (store.each(undefined, dct('hasVersion'), version) as NamedNode[])
+      .find(candidate => candidate.termType === 'NamedNode')
+    const key = parent?.uri ?? version.uri
+    const existing = published.get(key)
+    if (!existing || publishedDate(store, version) > publishedDate(store, existing)) {
+      published.set(key, version)
+    }
+  })
   return entriesFromSubjects(store, published.values(), new Map())
 }
 
@@ -691,8 +809,25 @@ export async function loadQuestionnaireMetrics (
   store: LiveStore,
   subject: NamedNode
 ): Promise<{ questionCount: number }> {
-  const questions = await loadQuestionaireQuestionSummaries(store, subject)
-  return { questionCount: questions.length }
+  await load(store, subject)
+  let statements = store.statementsMatching(
+    subject,
+    questionairePredicates.questionnaire.question,
+    undefined,
+    subject.doc()
+  )
+  if (statements.length === 0) {
+    const baseUrl = trailingSlash(subject.doc().uri.replace(/index\.ttl$/, ''))
+    const draft = sym(`${baseUrl}draft.ttl`)
+    await load(store, draft)
+    statements = store.statementsMatching(
+      draft,
+      questionairePredicates.questionnaire.question,
+      undefined,
+      draft.doc()
+    )
+  }
+  return { questionCount: statements.length }
 }
 
 export async function crawlQuestionnaireContainers (
