@@ -1,0 +1,208 @@
+:host {
+  display: block;
+  min-width: 0;
+  height: 100%;
+}
+
+.detail {
+  display: flex;
+  height: 100%;
+  align-items: flex-start;
+  flex-direction: column;
+  padding: 42px;
+  box-sizing: border-box;
+  background: #fdfdff;
+}
+
+.detail-icon {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 18px;
+  place-items: center;
+  border-radius: 11px;
+}
+
+.detail-icon--message,
+.detail-icon--access-request {
+  color: #6c5ce7;
+  background: #eeebff;
+}
+
+.detail-icon--quiz {
+  color: #087c67;
+  background: #e8f7f2;
+}
+
+.detail-icon--study-deck {
+  color: #b7791f;
+  background: #fff4dc;
+}
+
+.detail-icon icon-lucide-message-circle-more,
+.detail-icon icon-lucide-file-check-corner,
+.detail-icon icon-lucide-user-round-check,
+.detail-icon icon-lucide-playing-cards-fan {
+  width: 19px;
+  height: 19px;
+}
+
+.detail > small,
+.request-heading > small {
+  color: #7669d7;
+  font-size: 7px;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+}
+
+.detail h2 {
+  margin: 12px 0 0;
+  color: #302e49;
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.detail blockquote {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 18px 0 0;
+  padding: 12px;
+  border: 0;
+  border-radius: 9px;
+  color: #403b62;
+  background: #f0edff;
+  font-size: 8px;
+}
+
+.detail > p {
+  color: #77758b;
+  font-size: 8px;
+  line-height: 1.6;
+}
+
+.detail-actions {
+  display: flex;
+  width: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.detail-actions solid-ui-button {
+  flex: 1 1 auto;
+  min-width: max-content;
+  --solid-ui-font-size-md: 12px;
+}
+
+.detail-actions solid-ui-button[variant='ghost'] {
+  flex: 0 0 auto;
+}
+
+.detail-actions--request {
+  flex-wrap: nowrap;
+}
+
+.detail-actions--request solid-ui-button:first-child {
+  flex: 1 1 auto;
+}
+
+.detail-actions--request solid-ui-button:not(:first-child) {
+  flex: 0 0 64px;
+}
+
+.detail-actions--request solid-ui-button:not(:first-child) icon-lucide-check-check,
+.detail-actions--request solid-ui-button:not(:first-child) icon-lucide-trash-2 {
+  width: 20px;
+  height: 20px;
+}
+
+.detail-actions--request solid-ui-button {
+  --solid-ui-font-size-md: 11px;
+}
+
+.request-heading {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.request-heading > small {
+  color: #858da3;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+.request-heading > span {
+  padding: 8px 12px;
+  border-radius: 999px;
+  color: #6656d1;
+  background: #eeebff;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.request-message-card {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  padding: 14px 18px;
+  border-radius: 14px;
+  color: #403b62;
+  background: #f0edff;
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+.request-message-card icon-lucide-shield-check {
+  flex: 0 0 auto;
+  width: 19px;
+  height: 19px;
+  color: #6656d1;
+}
+
+.request-message-card + .detail-actions {
+  margin-top: 12px;
+}
+
+.webid-card code {
+  overflow: hidden;
+  color: #4a5063;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.webid-card icon-lucide-shield-check {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  color: #119d91;
+}
+
+.help {
+  margin: 12px 0 0;
+  color: #858da3 !important;
+  font-size: 9px !important;
+}
+
+@media (max-width: 760px) {
+  .detail {
+    padding: 24px;
+    border-top: 1px solid #ececf3;
+  }
+
+  .detail-actions--request {
+    flex-wrap: wrap;
+  }
+
+  .detail-actions--request solid-ui-button:first-child {
+    flex-basis: 100%;
+  }
+}

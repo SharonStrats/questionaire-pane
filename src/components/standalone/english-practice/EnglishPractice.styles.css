@@ -7,7 +7,7 @@
 }
 
 .english-practice-shell {
-  width: min(100%, 920px);
+  width: 100%;
   box-sizing: border-box;
   margin: 0 auto;
   padding: 48px 24px 72px;
@@ -301,6 +301,15 @@
   font-size: 16px;
   line-height: 2.8;
   resize: vertical;
+}
+
+.english-essay-practice .english-paragraph-response-field textarea {
+  height: 100%;
+  min-height: 520px;
+}
+
+.english-essay-practice .english-paragraph-editor {
+  min-height: calc(100vh - 40px);
 }
 
 .english-paragraph-response-field textarea:focus {
@@ -764,6 +773,34 @@
 }
 
 @media (max-width: 640px) {
+  .english-paragraph-practice {
+    grid-template-columns: minmax(0, 1fr);
+    margin: -32px -16px -48px;
+  }
+
+  .english-paragraph-sidebar,
+  .english-paragraph-editor {
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+
+  .english-paragraph-editor > header {
+    gap: 12px;
+  }
+
+  .english-paragraph-peel ol {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .english-essay-practice .english-paragraph-response-field textarea {
+    height: auto;
+    min-height: 400px;
+  }
+
+  .english-essay-practice .english-paragraph-editor {
+    min-height: 0;
+  }
+
   .paragraph-feedback-summary,
   .paragraph-feedback-insight,
   .paragraph-feedback-rubric {

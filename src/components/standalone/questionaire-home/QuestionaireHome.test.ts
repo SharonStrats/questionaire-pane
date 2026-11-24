@@ -20,6 +20,17 @@ function entries (count: number) {
   }))
 }
 
+type InboxPageElement = HTMLElement & { updateComplete: Promise<boolean> }
+
+async function renderedInbox (element: QuestionaireHome): Promise<InboxPageElement> {
+  const inbox = element.shadowRoot!.querySelector('questionaire-inbox-page') as InboxPageElement
+  await inbox.updateComplete
+  await Promise.all(Array.from(inbox.querySelectorAll('questionaire-inbox-item')).map(item =>
+    (item as HTMLElement & { updateComplete: Promise<boolean> }).updateComplete
+  ))
+  return inbox
+}
+
 describe('questionnaire home quiz list', () => {
   it('uses ghost Solid UI buttons for mobile header icon actions', async () => {
     const element = new QuestionaireHome()
@@ -52,17 +63,107 @@ describe('questionnaire home quiz list', () => {
     expect(element.shadowRoot!.textContent).not.toContain('See all')
   })
 
-  it('shows the Grade 9 access request when no quizzes are available', async () => {
+  it('includes stored shared quizzes with owned published quizzes', async () => {
     const element = new QuestionaireHome()
+    const ownedQuiz = entries(1)[0]
+    element.entries = [ownedQuiz]
+    element.publishedEntries = [ownedQuiz]
+    element.sharedEntries = [
+      {
+        ...entries(1)[0],
+        subject: sym('https://pod.example/questionnaires/shared-quiz.ttl'),
+        title: 'Stored shared quiz',
+        notification: sym('https://pod.example/inbox/shared-quiz'),
+        sharedBy: { uri: 'https://pod.example/profile#me', label: 'Alice' },
+        stored: true
+      },
+      {
+        ...entries(1)[0],
+        subject: sym('https://pod.example/questionnaires/pending-quiz.ttl'),
+        title: 'Pending shared quiz',
+        notification: sym('https://pod.example/inbox/pending-quiz'),
+        sharedBy: { uri: 'https://pod.example/profile#me', label: 'Alice' },
+        stored: false
+      }
+    ]
     document.body.append(element)
     await element.updateComplete
+
+    expect(element.shadowRoot!.textContent).toContain('Stored shared quiz')
+    expect(element.shadowRoot!.textContent).not.toContain('Pending shared quiz')
+    expect(element.shadowRoot!.querySelectorAll('.questionaire-home-take-card')).toHaveLength(2)
+  })
+
+  it('disables Add all while shared items are being added', async () => {
+    const element = new QuestionaireHome()
+    element.sharedEntries = [{
+      ...entries(1)[0],
+      notification: sym('https://pod.example/inbox/shared-quiz'),
+      sharedBy: { uri: 'https://pod.example/profile#me', label: 'Alice' },
+      stored: false
+    }]
+    element.addingShared = true
+    document.body.append(element)
+    await element.updateComplete
+
+    const actions = element.shadowRoot!.querySelector('questionaire-home-access-actions') as HTMLElement & {
+      updateComplete: Promise<boolean>
+    }
+    await actions.updateComplete
+    const addAll = actions.querySelector('button')
+
+    expect(addAll?.disabled).toBe(true)
+    expect(addAll?.textContent?.trim()).toBe('Adding…')
+  })
+
+  it('lists only published versions in Quizzes to take', async () => {
+    const element = new QuestionaireHome()
+    const quiz = (uri: string, title: string) => ({ ...entries(1)[0], subject: sym(uri), title })
+    element.entries = [
+      quiz('https://pod.example/Chemistry/index.ttl#this', 'Chemistry source'),
+      quiz('https://pod.example/Draft/index.ttl#this', 'Unpublished draft')
+    ]
+    element.publishedEntries = [quiz('https://pod.example/Chemistry/published/v3/index.ttl#this', 'Chemistry v3')]
+    document.body.append(element)
+    await element.updateComplete
+
+    const takeSection = element.shadowRoot!.querySelector('.questionaire-home-take-section')
+    expect(takeSection?.querySelector('h2')?.textContent).toContain('1')
+    expect(takeSection?.textContent).toContain('Chemistry v3')
+    expect(takeSection?.textContent).not.toContain('Chemistry source')
+    expect(takeSection?.textContent).not.toContain('Unpublished draft')
+  })
+
+  it('shows only published quizzes in My quizzes', async () => {
+    const element = new QuestionaireHome()
+    element.entries = entries(8)
+    element.publishedEntries = element.entries.slice(0, 2)
+    document.body.append(element)
+    await element.updateComplete
+
+    expect(element.shadowRoot!.querySelector('.questionaire-home-take-section h2')?.textContent).toContain('2')
+
     Array.from(element.shadowRoot!.querySelectorAll<HTMLButtonElement>('.questionaire-home-sidebar-item'))
       .find(button => button.textContent?.includes('My quizzes'))?.click()
     await element.updateComplete
 
+    expect(element.shadowRoot!.querySelectorAll('.questionaire-home-take-card')).toHaveLength(2)
+  })
+
+  it('shows the Grade 9 access request when no quizzes are available', async () => {
+    const element = new QuestionaireHome()
+    document.body.append(element)
+    await element.updateComplete
+
     expect(element.shadowRoot!.textContent).toContain('Need access to Grade 9 Chemistry quizzes?')
     expect(element.shadowRoot!.querySelector('icon-lucide-user-round-check')).toBeTruthy()
-    expect(element.shadowRoot!.querySelector('.questionaire-home-access-request button')?.textContent?.trim()).toBe('Request')
+    expect(element.shadowRoot!.querySelector('.questionaire-home-access-request button')?.textContent?.trim()).toBe('Request access')
+
+    Array.from(element.shadowRoot!.querySelectorAll<HTMLButtonElement>('.questionaire-home-sidebar-item'))
+      .find(button => button.textContent?.includes('My quizzes'))?.click()
+    await element.updateComplete
+
+    expect(element.shadowRoot!.textContent).not.toContain('Need access to Grade 9 Chemistry quizzes?')
   })
 
   it('uses row actions to open chats and save quiz or study-card shares', async () => {
@@ -95,17 +196,244 @@ describe('questionnaire home quiz list', () => {
       read: false,
       stored: false
     }]
+    element.accessRequestNotifications = [{
+      uri: 'https://pod.example/inbox/access-request',
+      requesterWebId: 'https://requester.example/profile/card#me',
+      resourceKey: 'grade-9',
+      resourceLabel: 'Grade 9 Chemistry',
+      notificationId: 'access-request-1',
+      created: '2026-01-01T00:00:00Z',
+      read: false
+    }]
+    document.body.append(element)
+    await element.updateComplete
+    const inbox = await renderedInbox(element)
+
+    const actions = inbox.querySelectorAll('.questionaire-home-inbox-item-action')
+    expect(Array.from(actions).map(action => action.getAttribute('aria-label'))).toEqual(expect.arrayContaining([
+      'Open chat',
+      'Add quiz to My quizzes',
+      'Save study cards',
+      'Copy WebID'
+    ]))
+    expect(actions).toHaveLength(4)
+    expect(element.shadowRoot!.querySelectorAll('icon-lucide-mail-open')).toHaveLength(1)
+    expect(element.shadowRoot!.querySelectorAll('icon-lucide-list-plus')).toHaveLength(2)
+    expect(element.shadowRoot!.querySelectorAll('icon-lucide-clipboard-plus')).toHaveLength(1)
+  })
+
+  it('orders inbox items newest first and keeps acknowledged items in history', async () => {
+    const element = new QuestionaireHome()
+    element.section = 'shared'
+    element.chatInboxNotifications = [{
+      uri: 'https://pod.example/inbox/chat',
+      conversationId: 'conversation-1',
+      sender: 'Alice',
+      created: '2026-02-02T00:00:00Z',
+      message: 'New message',
+      notificationId: 'chat-1',
+      read: false
+    }]
+    element.sharedEntries = [
+      {
+        ...entries(1)[0],
+        notification: sym('https://pod.example/inbox/older-quiz'),
+        notificationId: 'quiz-older',
+        created: '2026-02-01T00:00:00Z',
+        sharedBy: { uri: 'https://pod.example/profile#me', label: 'Alice' },
+        read: false,
+        stored: false
+      },
+      {
+        ...entries(1)[0],
+        subject: sym('https://pod.example/questionnaires/acknowledged.ttl'),
+        title: 'Acknowledged quiz',
+        notification: sym('https://pod.example/inbox/acknowledged-quiz'),
+        notificationId: 'quiz-acknowledged',
+        created: '2026-01-01T00:00:00Z',
+        sharedBy: { uri: 'https://pod.example/profile#me', label: 'Alice' },
+        read: true,
+        stored: false
+      }
+    ]
+    document.body.append(element)
+    await element.updateComplete
+    const inbox = await renderedInbox(element)
+
+    const itemTitles = () => Array.from(
+      inbox.querySelectorAll('.questionaire-home-inbox-item strong')
+    ).map(item => item.textContent?.trim())
+    expect(itemTitles()).toEqual(['New message', 'Quiz 1'])
+
+    inbox.querySelector<HTMLButtonElement>('[role="tab"]:nth-child(2)')!.click()
+    await inbox.updateComplete
+    await Promise.all(Array.from(inbox.querySelectorAll('questionaire-inbox-item')).map(item =>
+      (item as HTMLElement & { updateComplete: Promise<boolean> }).updateComplete
+    ))
+
+    expect(itemTitles()).toEqual(['Acknowledged quiz'])
+  })
+
+  it('does not acknowledge an item just by selecting it', async () => {
+    const element = new QuestionaireHome()
+    element.section = 'shared'
+    element.sharedEntries = [{
+      ...entries(1)[0],
+      notification: sym('https://pod.example/inbox/quiz'),
+      notificationId: 'quiz-1',
+      created: '2026-02-02T00:00:00Z',
+      sharedBy: { uri: 'https://pod.example/profile#me', label: 'Alice' },
+      read: false,
+      stored: false
+    }]
+    document.body.append(element)
+    await element.updateComplete
+    const inbox = await renderedInbox(element)
+
+    const events: string[] = []
+    element.addEventListener('questionaire-home-mark-notification-read', () => events.push('acknowledge'))
+    inbox.querySelector<HTMLButtonElement>('.questionaire-home-inbox-item-select')!.click()
+    await inbox.updateComplete
+    expect(events).toEqual([])
+
+    const detail = inbox.querySelector('questionaire-inbox-detail') as HTMLElement & {
+      shadowRoot: ShadowRoot
+      updateComplete: Promise<boolean>
+    }
+    await detail.updateComplete
+    detail.shadowRoot.querySelector<HTMLElement>('solid-ui-button[aria-label="Acknowledge"]')?.click()
+    expect(events).toEqual(['acknowledge'])
+    expect(detail.shadowRoot.querySelector('solid-ui-button[aria-label="Remove from inbox"]')).toBeTruthy()
+  })
+
+  it('puts the chat inviter in the summary instead of a large heading', async () => {
+    const element = new QuestionaireHome()
+    element.section = 'shared'
+    element.chatInboxNotifications = [{
+      uri: 'https://pod.example/inbox/chat',
+      conversationId: 'conversation-1',
+      sender: 'Dimitri',
+      created: '2026-02-02T00:00:00Z',
+      message: 'You have been invited to a chat.',
+      notificationId: 'chat-1',
+      read: false
+    }]
+    document.body.append(element)
+    await element.updateComplete
+    const inbox = await renderedInbox(element)
+    const detail = inbox.querySelector('questionaire-inbox-detail') as HTMLElement & {
+      shadowRoot: ShadowRoot
+      updateComplete: Promise<boolean>
+    }
+    await detail.updateComplete
+
+    expect(detail.shadowRoot.querySelector('h2')).toBeNull()
+    expect(detail.shadowRoot.querySelector('blockquote')?.textContent).toBe('Dimitri has invited you to a chat.')
+  })
+
+  it('shows the requester message without exposing the WebID in the access detail card', async () => {
+    const element = new QuestionaireHome()
+    element.section = 'shared'
+    element.accessRequestNotifications = [{
+      uri: 'https://pod.example/inbox/access-request',
+      requesterWebId: 'https://pod.example/profile/card#sophia',
+      resourceKey: 'grade-9',
+      resourceLabel: 'Grade 9 Chemistry',
+      notificationId: 'access-request-1',
+      created: '2026-02-02T00:00:00Z',
+      read: false
+    }]
+    document.body.append(element)
+    await element.updateComplete
+    const inbox = await renderedInbox(element)
+    const detail = inbox.querySelector('questionaire-inbox-detail') as HTMLElement & {
+      shadowRoot: ShadowRoot
+      updateComplete: Promise<boolean>
+    }
+    await detail.updateComplete
+
+    expect(detail.shadowRoot.querySelector('.request-message-card')?.textContent)
+      .toContain('Sophia requests viewer access to this quiz collection.')
+    expect(detail.shadowRoot.querySelector('.request-message-card')?.textContent)
+      .not.toContain('https://pod.example/profile/card#sophia')
+    expect(detail.shadowRoot.querySelector('.webid-card')).toBeNull()
+  })
+
+  it('updates the Inbox unread message total when chat notifications are removed', async () => {
+    const element = new QuestionaireHome()
+    element.section = 'shared'
+    element.chatInboxNotifications = [{
+      uri: 'https://pod.example/inbox/chat-1',
+      conversationId: 'conversation-1',
+      sender: 'https://pod.example/alice/profile/card#me',
+      created: '2026-02-02T00:00:00Z',
+      message: 'First message',
+      notificationId: 'chat-1',
+      read: false
+    }, {
+      uri: 'https://pod.example/inbox/chat-2',
+      conversationId: 'conversation-2',
+      sender: 'https://pod.example/bob/profile/card#me',
+      created: '2026-02-01T00:00:00Z',
+      message: 'Second message',
+      notificationId: 'chat-2',
+      read: true
+    }]
+    element.chatInboxUnread = 99
     document.body.append(element)
     await element.updateComplete
 
-    const actions = element.shadowRoot!.querySelectorAll('.questionaire-home-inbox-item-action')
-    expect(Array.from(actions).map(action => action.getAttribute('aria-label'))).toEqual([
-      'Open chat',
-      'Add quiz to My quizzes',
-      'Save study cards'
-    ])
-    expect(element.shadowRoot!.querySelectorAll('icon-lucide-mail-open')).toHaveLength(1)
-    expect(element.shadowRoot!.querySelectorAll('icon-lucide-list-plus')).toHaveLength(2)
+    const inbox = element.shadowRoot!.querySelector('questionaire-inbox-page') as HTMLElement & { messageCount: number }
+    expect(inbox.messageCount).toBe(1)
+    expect((element.shadowRoot!.querySelector('questionaire-sidebar') as HTMLElement & { unreadCount: number }).unreadCount).toBe(1)
+    expect((element.shadowRoot!.querySelector('questionaire-home-header') as HTMLElement & { inboxCount: number }).inboxCount).toBe(1)
+
+    element.chatInboxNotifications = element.chatInboxNotifications.slice(1)
+    await element.updateComplete
+
+    expect(inbox.messageCount).toBe(0)
+  })
+
+  it('counts all recent Inbox items in the Inbox message summary', async () => {
+    const element = new QuestionaireHome()
+    element.section = 'shared'
+    element.chatInboxNotifications = [{
+      uri: 'https://pod.example/inbox/chat-1',
+      conversationId: 'conversation-1',
+      sender: 'https://pod.example/alice/profile/card#me',
+      created: '2026-02-02T00:00:00Z',
+      message: 'A new message',
+      notificationId: 'chat-1',
+      read: false
+    }]
+    element.sharedEntries = [{
+      subject: sym('https://pod.example/shared/quiz-1/index.ttl'),
+      title: 'Shared quiz',
+      description: '',
+      kind: 'quiz',
+      questionCount: 3,
+      indexes: { public: false, private: false },
+      stored: false,
+      read: false,
+      notification: sym('https://pod.example/inbox/quiz-1'),
+      sharedBy: { uri: 'https://pod.example/alice/profile#me', label: 'Alice' }
+    }]
+    element.sharedStudyDecks = [{
+      uri: 'https://pod.example/study-decks/deck-1/index.ttl',
+      title: 'Shared cards',
+      cardCount: 3,
+      stored: false,
+      read: false,
+      notification: sym('https://pod.example/inbox/deck-1'),
+      sharedBy: { uri: 'https://pod.example/alice/profile#me', label: 'Alice' }
+    }]
+    document.body.append(element)
+    await element.updateComplete
+
+    const inbox = element.shadowRoot!.querySelector('questionaire-inbox-page') as HTMLElement & { messageCount: number }
+    expect(inbox.messageCount).toBe(3)
+    expect((element.shadowRoot!.querySelector('questionaire-sidebar') as HTMLElement & { unreadCount: number }).unreadCount).toBe(3)
+    expect((element.shadowRoot!.querySelector('questionaire-home-header') as HTMLElement & { inboxCount: number }).inboxCount).toBe(3)
   })
 
   it('shows sharing actions only for owned quizzes and study cards', async () => {
@@ -157,7 +485,7 @@ describe('questionnaire home quiz list', () => {
     document.body.append(element)
     await element.updateComplete
 
-    const inboxButton = element.shadowRoot!.querySelector<HTMLElement>('solid-ui-button[aria-label="Open inbox"]')
+    const inboxButton = element.shadowRoot!.querySelector<HTMLElement>('solid-ui-button[aria-label^="Open inbox"]')
     inboxButton!.click()
     await element.updateComplete
 

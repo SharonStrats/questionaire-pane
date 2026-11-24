@@ -367,6 +367,28 @@ button, input { font: inherit; }
 }
 .questionnaire-create button:disabled, .questionnaire-library button:disabled { cursor: not-allowed; opacity: 0.55; }
 .questionnaire-create .primary, .questionnaire-library .primary { border-color: #6c5ce7; color: #fff; background: #6c5ce7; }
+.questionnaire-page-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 12px !important;
+  border-color: #dfe3ea !important;
+  border-radius: 10px !important;
+  color: #52616b !important;
+  background: #fff !important;
+  font-size: 13px;
+  font-weight: 600;
+}
+.questionnaire-page-back icon-lucide-arrow-left {
+  width: 17px;
+  height: 17px;
+}
+.questionnaire-page-back:hover {
+  border-color: #b9b0f4 !important;
+  color: #5142c5 !important;
+  background: #f8f7ff !important;
+}
 .container-location { overflow-wrap: anywhere; font-family: ui-monospace, monospace; font-size: 12px; }
 .container-controls { display: flex; gap: 8px; margin: 16px 0; }
 .container-list { display: grid; gap: 8px; padding: 0; list-style: none; }

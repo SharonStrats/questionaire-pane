@@ -2,7 +2,7 @@ import { customElement, DialogComponent, utils } from 'solid-ui'
 import { html } from 'lit'
 import type { PropertyValues } from 'lit'
 import { property, state } from 'lit/decorators.js'
-import { Authenticated, Public, analyzeContainerAccessScope, authn, filterAuthorizationsByContainerScope, solidLogicSingleton, type ACLContext, type AccessRole, type Authorization, type ContainerAccessScope, type ContainerAccessScopeResult } from 'solid-logic'
+import { Authenticated, Public, analyzeContainerAccessScope, authn, classifyAuthorizationScope, filterAuthorizationsByContainerScope, solidLogicSingleton, type ACLContext, type AccessRole, type Authorization, type ContainerAccessScope, type ContainerAccessScopeResult } from 'solid-logic'
 import { sym, type LiveStore } from 'rdflib'
 import { sendQuestionnaireShareNotification, sendStudyDeckShareNotification } from '../../../standalone/library'
 
@@ -22,7 +22,7 @@ import './AccessControlErrors'
 
 import styles from './AccessControlModal.styles.css'
 import type { AccessChange, AccessControlError, AccessGrantDraft, AccessGrantRoleChangedEvent, AccessSaveError, AccessSaveScope, InputAccessControlError, PendingAccessGrant, PendingGrantRemovedEvent, RoleChangedEvent, TargetInputEvent, TargetSelectedEvent } from './types'
-import { createAccessGrantDrafts, getAccessGrantIds, getAccessGrantViewModels, getAuthenticatedAccessRole, getAuthorizationSubjectLabel, getChangedAccessGrants, getPublicAccessRole, getSharedAuthorization } from './accessGrantDrafts'
+import { createAccessGrantDrafts, getAccessGrantIds, getAccessGrantViewModels, getAuthenticatedAccessRole, getAuthorizationSubjectEntries, getAuthorizationSubjectLabel, getChangedAccessGrants, getPublicAccessRole, getSharedAuthorization } from './accessGrantDrafts'
 import { accessPrincipalOptionsProvider, resolveAccessTarget } from './accessTargetResolver'
 import { applyAccessChanges } from './applyAccessChanges'
 import { buildAccessChanges } from './buildAccessChanges'
@@ -32,6 +32,7 @@ const debug = { error: (...args: unknown[]) => console.error(...args) }
 
 export type QuestionnaireAccessResource = {
   uri: string
+  notificationUri?: string
   type: 'questionnaire' | 'study-deck'
   label?: string
 }
@@ -43,6 +44,14 @@ function isDefined<T> (value: T | undefined | null): value is T {
 type PendingAccessGrantCreationResult =
   | { grant: PendingAccessGrant }
   | { error: InputAccessControlError }
+
+type AccessRetryWork = {
+  resource: QuestionnaireAccessResource
+  changes: AccessChange[]
+  scope: AccessSaveScope
+  newlyGrantedAgents: Array<{ uri: string, label: string }>
+  awaitingVerification: AccessChange[]
+}
 
 @customElement('questionaire-access-control-modal')
 export default class AccessControlModal extends DialogComponent<void> {
@@ -61,6 +70,9 @@ export default class AccessControlModal extends DialogComponent<void> {
   /** Store used to deliver inbox notifications to people who are granted access. */
   @property({ attribute: false })
   accessor store: LiveStore | undefined = undefined
+
+  @property({ attribute: false })
+  accessor initialPrincipal = ''
 
   @state()
   private accessor principalInputValue: string = ''
@@ -88,6 +100,9 @@ export default class AccessControlModal extends DialogComponent<void> {
 
   @state()
   private accessor successfulChangesRefreshed = true
+
+  @state()
+  private accessor retryAccessWork: AccessRetryWork[] = []
 
   @state()
   private accessor accessContext: ACLContext | undefined
@@ -119,6 +134,7 @@ export default class AccessControlModal extends DialogComponent<void> {
     this.accessGrantLabelRequestVersion++
     this.accessContextRequestVersion++
     this.errors = []
+    this.retryAccessWork = []
     super.disconnectedCallback()
   }
 
@@ -144,8 +160,13 @@ export default class AccessControlModal extends DialogComponent<void> {
   protected willUpdate (changedProperties: PropertyValues<this>) {
     super.willUpdate(changedProperties)
 
-    if (changedProperties.has('resources') && this.resources.length && this.subjectUri !== this.resources[0].uri) {
-      this.subjectUri = this.resources[0].uri
+    if (changedProperties.has('initialPrincipal') && this.initialPrincipal && !this.principalInputValue) {
+      this.principalInputValue = this.initialPrincipal
+    }
+
+    const firstResource = this.getTargetResources()[0]
+    if (changedProperties.has('resources') && firstResource && this.subjectUri !== firstResource.uri) {
+      this.subjectUri = firstResource.uri
     }
 
     if (changedProperties.has('accessGrants')) {
@@ -224,8 +245,17 @@ export default class AccessControlModal extends DialogComponent<void> {
   }
 
   private getTargetResources (): QuestionnaireAccessResource[] {
-    if (this.resources.length) return this.resources
-    return this.subjectUri ? [{ uri: this.subjectUri, type: 'questionnaire' }] : []
+    const resources = this.resources.length
+      ? this.resources
+      : this.subjectUri ? [{ uri: this.subjectUri, type: 'questionnaire' as const }] : []
+    return resources.map(resource => {
+      const uri = sym(resource.uri).doc().uri
+      return {
+        ...resource,
+        uri,
+        ...(uri !== resource.uri && !resource.notificationUri ? { notificationUri: resource.uri } : {})
+      }
+    })
   }
 
   private getResourceLabel (resource: QuestionnaireAccessResource): string {
@@ -233,14 +263,21 @@ export default class AccessControlModal extends DialogComponent<void> {
   }
 
   private async loadMergedAccessGrants (): Promise<Authorization[]> {
-    const grantLists = await Promise.all(this.getTargetResources().map(resource =>
-      solidLogicSingleton.acl.findAccessGrants(resource.uri)))
     const grantsById = new Map<string, Authorization>()
-    for (const grants of grantLists) {
-      const ids = getAccessGrantIds(grants)
-      grants.forEach((grant, index) => {
-        if (!grantsById.has(ids[index])) grantsById.set(ids[index], grant)
-      })
+    const failures: unknown[] = []
+    for (const resource of this.getTargetResources()) {
+      try {
+        const grants = await solidLogicSingleton.acl.findAccessGrants(resource.uri)
+        const ids = getAccessGrantIds(grants)
+        grants.forEach((grant, index) => {
+          if (!grantsById.has(ids[index])) grantsById.set(ids[index], grant)
+        })
+      } catch (error) {
+        failures.push(error)
+      }
+    }
+    if (!grantsById.size && failures.length) {
+      throw failures[0]
     }
     return [...grantsById.values()]
   }
@@ -365,6 +402,14 @@ export default class AccessControlModal extends DialogComponent<void> {
     )
   }
 
+  private canQueueAccess (): boolean {
+    if (this.canMutate() && !this.hasMixedContainerPolicy()) return true
+    const resources = this.getTargetResources()
+    return !this.accessContextLoading && resources.length > 1 && resources.every(resource =>
+      resource.type === 'questionnaire' && Boolean(resource.notificationUri) && resource.uri.endsWith('/')
+    )
+  }
+
   private async retryAccessContext () {
     await this.loadAccessContext()
   }
@@ -438,7 +483,7 @@ export default class AccessControlModal extends DialogComponent<void> {
 
   private renderAccessContextState () {
     if (this.accessContextLoading) {
-      return html`<p role="status">Loading access settings...</p>`
+      return html`<p class="access-control-loading" role="status">Loading access settings...</p>`
     }
 
     if (this.accessContextError) {
@@ -447,6 +492,9 @@ export default class AccessControlModal extends DialogComponent<void> {
           title="Could not load access settings"
           message=${this.accessContextError}
         >
+          ${this.canQueueAccess()
+            ? html`<p>You can still add a recipient to the selected quizzes. Any that cannot be checked will be reported.</p>`
+            : html``}
           <solid-ui-button type="button" variant="secondary" @click=${this.retryAccessContext}>
             Retry
           </solid-ui-button>
@@ -469,7 +517,9 @@ export default class AccessControlModal extends DialogComponent<void> {
     return html`
       <div class="access-control-mixed-policy-warning" role="alert">
         <strong>This container has different access settings for the folder and its contents.</strong>
-        <span>Changing this mixed policy is an advanced feature. You can still change access for the folder or its contents separately below.</span>
+        <span>${this.canQueueAccess()
+          ? 'You can still add a recipient to the selected quizzes. Each folder and its contents will be checked separately.'
+          : 'Changing this mixed policy is an advanced feature. You can still change access for the folder or its contents separately below.'}</span>
       </div>
     `
   }
@@ -576,7 +626,7 @@ export default class AccessControlModal extends DialogComponent<void> {
             ${this.renderAccessContextState()}
             ${this.renderMixedContainerWarning()}
           <questionaire-access-control-add-access
-              .disabled=${!this.canMutate() || this.hasMixedContainerPolicy()}
+              .disabled=${!this.canQueueAccess() || this.saveErrors.length > 0}
               .principalInputValue=${this.principalInputValue}
               .addAccessRoleValue=${this.addAccessRoleValue}
               .pendingAccessGrants=${this.pendingAccessGrants}
@@ -588,13 +638,13 @@ export default class AccessControlModal extends DialogComponent<void> {
               @pending-grant-removed=${this.onPendingGrantRemoved}
             ></questionaire-access-control-add-access>
             <questionaire-access-control-shared-access
-              .disabled=${!this.canMutate() || this.hasMixedContainerPolicy()}
+              .disabled=${!this.canMutate() || this.hasMixedContainerPolicy() || this.saveErrors.length > 0}
               .resourceCount=${this.getTargetResources().length}
               .accessGrantViewModels=${getAccessGrantViewModels(this.accessGrantDrafts)}
               @access-grant-role-changed=${this.onAccessGrantRoleInput}
             ></questionaire-access-control-shared-access>
             <questionaire-access-control-general-access
-              .disabled=${!this.canMutate() || this.hasMixedContainerPolicy()}
+              .disabled=${!this.canMutate() || this.hasMixedContainerPolicy() || this.saveErrors.length > 0}
               .subjectUri=${this.subjectUri}
               .authenticatedAccessRoleValue=${this.authenticatedAccessRoleValue}
               .publicAccessRoleValue=${this.publicAccessRoleValue}
@@ -604,6 +654,9 @@ export default class AccessControlModal extends DialogComponent<void> {
             <questionaire-access-control-errors
               .errors=${this.saveErrors}
               .successfulChangesRefreshed=${this.successfulChangesRefreshed}
+              .retryAvailable=${this.retryAccessWork.length > 0}
+              .retrying=${this.submitting}
+              @retry=${this.retryFailedAccessChanges}
               @close=${this.onCancelClick}
             ></questionaire-access-control-errors>
             ${this.renderSharingState()}
@@ -618,7 +671,7 @@ export default class AccessControlModal extends DialogComponent<void> {
                 Cancel
               </solid-ui-button>
               <solid-ui-button
-                ?disabled=${!this.canMutate() || !this.hasUnsavedChanges() || this.submitting || this.saveErrors.length > 0 || this.hasMixedContainerPolicy()}
+                ?disabled=${!this.canQueueAccess() || !this.hasUnsavedChanges() || this.submitting || this.saveErrors.length > 0}
                 ?loading=${this.submitting}
                 type="button"
                 @click=${this.onSaveClick}
@@ -635,11 +688,11 @@ export default class AccessControlModal extends DialogComponent<void> {
   private async onSubmit (e: Event) {
     e.preventDefault()
 
-    if (this.submitting || this.hasMixedContainerPolicy()) {
+    if (this.submitting || !this.canQueueAccess()) {
       return
     }
 
-    if (this.isConnected && !await this.ensureAccessContext()) {
+    if (this.isConnected && this.canMutate() && !await this.ensureAccessContext()) {
       return
     }
 
@@ -647,11 +700,11 @@ export default class AccessControlModal extends DialogComponent<void> {
   }
 
   private async onSaveClick () {
-    if (this.submitting || this.hasMixedContainerPolicy()) {
+    if (this.submitting || !this.canQueueAccess()) {
       return
     }
 
-    if (this.isConnected && !await this.ensureAccessContext()) {
+    if (this.isConnected && this.canMutate() && !await this.ensureAccessContext()) {
       return
     }
 
@@ -703,12 +756,13 @@ export default class AccessControlModal extends DialogComponent<void> {
   }
 
   private async saveAccessChanges (scope: AccessSaveScope = 'file') {
-    if (this.submitting || !this.canMutate() || this.hasMixedContainerPolicy()) {
+    if (this.submitting || !this.canQueueAccess()) {
       return
     }
 
-    const changedAccessGrants = getChangedAccessGrants(this.accessGrantDrafts)
-    const generalAccessChanges = this.getGeneralAccessChanges()
+    const canEditExisting = this.canMutate() && !this.hasMixedContainerPolicy()
+    const changedAccessGrants = canEditExisting ? getChangedAccessGrants(this.accessGrantDrafts) : []
+    const generalAccessChanges = canEditExisting ? this.getGeneralAccessChanges() : []
 
     if (!this.pendingAccessGrants.length && !changedAccessGrants.length && !generalAccessChanges.length) {
       return
@@ -783,30 +837,102 @@ export default class AccessControlModal extends DialogComponent<void> {
   private async applyChangesToResources (
     accessChanges: AccessChange[],
     scope: AccessSaveScope,
-    newlyGrantedAgents: Array<{ uri: string, label: string }>
+    newlyGrantedAgents: Array<{ uri: string, label: string }>,
+    retryWork?: AccessRetryWork[]
   ): Promise<AccessSaveError[]> {
     const resources = this.getTargetResources()
     const multiple = resources.length > 1
     const sender = authn.currentUser()
     const errors: AccessSaveError[] = []
-
-    for (const resource of resources) {
-      const resourceLabel = this.getResourceLabel(resource)
-      // Study cards are read-only for learners, so any granting role becomes Viewer.
-      const resourceChanges = resource.type === 'study-deck'
+    const failedWork: AccessRetryWork[] = []
+    const work = retryWork ?? resources.map(resource => ({
+      resource,
+      changes: resource.type === 'study-deck'
         ? accessChanges.map(change => change.role === 'No Access' || change.role === 'Viewer'
           ? change
           : { ...change, role: 'Viewer' as AccessRole })
-        : accessChanges
-      const resourceErrors = await applyAccessChanges(resource.uri, resourceChanges, {
-        containerScope: resource.uri.endsWith('/') ? scope : 'file'
+        : accessChanges,
+      scope: !resource.uri.endsWith('/')
+        ? 'file' as AccessSaveScope
+        : resource.type === 'questionnaire' && resource.notificationUri
+          ? 'folder+contents' as AccessSaveScope
+          : scope,
+      newlyGrantedAgents,
+      awaitingVerification: []
+    }))
+
+    for (const item of work) {
+      const { resource, changes: resourceChanges, scope: resourceScope } = item
+      const resourceLabel = this.getResourceLabel(resource)
+      let applicableChanges: AccessChange[]
+      try {
+        applicableChanges = await this.removeSatisfiedAccessChanges(resource.uri, resourceChanges, resourceScope)
+      } catch (error) {
+        errors.push({
+          action: 'save',
+          targetUri: resource.uri,
+          label: `${multiple ? `${resourceLabel}: ` : ''}Access verification`,
+          message: error instanceof Error ? error.message : 'Unable to verify existing access.'
+        })
+        failedWork.push(item)
+        continue
+      }
+      const resourceErrors = await applyAccessChanges(resource.uri, applicableChanges, {
+        containerScope: resourceScope
       })
       errors.push(...resourceErrors.map(error => multiple
         ? { ...error, label: `${resourceLabel}: ${error.label}` }
         : error))
 
       const failedTargets = new Set(resourceErrors.map(error => error.targetUri))
-      for (const agent of newlyGrantedAgents) {
+      const failedChanges = applicableChanges.filter(change => failedTargets.has(change.subject.iri))
+      const appliedGrants = applicableChanges.filter(change =>
+        change.role !== 'No Access' && !failedTargets.has(change.subject.iri)
+      )
+      const previouslyApplied = item.awaitingVerification.filter(change =>
+        !applicableChanges.some(candidate =>
+          candidate.subject.type === change.subject.type && candidate.subject.iri === change.subject.iri
+        )
+      )
+      const grantsToVerify = [...appliedGrants, ...previouslyApplied]
+      let unverifiedGrants: AccessChange[] = []
+      if (grantsToVerify.length) {
+        let verificationMessage = 'The requested access could not be confirmed after saving.'
+        try {
+          unverifiedGrants = await this.removeSatisfiedAccessChanges(resource.uri, grantsToVerify, resourceScope)
+        } catch (error) {
+          unverifiedGrants = grantsToVerify
+          verificationMessage = error instanceof Error ? error.message : 'Unable to verify the saved access.'
+        }
+        errors.push(...unverifiedGrants.map(change => ({
+          action: 'grant' as const,
+          targetUri: change.subject.iri,
+          label: `${multiple ? `${resourceLabel}: ` : ''}${change.label}`,
+          role: change.role,
+          scope: resourceScope,
+          message: verificationMessage
+        })))
+      }
+      if (failedChanges.length || unverifiedGrants.length) {
+        failedWork.push({
+          ...item,
+          changes: [...failedChanges, ...unverifiedGrants],
+          awaitingVerification: [
+            ...unverifiedGrants,
+            ...item.awaitingVerification.filter(change =>
+              failedChanges.some(failed =>
+                failed.subject.type === change.subject.type && failed.subject.iri === change.subject.iri
+              )
+            )
+          ]
+        })
+      }
+      const unverifiedTargets = new Set(unverifiedGrants.map(change => change.subject.iri))
+      const changedAgents = new Set(grantsToVerify
+        .filter(change => change.subject.type === 'agent' && change.role !== 'No Access')
+        .filter(change => !unverifiedTargets.has(change.subject.iri))
+        .map(change => change.subject.iri))
+      for (const agent of item.newlyGrantedAgents.filter(candidate => changedAgents.has(candidate.uri))) {
         if (failedTargets.has(agent.uri) || agent.uri === sender?.uri) continue
         try {
           if (!this.store) throw new Error('No Solid store is available to send notifications.')
@@ -814,10 +940,16 @@ export default class AccessControlModal extends DialogComponent<void> {
           const notify = resource.type === 'study-deck'
             ? sendStudyDeckShareNotification
             : sendQuestionnaireShareNotification
-          await notify(this.store, sender, sym(agent.uri), sym(resource.uri))
+          await notify(
+            this.store,
+            sender,
+            sym(agent.uri),
+            sym(resource.notificationUri ?? resource.uri),
+            resourceLabel
+          )
         } catch (error) {
           errors.push({
-            action: 'save',
+            action: 'notify',
             targetUri: agent.uri,
             label: `${multiple ? `${resourceLabel}: ` : ''}Notification to ${agent.label}`,
             message: `Access was granted, but notification delivery failed. ${error instanceof Error ? error.message : ''}`.trim()
@@ -827,17 +959,83 @@ export default class AccessControlModal extends DialogComponent<void> {
       }
     }
 
+    this.retryAccessWork = failedWork
     return errors
   }
 
+  private async retryFailedAccessChanges () {
+    if (this.submitting || !this.retryAccessWork.length) return
+    this.submitting = true
+    const notificationErrors = this.saveErrors.filter(error => error.action === 'notify')
+    try {
+      const errors = await this.applyChangesToResources([], 'file', [], this.retryAccessWork)
+      this.errors = [...notificationErrors, ...errors]
+      if (!this.errors.length) {
+        this.close()
+        return
+      }
+      try {
+        this.accessGrants = await this.loadMergedAccessGrants()
+        this.successfulChangesRefreshed = true
+      } catch (error) {
+        this.successfulChangesRefreshed = false
+        this.errors = [...this.errors, {
+          action: 'save',
+          targetUri: this.subjectUri ?? '',
+          label: 'Shared with list',
+          message: error instanceof Error ? error.message : 'Unable to refresh the access list.'
+        }]
+        debug.error('Failed to refresh access grants after retry', error)
+      }
+    } catch (error) {
+      this.errors = [...this.errors, {
+        action: 'save',
+        targetUri: this.subjectUri ?? '',
+        label: 'Retry access changes',
+        message: error instanceof Error ? error.message : 'Unexpected error while retrying access changes.'
+      }]
+      debug.error('Failed to retry access changes', error)
+    } finally {
+      this.submitting = false
+    }
+  }
+
+  private async removeSatisfiedAccessChanges (
+    resourceUri: string,
+    changes: AccessChange[],
+    scope: AccessSaveScope
+  ): Promise<AccessChange[]> {
+    if (!changes.length) return changes
+
+    const context = await solidLogicSingleton.acl.findEffectiveAcl(resourceUri)
+    return changes.filter(change => {
+      const modes = solidLogicSingleton.acl.modesFromRole(change.role)
+      if (!modes.length) return true
+      const grants = context.authorizations.filter(grant =>
+        !grant.condition?.length && getAuthorizationSubjectEntries(grant).some(subject =>
+        subject.type === change.subject.type && subject.iri === change.subject.iri
+        )
+      )
+      const scopes = scope === 'folder+contents' ? ['container', 'contents'] : [scope]
+      return !scopes.every(requiredScope => modes.every(mode => grants.some(grant => {
+        if (!grant.mode.includes(mode)) return false
+        if (requiredScope === 'file') {
+          return context.inherited ? grant.default.length > 0 : grant.accessTo.includes(resourceUri)
+        }
+        const grantScope = classifyAuthorizationScope(resourceUri, grant, context.inherited)
+        return grantScope === 'folder+contents' || grantScope === (requiredScope === 'container' ? 'folder' : requiredScope)
+      })))
+    })
+  }
+
   private onPrincipalInput (event: TargetInputEvent) {
-    if (!this.canMutate() || this.hasMixedContainerPolicy()) return
+    if (!this.canQueueAccess()) return
     this.principalInputValue = event.detail.value
     this.clearInputError()
   }
 
   private onPrincipalSelect (event: TargetSelectedEvent) {
-    if (!this.canMutate() || this.hasMixedContainerPolicy()) return
+    if (!this.canQueueAccess()) return
     this.queuePendingPrincipal(event.detail.value, this.addAccessRoleValue, event.detail.label, undefined, event.detail.targetKind)
   }
 
@@ -870,7 +1068,7 @@ export default class AccessControlModal extends DialogComponent<void> {
   }
 
   private onAddAccessRoleInput (event: RoleChangedEvent) {
-    if (!this.canMutate() || this.hasMixedContainerPolicy()) return
+    if (!this.canQueueAccess()) return
     this.addAccessRoleValue = event.detail.role
     this.pendingAccessGrants = this.pendingAccessGrants.map(grant => ({
       ...grant,
@@ -898,7 +1096,7 @@ export default class AccessControlModal extends DialogComponent<void> {
   }
 
   private onPendingGrantRemoved (event: PendingGrantRemovedEvent) {
-    if (!this.canMutate() || this.hasMixedContainerPolicy()) return
+    if (!this.canQueueAccess()) return
     this.pendingAccessGrants = this.pendingAccessGrants.filter((_, pendingIndex) => pendingIndex !== event.detail.index)
   }
 
@@ -906,13 +1104,15 @@ export default class AccessControlModal extends DialogComponent<void> {
     return Boolean(
       this.pendingAccessGrants.length ||
       this.principalInputValue.trim() ||
-      getChangedAccessGrants(this.accessGrantDrafts).length ||
-      this.getGeneralAccessChanges().length
+      (this.canMutate() && !this.hasMixedContainerPolicy() && (
+        getChangedAccessGrants(this.accessGrantDrafts).length ||
+        this.getGeneralAccessChanges().length
+      ))
     )
   }
 
   private async commitPrincipalFromInput (): Promise<boolean> {
-    if (!this.canMutate() || this.hasMixedContainerPolicy()) {
+    if (!this.canQueueAccess()) {
       return false
     }
 

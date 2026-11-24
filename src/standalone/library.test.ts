@@ -1,4 +1,4 @@
-import { graph, literal, Namespace, st, sym } from 'rdflib'
+import { graph, literal, Namespace, st, sym, type NamedNode } from 'rdflib'
 import { describe, expect, it, vi } from 'vitest'
 import { disco } from '../namespaces'
 import {
@@ -12,8 +12,10 @@ import {
   loadResource,
   loadTypeIndexes,
   ownPublishedQuestionnaires,
+  questionnaireAccessContainerUri,
   publishedQuestionnaireForTake,
   questionnairesInWorkspace,
+  refreshInboxDocuments,
   sendQuestionnaireAccessRequestNotification,
   sendQuestionnaireShareNotification,
   sendStudyDeckShareNotification,
@@ -27,7 +29,34 @@ const rdf = Namespace('http://www.w3.org/1999/02/22-rdf-syntax-ns#')
 const ldp = Namespace('http://www.w3.org/ns/ldp#')
 const quiz = Namespace('https://sharonstrats.github.io/solidnext-vocab/vocab/quiz#')
 
+describe('questionnaire access targets', () => {
+  it('normalizes published snapshot subjects to their containing folder', () => {
+    expect(questionnaireAccessContainerUri('https://pod.example/quiz/published/v2/index.ttl#this'))
+      .toBe('https://pod.example/quiz/published/v2/')
+    expect(questionnaireAccessContainerUri('https://pod.example/quiz/published/v2/index.ttl'))
+      .toBe('https://pod.example/quiz/published/v2/')
+    expect(questionnaireAccessContainerUri('https://pod.example/quiz/published/v2/'))
+      .toBe('https://pod.example/quiz/published/v2/')
+  })
+})
+
 describe('type-index questionnaire registrations', () => {
+  it('force-refreshes each inbox document once so acknowledgements are current', async () => {
+    const store = graph() as any
+    const me = sym('https://pod.example/profile/card#me')
+    const inbox = sym('https://pod.example/inbox/')
+    const notifications = [sym('https://pod.example/inbox/a.ttl'), sym('https://pod.example/inbox/b.ttl')]
+    store.add(me, ldp('inbox'), inbox, me.doc())
+    notifications.forEach(notification => store.add(inbox, ldp('contains'), notification, inbox.doc()))
+    store.fetcher = { load: vi.fn().mockResolvedValue(undefined) }
+
+    await refreshInboxDocuments(store, me)
+
+    const loaded = store.fetcher.load.mock.calls.map(([doc, options]: [NamedNode, object]) => [doc.uri, options])
+    expect(loaded).toEqual([me.doc(), inbox.doc(), ...notifications].map(doc =>
+      [doc.uri, { force: true, clearPreviousData: true }]))
+  })
+
   it('deduplicates concurrent resource reads without sharing across fetchers', async () => {
     const store = graph() as any
     const resource = sym('https://pod.example/profile/card')
@@ -251,9 +280,26 @@ describe('questionnaire Pod crawling', () => {
       await expect(loadStoredQuestionnaireUris(store, 'https://pod.example/Questionnaires/'))
         .resolves.toEqual(new Set())
 
-      store.fetcher.load.mockRejectedValueOnce(Object.assign(new Error('Forbidden'), { status: 403 }))
-      await expect(loadStoredQuestionnaireUris(store, 'https://pod.example/Questionnaires/'))
+      const forbiddenStore = graph() as any
+      forbiddenStore.fetcher = { load: vi.fn().mockRejectedValue(Object.assign(new Error('Forbidden'), { status: 403 })) }
+      await expect(loadStoredQuestionnaireUris(forbiddenStore, 'https://pod.example/Questionnaires/'))
         .rejects.toThrow('Forbidden')
+    })
+
+    it('keeps legacy saved quizzes when the optional learning library cannot be fetched', async () => {
+      const store = graph() as any
+      const registry = sym('https://pod.example/Questionnaires/shared-questionnaires.ttl')
+      const item = sym(`${registry.uri}#saved-quiz`)
+      const questionnaire = sym('https://friend.example/quiz/published/index.ttl#this')
+      store.add(st(item, quiz('sharedQuestionnaire'), questionnaire, registry.doc()))
+      store.fetcher = {
+        load: vi.fn(async (document: NamedNode) => {
+          if (document.uri.endsWith('learning-library.ttl')) throw new Error('Failed to fetch')
+        })
+      }
+
+      await expect(loadStoredQuestionnaireUris(store, 'https://pod.example/Questionnaires/'))
+        .resolves.toEqual(new Set([questionnaire.uri]))
     })
 
     it('saves new questionnaire references to the shared learning library', async () => {
@@ -337,7 +383,7 @@ describe('questionnaire Pod crawling', () => {
       store.add(st(notification, quiz('sharedBy'), sender, notification.doc()))
       store.fetcher = {
         load: vi.fn(async (resource: { uri?: string }) => {
-          if (resource.uri === published.doc().uri) throw new Error('403 Forbidden')
+          if (resource.uri === published.doc().uri) throw Object.assign(new Error('403 Forbidden'), { status: 403 })
           return new Response('', { status: 200 })
         })
       }
@@ -345,8 +391,76 @@ describe('questionnaire Pod crawling', () => {
       const entries = await discoverInboxSharedQuestionnaires(store, me)
 
       expect(entries).toHaveLength(1)
-      expect(entries[0].unavailableReason).toContain('no longer available')
+      expect(entries[0].unavailableReason).toContain('do not have access')
       expect(entries[0].notification).toEqual(notification)
+    })
+
+    it('identifies an old notification for an unpublished draft', async () => {
+      const store = graph() as any
+      const me = sym('https://recipient.example/profile/card#me')
+      const inbox = sym('https://recipient.example/inbox/')
+      const notification = sym('https://recipient.example/inbox/draft-share')
+      const draft = sym('https://sender.example/questionnaires/draft/index.ttl#this')
+      store.add(st(me, ldp('inbox'), inbox, me.doc()))
+      store.add(st(inbox, ldp('contains'), notification, inbox.doc()))
+      store.add(st(notification, rdf('type'), quiz('QuestionnaireShare'), notification.doc()))
+      store.add(st(notification, quiz('sharedQuestionnaire'), draft, notification.doc()))
+      store.add(st(draft, sym('https://schema.org/creativeWorkStatus'), literal('Draft'), draft.doc()))
+      store.fetcher = { load: vi.fn().mockResolvedValue(undefined) }
+
+      const entries = await discoverInboxSharedQuestionnaires(store, me)
+
+      expect(entries).toHaveLength(1)
+      expect(entries[0].unavailableReason).toContain('has not been published')
+      expect(entries[0].notification).toEqual(notification)
+    })
+
+    it('reports denied access to a published version of an older share', async () => {
+      const store = graph() as any
+      const me = sym('https://recipient.example/profile/card#me')
+      const inbox = sym('https://recipient.example/inbox/')
+      const notification = sym('https://recipient.example/inbox/share')
+      const questionnaire = sym('https://sender.example/questionnaires/example/index.ttl#this')
+      const published = sym('https://sender.example/questionnaires/example/published/v1/index.ttl#this')
+      store.add(st(me, ldp('inbox'), inbox, me.doc()))
+      store.add(st(inbox, ldp('contains'), notification, inbox.doc()))
+      store.add(st(notification, rdf('type'), quiz('QuestionnaireShare'), notification.doc()))
+      store.add(st(notification, quiz('sharedQuestionnaire'), questionnaire, notification.doc()))
+      store.add(st(questionnaire, sym('http://purl.org/dc/terms/hasVersion'), published, questionnaire.doc()))
+      store.fetcher = {
+        load: vi.fn(async (resource: { uri?: string }) => {
+          if (resource.uri === published.doc().uri) throw Object.assign(new Error('Forbidden'), { response: { status: 403 } })
+        })
+      }
+
+      const entries = await discoverInboxSharedQuestionnaires(store, me)
+
+      expect(entries).toHaveLength(1)
+      expect(entries[0].unavailableReason).toContain('do not have access to the published quiz')
+    })
+
+    it.each([
+      [{ status: 404 }, 'could not be found'],
+      [{}, 'Refresh the inbox to try again']
+    ])('distinguishes missing and temporarily unreadable shares', async (failure, message) => {
+      const store = graph() as any
+      const me = sym('https://recipient.example/profile/card#me')
+      const inbox = sym('https://recipient.example/inbox/')
+      const notification = sym('https://recipient.example/inbox/share')
+      const published = sym('https://sender.example/questionnaires/example/published/v1/index.ttl#this')
+      store.add(st(me, ldp('inbox'), inbox, me.doc()))
+      store.add(st(inbox, ldp('contains'), notification, inbox.doc()))
+      store.add(st(notification, rdf('type'), quiz('QuestionnaireShare'), notification.doc()))
+      store.add(st(notification, quiz('sharedQuestionnaire'), published, notification.doc()))
+      store.fetcher = {
+        load: vi.fn(async (resource: { uri?: string }) => {
+          if (resource.uri === published.doc().uri) throw Object.assign(new Error('Load failed'), failure)
+        })
+      }
+
+      const entries = await discoverInboxSharedQuestionnaires(store, me)
+
+      expect(entries[0].unavailableReason).toContain(message)
     })
 
     it('posts an access-request notification to the configured administrator inbox', async () => {
@@ -389,7 +503,7 @@ describe('questionnaire Pod crawling', () => {
         webOperation
       }
 
-      await sendQuestionnaireShareNotification(store, sender, recipient, questionnaire)
+      await sendQuestionnaireShareNotification(store, sender, recipient, questionnaire, 'Grade 9 Chemistry')
 
       expect(webOperation).toHaveBeenCalledWith('POST', inbox.uri, expect.objectContaining({
         contentType: 'text/turtle',
@@ -397,6 +511,7 @@ describe('questionnaire Pod crawling', () => {
       }))
       expect(webOperation.mock.calls[0][2].data).toContain(questionnaire.uri)
       expect(webOperation.mock.calls[0][2].data).toContain(sender.uri)
+      expect(webOperation.mock.calls[0][2].data).toContain('dct:title "Grade 9 Chemistry"')
       expect(webOperation.mock.calls[0][2].data).toContain('quiz:notificationId')
       expect(webOperation.mock.calls[0][2].data).toContain('quiz:notificationVersion 1')
       expect(webOperation.mock.calls[0][2].data).toContain('quiz:read false')
@@ -502,6 +617,28 @@ describe('questionnaire Pod crawling', () => {
       await expect(publishedQuestionnaireForTake(store, questionnaire)).resolves.toEqual(latestVersion)
     })
 
+    it('uses an accessible published version instead of a denied cached version', async () => {
+      const store = graph() as any
+      const questionnaire = sym('https://alice.example/questionnaires/shared/index.ttl#this')
+      const accessible = sym('https://alice.example/questionnaires/shared/published/v1/index.ttl#this')
+      const denied = sym('https://alice.example/questionnaires/shared/published/v2/index.ttl#this')
+      const hasVersion = sym('http://purl.org/dc/terms/hasVersion')
+      const created = sym('http://purl.org/dc/terms/created')
+      for (const [version, date] of [[accessible, '2026-01-01'], [denied, '2026-02-01']] as const) {
+        store.add(st(questionnaire, hasVersion, version, questionnaire.doc()))
+        store.add(st(version, rdf('type'), sym('https://schema.org/Quiz'), version.doc()))
+        store.add(st(version, sym('https://schema.org/creativeWorkStatus'), literal('Published'), version.doc()))
+        store.add(st(version, created, literal(date), version.doc()))
+      }
+      store.fetcher = {
+        load: vi.fn(async (resource: { uri?: string }) => {
+          if (resource.uri === denied.doc().uri) throw Object.assign(new Error('Forbidden'), { status: 403 })
+        })
+      }
+
+      await expect(publishedQuestionnaireForTake(store, questionnaire)).resolves.toEqual(accessible)
+    })
+
     it('lists a logged-in user’s latest published version as a direct Take entry', async () => {
       const store = graph() as any
       const questionnaire = sym('https://pod.example/questionnaires/owned/index.ttl#this')
@@ -514,6 +651,8 @@ describe('questionnaire Pod crawling', () => {
 
       store.add(st(questionnaire, sym('http://purl.org/dc/terms/hasVersion'), oldVersion, questionnaire.doc()))
       store.add(st(questionnaire, sym('http://purl.org/dc/terms/hasVersion'), latestVersion, questionnaire.doc()))
+      store.add(st(questionnaire, rdf('type'), quiz, questionnaire.doc()))
+      store.add(st(questionnaire, status, literal('Published'), questionnaire.doc()))
       for (const [version, date] of [[oldVersion, '2026-01-01T00:00:00.000Z'], [latestVersion, '2026-02-01T00:00:00.000Z']] as const) {
         store.add(st(version, rdf('type'), quiz, version.doc()))
         store.add(st(version, status, literal('Published'), version.doc()))
@@ -525,6 +664,52 @@ describe('questionnaire Pod crawling', () => {
 
       expect(entries.map(entry => entry.subject.uri)).toEqual([latestVersion.uri])
       await expect(publishedQuestionnaireForTake(store, entries[0].subject)).resolves.toEqual(latestVersion)
+    })
+
+    it('loads registered documents before deciding which published versions to list', async () => {
+      const store = graph() as any
+      const questionnaire = sym('https://pod.example/quiz/index.ttl#this')
+      const version = sym('https://pod.example/quiz/published/v1/index.ttl#this')
+      store.fetcher = {
+        load: vi.fn(async (resource: { uri?: string }) => {
+          if (resource.uri === questionnaire.doc().uri) {
+            store.add(st(questionnaire, sym('http://purl.org/dc/terms/hasVersion'), version, questionnaire.doc()))
+          }
+          if (resource.uri === version.doc().uri) {
+            store.add(st(version, rdf('type'), sym('https://schema.org/Quiz'), version.doc()))
+            store.add(st(version, sym('https://schema.org/creativeWorkStatus'), literal('Published'), version.doc()))
+          }
+        })
+      }
+
+      const entries = await ownPublishedQuestionnaires(store, [questionnaire])
+
+      expect(entries.map(entry => entry.subject.uri)).toEqual([version.uri])
+      expect(store.fetcher.load).toHaveBeenCalledWith(questionnaire.doc(), { force: true, clearPreviousData: true })
+    })
+
+    it('does not trust cached publication data after the registered document fails to load', async () => {
+      const store = graph() as any
+      const subject = sym('https://pod.example/quiz/index.ttl#this')
+      const failure = new Error('Unavailable')
+      store.add(st(subject, rdf('type'), sym('https://schema.org/Quiz'), subject.doc()))
+      store.add(st(subject, sym('https://schema.org/creativeWorkStatus'), literal('Published'), subject.doc()))
+      store.fetcher = { load: vi.fn().mockRejectedValue(failure) }
+      const report = vi.fn()
+
+      await expect(ownPublishedQuestionnaires(store, [subject], report)).resolves.toEqual([])
+      expect(report).toHaveBeenCalledWith(subject, failure)
+    })
+
+    it('does not classify publication metadata from a different document as the quiz status', async () => {
+      const store = graph() as any
+      const subject = sym('https://pod.example/quiz/index.ttl#this')
+      const other = sym('https://pod.example/other.ttl')
+      store.add(st(subject, rdf('type'), sym('https://schema.org/Quiz'), subject.doc()))
+      store.add(st(subject, sym('https://schema.org/creativeWorkStatus'), literal('Published'), other))
+      store.fetcher = { load: vi.fn().mockResolvedValue(undefined) }
+
+      await expect(ownPublishedQuestionnaires(store, [subject])).resolves.toEqual([])
     })
 
     it('keeps only the latest published version when versions are registered directly', async () => {
@@ -548,6 +733,128 @@ describe('questionnaire Pod crawling', () => {
       const entries = await ownPublishedQuestionnaires(store, [oldVersion, latestVersion])
 
       expect(entries.map(entry => entry.subject.uri)).toEqual([latestVersion.uri])
+    })
+
+    it('checks a known parent for newer versions even when only an older version is registered', async () => {
+      const store = graph() as any
+      const parent = sym('https://pod.example/quiz/index.ttl#this')
+      const older = sym('https://pod.example/quiz/published/v1/index.ttl#this')
+      const newer = sym('https://pod.example/quiz/published/v2/index.ttl#this')
+      for (const [version, date] of [[older, '2026-01-01'], [newer, '2026-02-01']] as const) {
+        store.add(st(parent, sym('http://purl.org/dc/terms/hasVersion'), version, parent.doc()))
+        store.add(st(version, rdf('type'), sym('https://schema.org/Quiz'), version.doc()))
+        store.add(st(version, sym('https://schema.org/creativeWorkStatus'), literal('Published'), version.doc()))
+        store.add(st(version, sym('http://purl.org/dc/terms/created'), literal(date), version.doc()))
+      }
+      store.fetcher = { load: vi.fn().mockResolvedValue(undefined) }
+
+      const entries = await ownPublishedQuestionnaires(store, [older])
+
+      expect(entries.map(entry => entry.subject.uri)).toEqual([newer.uri])
+      expect(store.fetcher.load).toHaveBeenCalledWith(parent.doc(), { force: true, clearPreviousData: true })
+    })
+
+    it('loads the parent of a directly registered snapshot before selecting its latest version', async () => {
+      const store = graph() as any
+      const parent = sym('https://pod.example/quiz/index.ttl#this')
+      const older = sym('https://pod.example/quiz/published/v1/index.ttl#this')
+      const newer = sym('https://pod.example/quiz/published/v2/index.ttl#this')
+      store.fetcher = {
+        load: vi.fn(async (resource: { uri?: string }) => {
+          if (resource.uri === parent.doc().uri) {
+            for (const version of [older, newer]) {
+              store.add(st(parent, sym('http://purl.org/dc/terms/hasVersion'), version, parent.doc()))
+            }
+          }
+          for (const [version, date] of [[older, '2026-01-01'], [newer, '2026-02-01']] as const) {
+            if (resource.uri === version.doc().uri) {
+              store.add(st(version, rdf('type'), sym('https://schema.org/Quiz'), version.doc()))
+              store.add(st(version, sym('https://schema.org/creativeWorkStatus'), literal('Published'), version.doc()))
+              store.add(st(version, sym('http://purl.org/dc/terms/created'), literal(date), version.doc()))
+            }
+          }
+        })
+      }
+
+      const entries = await ownPublishedQuestionnaires(store, [older])
+
+      expect(entries.map(entry => entry.subject.uri)).toEqual([newer.uri])
+      expect(store.fetcher.load).toHaveBeenCalledWith(parent.doc(), { force: true, clearPreviousData: true })
+    })
+
+    it('does not offer an unlinked snapshot as the latest published version', async () => {
+      const store = graph() as any
+      const snapshot = sym('https://pod.example/quiz/published/v1/index.ttl#this')
+      store.add(st(snapshot, rdf('type'), sym('https://schema.org/Quiz'), snapshot.doc()))
+      store.add(st(snapshot, sym('https://schema.org/creativeWorkStatus'), literal('Published'), snapshot.doc()))
+      store.fetcher = { load: vi.fn().mockResolvedValue(undefined) }
+      const report = vi.fn()
+
+      await expect(ownPublishedQuestionnaires(store, [snapshot], report)).resolves.toEqual([])
+      expect(report).toHaveBeenCalledWith(snapshot, expect.objectContaining({
+        message: 'The published version is not linked from its questionnaire.'
+      }))
+    })
+
+    it('reports versions that cannot be ordered instead of choosing one arbitrarily', async () => {
+      const store = graph() as any
+      const parent = sym('https://pod.example/quiz/index.ttl#this')
+      const older = sym('https://pod.example/quiz/published/v1/index.ttl#this')
+      const newer = sym('https://pod.example/quiz/published/v2/index.ttl#this')
+      for (const version of [older, newer]) {
+        store.add(st(parent, sym('http://purl.org/dc/terms/hasVersion'), version, parent.doc()))
+        store.add(st(version, rdf('type'), sym('https://schema.org/Quiz'), version.doc()))
+        store.add(st(version, sym('https://schema.org/creativeWorkStatus'), literal('Published'), version.doc()))
+      }
+      store.fetcher = { load: vi.fn().mockResolvedValue(undefined) }
+      const report = vi.fn()
+
+      await expect(ownPublishedQuestionnaires(store, [parent], report)).resolves.toEqual([])
+      expect(report).toHaveBeenCalledWith(parent, expect.objectContaining({
+        message: 'Published versions do not have distinct, valid creation dates.'
+      }))
+    })
+
+    it('does not present an older version as the latest when a linked version cannot be loaded', async () => {
+      const store = graph() as any
+      const questionnaire = sym('https://pod.example/questionnaires/owned/index.ttl#this')
+      const older = sym('https://pod.example/questionnaires/owned/published/v1/index.ttl#this')
+      const newer = sym('https://pod.example/questionnaires/owned/published/v2/index.ttl#this')
+      const hasVersion = sym('http://purl.org/dc/terms/hasVersion')
+      store.add(st(questionnaire, hasVersion, older, questionnaire.doc()))
+      store.add(st(questionnaire, hasVersion, newer, questionnaire.doc()))
+      store.add(st(older, rdf('type'), sym('https://schema.org/Quiz'), older.doc()))
+      store.add(st(older, sym('https://schema.org/creativeWorkStatus'), literal('Published'), older.doc()))
+      const failure = Object.assign(new Error('Forbidden'), { status: 403 })
+      store.fetcher = {
+        load: vi.fn(async (resource: { uri?: string }) => {
+          if (resource.uri === newer.doc().uri) throw failure
+        })
+      }
+      const onVersionLoadFailure = vi.fn()
+
+      const entries = await ownPublishedQuestionnaires(store, [older, questionnaire], onVersionLoadFailure)
+
+      expect(entries).toEqual([])
+      expect(onVersionLoadFailure).toHaveBeenCalledWith(questionnaire, failure)
+    })
+
+    it('keeps distinct published questionnaires in the Take library', async () => {
+      const store = graph() as any
+      const first = sym('https://pod.example/questionnaires/first/index.ttl#this')
+      const second = sym('https://pod.example/questionnaires/second/index.ttl#this')
+      const quiz = sym('https://schema.org/Quiz')
+      const status = sym('https://schema.org/creativeWorkStatus')
+
+      for (const subject of [first, second]) {
+        store.add(st(subject, rdf('type'), quiz, subject.doc()))
+        store.add(st(subject, status, literal('Published'), subject.doc()))
+      }
+      store.fetcher = { load: vi.fn().mockResolvedValue(undefined) }
+
+      const entries = await ownPublishedQuestionnaires(store, [first, second])
+
+      expect(entries.map(entry => entry.subject.uri)).toEqual([first.uri, second.uri])
     })
   })
 })

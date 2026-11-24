@@ -13,6 +13,8 @@ const ldp = Namespace('http://www.w3.org/ns/ldp#')
 const rdf = Namespace('http://www.w3.org/1999/02/22-rdf-syntax-ns#')
 const schema = Namespace('https://schema.org/')
 const quiz = Namespace('https://sharonstrats.github.io/solidnext-vocab/vocab/quiz#')
+const vcard = Namespace('http://www.w3.org/2006/vcard/ns#')
+const foaf = Namespace('http://xmlns.com/foaf/0.1/')
 
 export interface QuestionnaireIndexStatus {
   public: boolean
@@ -31,6 +33,7 @@ export interface QuestionnaireEntry {
 export interface SharedQuestionnaireEntry extends QuestionnaireEntry {
   notification?: NamedNode
   notificationId?: string
+  created?: string
   read?: boolean
   unavailableReason?: string
   stored?: boolean
@@ -46,6 +49,7 @@ export interface SharedStudyDeckEntry {
   cardCount: number
   notification: NamedNode
   notificationId?: string
+  created?: string
   read?: boolean
   unavailableReason?: string
   stored?: boolean
@@ -53,6 +57,10 @@ export interface SharedStudyDeckEntry {
     uri: string
     label: string
   }
+}
+
+export function questionnaireAccessContainerUri (uri: string): string {
+  return uri.split('#', 1)[0].replace(/index\.ttl$/, '')
 }
 
 export interface QuestionnaireAccessRequestNotification {
@@ -88,14 +96,70 @@ function namedNodes (terms: unknown[]): NamedNode[] {
 }
 
 function labelFor (store: LiveStore, subject: NamedNode): string {
-  const title = store.any(subject, schema('name'))
-  if (title?.termType === 'Literal') return title.value
+  for (const predicate of [schema('name'), dct('title'), rdfs('label'), quiz('name')]) {
+    const title = store.any(subject, predicate)
+    if (title?.termType === 'Literal' && title.value.trim()) return title.value.trim()
+  }
   const path = new URL(subject.doc().uri).pathname.split('/').filter(Boolean)
   return decodeURIComponent(path[path.length - 2] ?? subject.doc().uri)
 }
 
+export async function getWebIdName (store: LiveStore, webId: NamedNode): Promise<string> {
+  try {
+    await load(store, webId)
+  } catch {
+    // Use the WebID host when the profile cannot be loaded.
+  }
+  for (const predicate of [vcard('fn'), foaf('name')]) {
+    const value = store.any(webId, predicate, undefined, webId.doc())
+    if (value?.termType === 'Literal' && value.value.trim()) return value.value.trim()
+  }
+  return ''
+}
+
+function escapeTurtleLiteral (value: string): string {
+  return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\r?\n/g, '\\n')
+}
+
+class UnpublishedQuestionnaireError extends Error {}
+
+function sharedQuestionnaireLoadFailure (error: unknown): string {
+  if (error instanceof UnpublishedQuestionnaireError) {
+    return 'This questionnaire has not been published yet.'
+  }
+  const failure = error as { status?: number, response?: { status?: number } } | null
+  const status = failure?.response?.status ?? failure?.status
+  if (status === 401 || status === 403) {
+    return 'You do not have access to the published quiz. Ask the owner to share the published version with you.'
+  }
+  if (status === 404 || status === 410) {
+    return 'The shared quiz could not be found. Ask the owner to share it again.'
+  }
+  return 'The shared quiz could not be loaded. Refresh the inbox to try again.'
+}
+
 async function load (store: LiveStore, resource: NamedNode): Promise<void> {
   await loadResource(store, resource)
+}
+
+async function loadFresh (store: LiveStore, resource: NamedNode): Promise<void> {
+  if (!store.fetcher) throw new Error('No Solid fetcher is available.')
+  await store.fetcher.load(resource.doc(), { force: true, clearPreviousData: true })
+}
+
+// Fetch the profile, inbox and each notification once so the Inbox loaders
+// read current read/acknowledged state without each re-downloading the same
+// documents in parallel, which overloads the Pod.
+export async function refreshInboxDocuments (store: LiveStore, me: NamedNode): Promise<void> {
+  await loadFresh(store, me)
+  const inbox = store.any(me, ldp('inbox'), undefined, me.doc())
+  if (inbox?.termType !== 'NamedNode') return
+  const inboxNode = inbox as NamedNode
+  await loadFresh(store, inboxNode)
+  const notifications = namedNodes(store.each(inboxNode, ldp('contains'), undefined, inboxNode.doc()))
+  for (let offset = 0; offset < notifications.length; offset += 6) {
+    await Promise.allSettled(notifications.slice(offset, offset + 6).map(notification => loadFresh(store, notification)))
+  }
 }
 
 type InFlightLoad = {
@@ -232,8 +296,8 @@ export async function discoverInboxSharedQuestionnaires (
       try {
         await load(store, questionnaireSubject)
         publishedSubject = await publishedQuestionnaireForTake(store, questionnaireSubject)
-      } catch {
-        unavailableReason = 'This shared questionnaire is no longer available. Ask the sender to reshare it.'
+      } catch (error) {
+        unavailableReason = sharedQuestionnaireLoadFailure(error)
       }
       const creator = store.any(notification, quiz('sharedBy'), undefined, notification.doc())
       const questionnaire = entriesFromSubjects(store, [publishedSubject], new Map())[0] ?? {
@@ -245,10 +309,12 @@ export async function discoverInboxSharedQuestionnaires (
         indexes: { public: false, private: false }
       }
       const creatorNode = creator?.termType === 'NamedNode' ? creator as NamedNode : undefined
+      const created = store.anyValue(notification, dct('created'), undefined, notification.doc()) ?? ''
       const entry = {
         ...questionnaire,
         notification,
         notificationId: store.anyValue(notification, quiz('notificationId'), undefined, notification.doc()) ?? notification.uri,
+        created,
         read: isInboxNotificationRead(store, notification),
         unavailableReason,
         sharedBy: {
@@ -256,7 +322,6 @@ export async function discoverInboxSharedQuestionnaires (
           label: creatorNode ? labelFor(store, creatorNode) : 'Someone'
         }
       }
-      const created = store.anyValue(notification, dct('created'), undefined, notification.doc()) ?? ''
       const existing = entries.get(entry.subject.uri)
       if (!existing || created > existing.created) {
         entries.set(entry.subject.uri, { entry, created })
@@ -363,10 +428,16 @@ export async function loadStoredQuestionnaireUris (
   workspaceUrl: string
 ): Promise<Set<string>> {
   const root = trailingSlash(workspaceUrl)
-  const [legacy, library] = await Promise.all([
-    loadStoredUris(store, `${root}shared-questionnaires.ttl`, 'sharedQuestionnaire'),
-    loadStoredUris(store, `${root}learning-library.ttl`, 'sharedQuestionnaire')
-  ])
+  const legacy = await loadStoredUris(store, `${root}shared-questionnaires.ttl`, 'sharedQuestionnaire')
+  let library = new Set<string>()
+  try {
+    library = await loadStoredUris(store, `${root}learning-library.ttl`, 'sharedQuestionnaire')
+  } catch (error) {
+    const failure = error as { status?: number, response?: { status?: number } }
+    const status = failure.status ?? failure.response?.status
+    if (status === 401 || status === 403) throw error
+    console.warn(`Unable to load optional learning library registry: ${error instanceof Error ? error.message : String(error)}`)
+  }
   return new Set([...legacy, ...library])
 }
 
@@ -433,6 +504,7 @@ export async function discoverInboxSharedStudyDecks (
       }
       const creator = store.any(notification, quiz('sharedBy'), undefined, notification.doc())
       const creatorNode = creator?.termType === 'NamedNode' ? creator as NamedNode : undefined
+      const created = store.anyValue(notification, dct('created'), undefined, notification.doc()) ?? ''
       const entry: SharedStudyDeckEntry = {
         uri: deck.uri,
         title: store.anyValue(sym(`${deck.uri}#deck`), quiz('name'), undefined, deck.doc()) ??
@@ -440,6 +512,7 @@ export async function discoverInboxSharedStudyDecks (
         cardCount: unavailableReason ? 0 : store.each(sym(`${deck.uri}#deck`), quiz('studyCard'), undefined, deck.doc()).length,
         notification,
         notificationId: store.anyValue(notification, quiz('notificationId'), undefined, notification.doc()) ?? notification.uri,
+        created,
         read: isInboxNotificationRead(store, notification),
         unavailableReason,
         sharedBy: {
@@ -447,7 +520,6 @@ export async function discoverInboxSharedStudyDecks (
           label: creatorNode ? labelFor(store, creatorNode) : 'Someone'
         }
       }
-      const created = store.anyValue(notification, dct('created'), undefined, notification.doc()) ?? ''
       const previous = entries.get(deck.uri)
       if (!previous || created > previous.created) entries.set(deck.uri, { entry, created })
     } catch {
@@ -461,7 +533,8 @@ export async function sendQuestionnaireShareNotification (
   store: LiveStore,
   sender: NamedNode,
   recipient: NamedNode,
-  questionnaire: NamedNode
+  questionnaire: NamedNode,
+  title?: string
 ): Promise<void> {
   if (!store.fetcher) throw new Error('Unable to notify the recipient: no Solid fetcher is available.')
   await load(store, recipient)
@@ -477,6 +550,7 @@ export async function sendQuestionnaireShareNotification (
 <> a quiz:QuestionnaireShare ;
     quiz:sharedQuestionnaire <${questionnaire.uri}> ;
     quiz:sharedBy <${sender.uri}> ;
+    ${title?.trim() ? `dct:title "${escapeTurtleLiteral(title.trim())}" ;` : ''}
     quiz:notificationId "${createNotificationId()}" ;
     quiz:notificationVersion 1 ;
     quiz:read false ;
@@ -589,7 +663,7 @@ export async function migrateQuestionnaireShareNotifications (
           result.skipped += 1
           continue
         }
-        await sendQuestionnaireShareNotification(store, sender, recipient, entry.subject)
+        await sendQuestionnaireShareNotification(store, sender, recipient, entry.subject, entry.title)
         result.sent += 1
       } catch (error) {
         result.failed.push(`${recipient.uri} / ${entry.title}: ${error instanceof Error ? error.message : String(error)}`)
@@ -600,57 +674,133 @@ export async function migrateQuestionnaireShareNotifications (
 }
 
 export function isPublishedQuestionnaire (store: LiveStore, subject: NamedNode): boolean {
-  const type = store.any(subject, rdf('type'))
   return Boolean(
-    (type?.equals(questionairePredicates.questionnaire.quizType) || type?.equals(questionairePredicates.questionnaire.surveyType)) &&
-    store.holds(subject, questionairePredicates.questionnaire.status, literal('Published'))
+    (store.holds(subject, rdf('type'), questionairePredicates.questionnaire.quizType, subject.doc()) ||
+      store.holds(subject, rdf('type'), questionairePredicates.questionnaire.surveyType, subject.doc())) &&
+    store.holds(subject, questionairePredicates.questionnaire.status, literal('Published'), subject.doc())
   )
 }
 
 export async function publishedQuestionnaireForTake (store: LiveStore, subject: NamedNode): Promise<NamedNode> {
-  if (isPublishedQuestionnaire(store, subject)) return subject
+  return resolvePublishedQuestionnaire(store, subject, false)
+}
 
+async function resolvePublishedQuestionnaire (
+  store: LiveStore,
+  subject: NamedNode,
+  requireAllVersions: boolean,
+  onVersionLoadFailure?: (error: unknown) => void
+): Promise<NamedNode> {
   const versions = namedNodes(store.each(subject, dct('hasVersion'), undefined, subject.doc()))
-  await Promise.all(versions.map(async version => {
-    try {
-      await load(store, version)
-    } catch {
-      // Continue looking for another public version.
-    }
-  }))
-  const publishedVersions = versions.filter(version => isPublishedQuestionnaire(store, version))
+  if (!versions.length && isPublishedQuestionnaire(store, subject)) return subject
+  const results = await Promise.allSettled(versions.map(version =>
+    requireAllVersions ? loadFresh(store, version) : load(store, version)
+  ))
+  const failure = results.find(result => result.status === 'rejected')
+  if (requireAllVersions && failure?.status === 'rejected') {
+    onVersionLoadFailure?.(failure.reason)
+    throw failure.reason
+  }
+  const publishedVersions = versions.filter((version, index) =>
+    results[index].status === 'fulfilled' && isPublishedQuestionnaire(store, version)
+  )
   if (!publishedVersions.length) {
-    throw new Error('This shared questionnaire does not advertise a published version.')
+    if (failure?.status === 'rejected') throw failure.reason
+    throw new UnpublishedQuestionnaireError('This questionnaire does not advertise a published version.')
+  }
+  if (requireAllVersions && publishedVersions.length > 1) {
+    const dates = publishedVersions.map(version => Date.parse(publishedDate(store, version)))
+    if (dates.some(date => !Number.isFinite(date)) || new Set(dates).size !== dates.length) {
+      const error = new Error('Published versions do not have distinct, valid creation dates.')
+      onVersionLoadFailure?.(error)
+      throw error
+    }
   }
   return publishedVersions.sort((left, right) => {
-    return publishedDate(store, right).localeCompare(publishedDate(store, left))
+    const difference = Date.parse(publishedDate(store, right)) - Date.parse(publishedDate(store, left))
+    return Number.isNaN(difference)
+      ? publishedDate(store, right).localeCompare(publishedDate(store, left))
+      : difference
   })[0]
 }
 
 export async function ownPublishedQuestionnaires (
   store: LiveStore,
-  subjects: Iterable<NamedNode>
+  subjects: Iterable<NamedNode>,
+  onVersionLoadFailure?: (subject: NamedNode, error: unknown) => void
 ): Promise<QuestionnaireEntry[]> {
   const published = new Map<string, NamedNode>()
-  const candidates = await Promise.all([...subjects].map(async subject => {
+  const unavailableParents = new Set<string>()
+  const unavailableParentDocuments = new Set<string>()
+  const candidates = [...subjects]
+  const loads = await Promise.allSettled(candidates.map(subject => loadFresh(store, subject)))
+  for (const [index, subject] of candidates.entries()) {
+    let root = subject
+    let reported = false
+    const snapshotParent = subject.doc().uri.match(/^(.*\/)published\/[^/]+\/index\.ttl$/)
+    const parentDocument = snapshotParent ? sym(`${snapshotParent[1]}index.ttl`) : undefined
     try {
-      return await publishedQuestionnaireForTake(store, subject)
-    } catch {
-      // Drafts and unavailable questionnaires do not belong in the Take library.
-      return undefined
+      const loadResult = loads[index]
+      if (loadResult.status === 'rejected') {
+        const parent = namedNodes(store.each(undefined, dct('hasVersion'), subject))
+          .find(candidate => store.holds(candidate, dct('hasVersion'), subject, candidate.doc()))
+        unavailableParents.add(parent?.uri ?? subject.uri)
+        if (parentDocument) unavailableParentDocuments.add(parentDocument.uri)
+        if (onVersionLoadFailure) onVersionLoadFailure(subject, loadResult.reason)
+        else console.error('Unable to load questionnaire', subject.uri, loadResult.reason)
+        continue
+      }
+      let parent = namedNodes(store.each(undefined, dct('hasVersion'), subject))
+        .find(candidate => store.holds(candidate, dct('hasVersion'), subject, candidate.doc()))
+      if (!parent && parentDocument) {
+        try {
+          await loadFresh(store, parentDocument)
+          parent = namedNodes(store.each(undefined, dct('hasVersion'), subject))
+            .find(candidate => store.holds(candidate, dct('hasVersion'), subject, candidate.doc()))
+          if (!parent) throw new Error('The published version is not linked from its questionnaire.')
+        } catch (error) {
+          unavailableParentDocuments.add(parentDocument.uri)
+          if (onVersionLoadFailure) onVersionLoadFailure(subject, error)
+          else console.error('Unable to verify the parent questionnaire', subject.uri, error)
+          continue
+        }
+      }
+      root = parent ?? subject
+      if (parent && !candidates.some(candidate => candidate.equals(parent))) {
+        try {
+          await loadFresh(store, parent)
+        } catch (error) {
+          unavailableParents.add(parent.uri)
+          if (onVersionLoadFailure) onVersionLoadFailure(parent, error)
+          else console.error('Unable to load questionnaire', parent.uri, error)
+          continue
+        }
+      }
+      const version = await resolvePublishedQuestionnaire(store, root, true, error => {
+        reported = true
+        unavailableParents.add(root.uri)
+        if (onVersionLoadFailure) onVersionLoadFailure(root, error)
+        else console.error('Unable to verify the latest published questionnaire', root.uri, error)
+      })
+      const versionParent = (store.each(undefined, dct('hasVersion'), version) as NamedNode[])
+        .find(candidate => candidate.termType === 'NamedNode' &&
+          store.holds(candidate, dct('hasVersion'), version, candidate.doc()))
+      const key = versionParent?.uri ?? version.uri
+      const existing = published.get(key)
+      if (!existing || publishedDate(store, version) > publishedDate(store, existing)) {
+        published.set(key, version)
+      }
+    } catch (error) {
+      if (!(error instanceof UnpublishedQuestionnaireError) && !reported) {
+        unavailableParents.add(root.uri)
+        if (onVersionLoadFailure) onVersionLoadFailure(root, error)
+        else console.error('Unable to verify the latest published questionnaire', root.uri, error)
+      }
     }
-  }))
-  candidates.forEach(version => {
-    if (!version) return
-    const parent = (store.each(undefined, dct('hasVersion'), version) as NamedNode[])
-      .find(candidate => candidate.termType === 'NamedNode')
-    const key = parent?.uri ?? version.uri
-    const existing = published.get(key)
-    if (!existing || publishedDate(store, version) > publishedDate(store, existing)) {
-      published.set(key, version)
-    }
-  })
-  return entriesFromSubjects(store, published.values(), new Map())
+  }
+  return entriesFromSubjects(store, [...published.entries()]
+    .filter(([parent]) => !unavailableParents.has(parent) && !unavailableParentDocuments.has(sym(parent).doc().uri))
+    .map(([, version]) => version), new Map())
 }
 
 function publishedDate (store: LiveStore, subject: NamedNode): string {
@@ -780,7 +930,7 @@ export async function questionnairesInWorkspace (store: LiveStore, workspaceUrl:
         questionnaires.push(subject)
       }
     },
-    { maxContainers: 100, concurrency: 8, timeoutMs: 2_000 }
+    { maxContainers: 500, concurrency: 4, timeoutMs: 10_000 }
   )
   if (crawl.warnings.length && questionnaires.length === 0) {
     return []

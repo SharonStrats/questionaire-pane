@@ -14,6 +14,7 @@ import { createQuestionaireLogic } from '../../../service/questionaireLogic'
 import { getQuestionnaireFormat } from '../../../service/questionQueries'
 import { readQuestionValue } from '../../../service/questionAccessors'
 import { questionairePredicates } from '../../../service/predicates'
+import { isPublishedQuestionnaire } from '../../../standalone/library'
 
 import '~icons/lucide/square-pen'
 import '~icons/lucide/check'
@@ -344,30 +345,37 @@ export default class QuestionairePaneCreateHeader extends WebComponent {
     const versions = [...linkedVersions, ...this.discoveredPublishedVersions]
       .filter((version, index, all) => all.findIndex((candidate) => candidate.doc().uri === version.doc().uri) === index)
       .sort((left, right) => left.doc().uri.localeCompare(right.doc().uri))
+    const title = readQuestionValue(store, subject, 'title').trim() || 'Questionnaire'
+    const publishedVersions = versions.filter(version => isPublishedQuestionnaire(store, version))
+    const currentPublishedVersion = isPublishedQuestionnaire(store, subject)
+      ? [{ label: title, uri: containerUri(subject.doc().uri), notificationUri: subject.uri }]
+      : []
     return [
-      { label: 'Questionnaire draft', uri: containerUri(subject.doc().uri) },
-      ...versions.map((version, index) => ({
-        label: `Published version ${index + 1} (${version.doc().uri.split('/').slice(-2, -1)[0] ?? 'snapshot'})`,
-        uri: containerUri(version.doc().uri)
+      ...currentPublishedVersion,
+      ...publishedVersions.map((version, index) => ({
+        label: `${title} · Version ${index + 1}`,
+        uri: containerUri(version.doc().uri),
+        notificationUri: version.uri
       }))
     ]
   }
 
-  private async openShareDialog (resource: { label: string, uri: string }) {
+  private async openShareDialog (resource: { label: string, uri: string, notificationUri: string }) {
     const questionaire = this.questionaire ?? { store: null, subject: null }
-    const store = questionaire.store
-    if (!store) {
+    if (!questionaire.store) {
       return
     }
 
     try {
-      if (solidLogicSingleton.store !== store) {
-        throw new Error('This host does not expose its access-control service to the questionnaire.')
-      }
       showDialog<QuestionnaireAccessControlModal>(QuestionnaireAccessControlModal, {
         props: {
-          resources: [{ uri: resource.uri, type: 'questionnaire', label: resource.label }],
-          store
+          resources: [{
+            uri: resource.uri,
+            notificationUri: resource.notificationUri,
+            type: 'questionnaire',
+            label: resource.label
+          }],
+          store: solidLogicSingleton.store
         }
       })
     } catch (error) {
@@ -536,7 +544,7 @@ export default class QuestionairePaneCreateHeader extends WebComponent {
             <icon-lucide-file-up></icon-lucide-file-up>
             <span>Import document</span>
           </button>
-          ${this.isPublished ? html`
+          ${this.getShareResources().length ? html`
             <solid-ui-menu class="questionaire-pane-create-header-share-menu">
               <button class="questionaire-pane-create-header-action" type="button" slot="trigger">
                 <icon-lucide-share-2></icon-lucide-share-2>

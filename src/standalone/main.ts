@@ -49,6 +49,7 @@ import {
   discoverInboxQuestionnaireAccessRequests,
   discoverInboxSharedQuestionnaires,
   discoverInboxSharedStudyDecks,
+  refreshInboxDocuments,
   findQuestionnaireWorkspace,
   ensureQuestionnaireWorkspace,
   entriesFromSubjects,
@@ -58,10 +59,10 @@ import {
   loadResource,
   loadStoredQuestionnaireUris,
   loadStoredStudyDeckUris,
-  migrateQuestionnaireShareNotifications,
   loadTypeIndexes,
   ownPublishedQuestionnaires,
   publishedQuestionnaireForTake,
+  questionnaireAccessContainerUri,
   questionnaireClass,
   questionnairesInWorkspace,
   sendQuestionnaireAccessRequestNotification,
@@ -1035,7 +1036,9 @@ function renderLiveQuiz (
   section.className = 'questionnaire-create'
   const back = document.createElement('button')
   back.type = 'button'
-  back.textContent = 'Home'
+  back.className = 'questionnaire-page-back'
+  back.innerHTML = '<icon-lucide-arrow-left aria-hidden="true"></icon-lucide-arrow-left><span>Home</span>'
+  back.setAttribute('aria-label', 'Back to Home')
   const restorePreviousView = replaceViewWithRestorableContent(app, section, () => { void renderLibrary(me) })
   back.addEventListener('click', restorePreviousView)
   const liveQuiz = document.createElement('questionaire-live-quiz') as HTMLElement & {
@@ -1066,8 +1069,9 @@ async function renderEnglishPractice (
   section.className = 'questionnaire-create'
   const back = document.createElement('button')
   back.type = 'button'
-  back.className = 'study-card-back'
-  back.textContent = 'Home'
+  back.className = 'study-card-back questionnaire-page-back'
+  back.innerHTML = '<icon-lucide-arrow-left aria-hidden="true"></icon-lucide-arrow-left><span>Home</span>'
+  back.setAttribute('aria-label', 'Back to Home')
   const practice = document.createElement('questionaire-english-practice') as HTMLElement & {
     endpoint: string
     store: LiveStore
@@ -1105,6 +1109,7 @@ async function renderLibrary (me: NamedNode): Promise<void> {
   const home = document.createElement('questionaire-home') as HTMLElement & {
     entries: ReturnType<typeof entriesFromSubjects>
     publishedEntries: Awaited<ReturnType<typeof ownPublishedQuestionnaires>>
+    publishedAccessReady: boolean
     savedEntries: ReturnType<typeof entriesFromSubjects>
     sharedEntries: Awaited<ReturnType<typeof discoverSharedQuestionnaires>>
     section: 'mine' | 'shared'
@@ -1130,6 +1135,7 @@ async function renderLibrary (me: NamedNode): Promise<void> {
     accessRequestNotifications: QuestionnaireAccessRequestNotification[]
     accessRequestState: 'idle' | 'sending' | 'sent' | 'error'
     accessRequestMessage: string
+    addingShared: boolean
   }
   app.appendChild(home)
   home.liveGameEndpoint = getQuizGameEndpoint()
@@ -1147,6 +1153,8 @@ async function renderLibrary (me: NamedNode): Promise<void> {
   home.chatInboxUnread = 0
   home.accessRequestState = 'idle'
   home.accessRequestMessage = ''
+  home.addingShared = false
+  home.publishedAccessReady = false
   const cachedHome = readHomeMetadataCache(me)
   if (cachedHome) {
     home.publishedEntries = cachedHome.publishedEntries.map(entry => ({
@@ -1158,6 +1166,7 @@ async function renderLibrary (me: NamedNode): Promise<void> {
   }
   home.chatInboxStatus = ''
   home.accessRequestNotifications = []
+  let copiedRequesterWebId = ''
   if (friendChatClient?.webId !== me.uri) {
     friendChatClient?.disconnect()
     friendChatDialog?.remove()
@@ -1187,6 +1196,8 @@ async function renderLibrary (me: NamedNode): Promise<void> {
     const startedAt = performance.now()
     home.chatInboxStatus = 'Refreshing inbox…'
     void (async () => {
+      // Individual loaders report their own failures below.
+      await refreshInboxDocuments(store, me).catch(() => undefined)
       const [chatResult, accessRequestResult, questionnaireResult, deckResult, storedQuestionnaireResult, storedDeckResult] =
         await Promise.allSettled([
           loadChatInboxNotifications(store, me),
@@ -1690,10 +1701,13 @@ async function renderLibrary (me: NamedNode): Promise<void> {
   home.addEventListener('questionaire-home-mark-notification-read', event => {
     const uri = (event as CustomEvent<string>).detail
     if (!uri) return
+    const chatNotification = home.chatInboxNotifications.find(notification => notification.uri === uri)
     void markInboxNotificationRead(store, me, sym(uri)).then(() => {
       home.chatInboxNotifications = home.chatInboxNotifications.map(notification =>
         notification.uri === sym(uri).uri ? { ...notification, read: true } : notification)
-      home.chatInboxUnread = Math.max(0, home.chatInboxUnread - 1)
+      if (chatNotification && !chatNotification.read) {
+        home.chatInboxUnread = Math.max(0, home.chatInboxUnread - 1)
+      }
       home.sharedEntries = home.sharedEntries.map(entry =>
         entry.notification?.uri === sym(uri).uri ? { ...entry, read: true } : entry)
       home.sharedStudyDecks = home.sharedStudyDecks.map(entry =>
@@ -1706,17 +1720,52 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       setStatus(failure, 'error')
     })
   })
+  home.addEventListener('questionaire-home-dismiss-notification', event => {
+    const uri = (event as CustomEvent<string>).detail
+    if (!uri) return
+    const chatNotification = home.chatInboxNotifications.find(notification => notification.uri === uri)
+    const notification = sym(uri)
+    void deleteInboxNotification(store, me, notification).then(() => {
+      home.chatInboxNotifications = home.chatInboxNotifications.filter(item => item.uri !== uri)
+      if (chatNotification && !chatNotification.read) {
+        home.chatInboxUnread = Math.max(0, home.chatInboxUnread - 1)
+      }
+      home.sharedEntries = home.sharedEntries.filter(entry => entry.notification?.uri !== uri)
+      home.sharedStudyDecks = home.sharedStudyDecks.filter(entry => entry.notification.uri !== uri)
+      home.accessRequestNotifications = home.accessRequestNotifications.filter(item => item.uri !== uri)
+      home.chatInboxStatus = 'Notification removed from your inbox.'
+    }).catch(error => {
+      const failure = error instanceof Error ? error.message : 'Unable to remove the inbox item.'
+      home.chatInboxStatus = failure
+      setStatus(failure, 'error')
+    })
+  })
   home.addEventListener('questionaire-home-copy-webid', event => {
     const webId = (event as CustomEvent<string>).detail
     if (!webId) return
-    if (!navigator.clipboard) {
-      home.chatInboxStatus = 'Clipboard access is unavailable in this browser.'
-      return
-    }
-    void navigator.clipboard.writeText(webId).then(() => {
-      home.chatInboxStatus = 'Requester WebID copied to the clipboard.'
+    copiedRequesterWebId = webId
+    const copy = navigator.clipboard?.writeText
+      ? navigator.clipboard.writeText(webId)
+      : Promise.reject(new Error('Clipboard access is unavailable in this browser.'))
+    void copy.catch(() => {
+      const input = document.createElement('textarea')
+      input.value = webId
+      input.setAttribute('readonly', '')
+      input.style.position = 'fixed'
+      input.style.opacity = '0'
+      document.body.append(input)
+      input.select()
+      const copied = document.execCommand('copy')
+      input.remove()
+      if (!copied) throw new Error('Unable to copy the requester WebID.')
+    }).then(() => {
+      home.chatInboxStatus = 'Requester WebID copied. It will be ready in Manage Access.'
+      home.status = home.chatInboxStatus
+      home.statusKind = 'info'
     }).catch(error => {
       home.chatInboxStatus = error instanceof Error ? error.message : 'Unable to copy the requester WebID.'
+      home.status = home.chatInboxStatus
+      home.statusKind = 'error'
     })
   })
   home.addEventListener('questionaire-home-open-chat-invitation', event => {
@@ -1748,27 +1797,46 @@ async function renderLibrary (me: NamedNode): Promise<void> {
     const uri = (event as CustomEvent<string>).detail
     if (!uri) return
     try {
+      if (!home.publishedAccessReady) {
+        throw new Error('Published quizzes are still being checked. Please try again shortly.')
+      }
       const quiz = home.publishedEntries.find(candidate => candidate.subject.uri === uri)
+      if (!quiz) throw new Error('This published quiz could not be verified. Refresh the page and try again.')
       showDialog<QuestionnaireAccessControlModal>(QuestionnaireAccessControlModal, {
-        props: { resources: [{ uri, type: 'questionnaire', label: quiz?.title }], store }
+        props: {
+          resources: [{
+            uri: questionnaireAccessContainerUri(uri),
+            notificationUri: uri,
+            type: 'questionnaire',
+            label: quiz?.title
+          }],
+          initialPrincipal: copiedRequesterWebId,
+          store
+        }
       })
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Unable to open quiz sharing.', 'error')
     }
   })
   home.addEventListener('questionaire-home-manage-access', () => {
+    if (!home.publishedAccessReady) {
+      setStatus('Published quizzes are still being checked. Please try again shortly.', 'info')
+      return
+    }
+    const accessEntries = home.publishedEntries
     showDialog<QuestionnaireAccessSelectionDialog>(QuestionnaireAccessSelectionDialog, {
       props: {
-        publishedEntries: home.publishedEntries,
+        publishedEntries: accessEntries,
         studyDecks: home.studyDecks,
         onManageAccess: ({ subjects, studyDeckUris }) => {
           queueMicrotask(() => showDialog<QuestionnaireAccessControlModal>(QuestionnaireAccessControlModal, {
             props: {
               resources: [
                 ...subjects.map(subject => ({
-                  uri: subject.uri,
+                  uri: questionnaireAccessContainerUri(subject.uri),
+                  notificationUri: subject.uri,
                   type: 'questionnaire' as const,
-                  label: home.publishedEntries.find(entry => entry.subject.uri === subject.uri)?.title
+                  label: accessEntries.find(entry => entry.subject.uri === subject.uri)?.title
                 })),
                 ...studyDeckUris.map(uri => ({
                   uri,
@@ -1776,6 +1844,7 @@ async function renderLibrary (me: NamedNode): Promise<void> {
                   label: home.studyDecks.find(deck => deck.uri === uri)?.title
                 }))
               ],
+              initialPrincipal: copiedRequesterWebId,
               store
             }
           }))
@@ -1855,25 +1924,22 @@ async function renderLibrary (me: NamedNode): Promise<void> {
   }
   let fastPublishedPromise: Promise<QuestionnaireEntry[]> | undefined
   let fastPublishedSubjectUris = new Set<string>()
+  const reportUnavailablePublishedVersions = () => {
+    setStatus('Some published quiz versions could not be verified or ordered, so their latest versions are not shown. Check their access and try again.', 'error')
+  }
   try {
     statuses = await loadTypeIndexes(store, me)
     subjects = [...statuses.keys()].map(uri => sym(uri))
     fastPublishedSubjectUris = new Set(subjects.map(subject => subject.uri))
-    fastPublishedPromise = ownPublishedQuestionnaires(store, subjects)
+    fastPublishedPromise = ownPublishedQuestionnaires(store, subjects, reportUnavailablePublishedVersions)
     void fastPublishedPromise.then(entries => {
       home.publishedEntries = entries
       writeHomeMetadataCache(me, entries, home.studyDecks)
+      renderEntries()
     })
     // Show the home from the type-index results immediately. Individual
     // documents can hydrate their titles and metrics after the first paint.
     renderEntries()
-    void Promise.all(subjects.map(async subject => {
-      try {
-        await store.fetcher?.load(subject.doc())
-      } catch {
-        // Keep a registered instance visible even if its document is currently unavailable.
-      }
-    })).then(() => { renderEntries() })
   } catch (error) {
     setStatus(`Could not load all type indexes: ${error instanceof Error ? error.message : 'unknown error'}`, 'error')
   }
@@ -1902,12 +1968,13 @@ async function renderLibrary (me: NamedNode): Promise<void> {
   })).then(() => logPerformance('questionnaire counts loaded', metricsStartedAt))
   const publishedStartedAt = performance.now()
   const fastPublishedEntries = await (typeof fastPublishedPromise === 'undefined'
-    ? ownPublishedQuestionnaires(store, subjects)
+    ? ownPublishedQuestionnaires(store, subjects, reportUnavailablePublishedVersions)
     : fastPublishedPromise)
   const hasWorkspaceOnlySubjects = subjects.some(subject => !fastPublishedSubjectUris.has(subject.uri))
   home.publishedEntries = hasWorkspaceOnlySubjects
-    ? await ownPublishedQuestionnaires(store, subjects)
+    ? await ownPublishedQuestionnaires(store, subjects, reportUnavailablePublishedVersions)
     : fastPublishedEntries
+  home.publishedAccessReady = true
   writeHomeMetadataCache(me, home.publishedEntries, home.studyDecks)
   logPerformance('published quizzes loaded', publishedStartedAt)
   let storedUris = new Set<string>()
@@ -1933,31 +2000,6 @@ async function renderLibrary (me: NamedNode): Promise<void> {
     } catch (error) {
       setStatus(`Unable to load saved questionnaires: ${error instanceof Error ? error.message : 'unknown error'}`, 'error')
     }
-  }
-  const migrationSenders = new Set([
-    'https://sharonsolidosplayground.com/profile/card#me',
-    'https://sharonsolidosplayground.com/sharon/profile/card#me'
-  ])
-  const migrationKey = `questionnaire-share-migration-resend:${me.uri}`
-  if (migrationSenders.has(me.uri) && home.publishedEntries.length && localStorage.getItem(migrationKey) !== 'complete') {
-    const migrationRecipients = [
-      'https://sharonsolidosplayground.com/dimitri/profile/card#me',
-      'https://sharonsolidosplayground.com/timmy/profile/card#me',
-      'https://sharonsolidosplayground.com/marcus/profile/card#me'
-    ].map(uri => sym(uri))
-    void migrateQuestionnaireShareNotifications(store, me, migrationRecipients, home.publishedEntries, true).then(result => {
-      if (!result.failed.length) localStorage.setItem(migrationKey, 'complete')
-      if (result.failed.length) {
-        home.status = `Share migration sent ${result.sent} notification${result.sent === 1 ? '' : 's'}; ${result.failed.length} failed.`
-        home.statusKind = 'error'
-      } else if (result.sent || result.skipped) {
-        home.status = `Share migration checked ${result.sent + result.skipped} published share${result.sent + result.skipped === 1 ? '' : 's'}: ${result.sent} notification${result.sent === 1 ? '' : 's'} sent.`
-        home.statusKind = 'info'
-      }
-    }).catch(error => {
-      home.status = error instanceof Error ? `Share migration failed: ${error.message}` : 'Share migration failed.'
-      home.statusKind = 'error'
-    })
   }
   refreshInbox()
   void (async () => {
@@ -2094,6 +2136,7 @@ async function renderLibrary (me: NamedNode): Promise<void> {
   })
   home.addEventListener('questionaire-home-store-all-shared', () => {
     if (!workspaceUrl) {
+      home.addingShared = false
       home.status = 'Your Questionnaires workspace is not ready yet.'
       home.statusKind = 'error'
       return
@@ -2103,8 +2146,12 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       entry.notification && !entry.stored && !entry.unavailableReason
     )
     const decks = home.sharedStudyDecks.filter(deck => !deck.stored && !deck.unavailableReason)
-    if (!quizzes.length && !decks.length) return
+    if (!quizzes.length && !decks.length) {
+      home.addingShared = false
+      return
+    }
 
+    home.addingShared = true
     home.status = `Adding ${quizzes.length + decks.length} shared item${quizzes.length + decks.length === 1 ? '' : 's'}…`
     home.statusKind = 'info'
     void (async () => {
@@ -2161,6 +2208,8 @@ async function renderLibrary (me: NamedNode): Promise<void> {
     })().catch(error => {
       home.status = error instanceof Error ? error.message : 'Unable to add shared items.'
       home.statusKind = 'error'
+    }).finally(() => {
+      home.addingShared = false
     })
   })
   home.addEventListener('questionaire-home-add-index', (event) => {
@@ -2236,7 +2285,16 @@ function updatePageHeaderRegistrationLink (loggedIn = Boolean(authn.currentUser(
   if (registrationLink) registrationLink.hidden = loggedIn
 }
 
+function canonicalizeLocalStandaloneUrl (): void {
+  if (typeof window === 'undefined') return
+  const { hostname, pathname } = window.location
+  const isStandaloneHost = hostname === 'localhost' || hostname === '127.0.0.1' || hostname === 'quiz.sharontest.com'
+  if (!isStandaloneHost || !pathname.endsWith('/standalone/')) return
+  window.history.replaceState(null, '', `${pathname}index.html${window.location.search}${window.location.hash}`)
+}
+
 async function start (): Promise<void> {
+  canonicalizeLocalStandaloneUrl()
   ensurePageHeaderProvider()
   rememberLoginReturnUrl()
   await checkUserWithoutBlockingStartup()

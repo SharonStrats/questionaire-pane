@@ -17,6 +17,16 @@ export default class AccessControlErrors extends WebComponent {
   @property({ attribute: false })
   accessor successfulChangesRefreshed = true
 
+  @property({ attribute: false })
+  accessor retryAvailable = false
+
+  @property({ attribute: false })
+  accessor retrying = false
+
+  private onRetry () {
+    this.dispatchEvent(new CustomEvent('retry', { bubbles: true, composed: true }))
+  }
+
   private onClose (event: Event) {
     event.stopPropagation()
     this.dispatchEvent(new CustomEvent('close', {
@@ -44,8 +54,8 @@ export default class AccessControlErrors extends WebComponent {
       <solid-ui-error-state
         title="Some access changes could not be saved"
         message=${this.successfulChangesRefreshed
-          ? 'Any successful changes are shown above. The list below shows only the changes that failed. Close this dialog and reopen it if you want to try again.'
-          : 'Some changes may have been saved, but we could not refresh the Shared with list. The list below shows only the changes that failed. Close this dialog and reopen it if you want to try again.'}
+          ? 'Any successful changes are shown above. The list below shows the problems that remain.'
+          : 'Some changes may have been saved, but we could not refresh the Shared with list. The list below shows the problems that remain.'}
         @close=${this.onClose}
       >
         <ul class="access-control-save-errors">
@@ -59,12 +69,19 @@ export default class AccessControlErrors extends WebComponent {
                   ? `Could not remove access for ${error.scope ? this.getScopeLabel(error.scope) : 'resource'}`
                     : error.action === 'reset'
                       ? 'Could not reset sharing'
+                    : error.action === 'notify'
+                      ? 'Access granted; notification delivery failed'
                     : 'Could not save access changes'}
               </span>
               <span class="access-control-save-error-message">${error.message}</span>
             </li>
           `)}
         </ul>
+        ${this.retryAvailable ? html`
+          <solid-ui-button type="button" variant="secondary" ?disabled=${this.retrying} @click=${this.onRetry}>
+            Retry failed access changes
+          </solid-ui-button>
+        ` : html``}
       </solid-ui-error-state>
     `
   }

@@ -30,6 +30,61 @@ afterEach(() => {
 })
 
 describe('English practice submission', () => {
+  it('renders essay practice with essay guidance, a larger editor and prompt generation', async () => {
+    const element = document.createElement('questionaire-english-practice') as EnglishPractice
+    element.initialPracticeType = 'essay'
+    element.endpoint = 'https://service.example'
+    element.store = {} as LiveStore
+    element.user = sym('https://pod.example/profile#me')
+    element.workspaceUrl = 'https://pod.example/workspace/'
+    document.body.append(element)
+
+    await vi.waitFor(() => expect(element.shadowRoot?.querySelector('#english-essay-response-heading')).not.toBeNull())
+    const root = element.shadowRoot!
+    expect(root.textContent).toContain('Essay practice')
+    expect(root.textContent).toContain('Your essay should include')
+    expect(root.textContent).not.toContain('Generate 10 essay prompts')
+    expect(root.querySelector<HTMLTextAreaElement>('textarea')?.getAttribute('rows')).toBe('22')
+  })
+
+  it('uses the paragraph feedback layout with an essay-specific rubric', async () => {
+    mocks.saveDraft.mockResolvedValue(undefined)
+    mocks.saveAttempt.mockImplementation(async (_store, _user, _workspace, attempt) => attempt)
+    mocks.assess.mockResolvedValue({
+      overallFeedback: 'Your argument is clear.',
+      strengths: ['Clear contention'],
+      areasToImprove: ['Explain evidence'],
+      criterionFeedback: [{
+        criterion: 'Ideas and content: a clear argument',
+        score: 4,
+        maxScore: 5,
+        assessment: 'The contention is clear.',
+        evidence: 'Your introduction states a position.',
+        nextStep: 'Develop the counterargument.'
+      }],
+      paragraphFeedback: [],
+      needsReview: false
+    })
+
+    const element = document.createElement('questionaire-english-practice') as EnglishPractice
+    element.initialPracticeType = 'essay'
+    element.endpoint = 'https://service.example'
+    element.store = {} as LiveStore
+    element.user = sym('https://pod.example/profile#me')
+    element.workspaceUrl = 'https://pod.example/workspace/'
+    document.body.append(element)
+    await vi.waitFor(() => expect(element.shadowRoot?.querySelector('textarea')?.disabled).toBe(false))
+    const textarea = element.shadowRoot!.querySelector('textarea')!
+    textarea.value = 'My essay argument.'
+    textarea.dispatchEvent(new Event('input'))
+    await element.updateComplete
+    element.shadowRoot!.querySelector<HTMLButtonElement>('.english-paragraph-submit')!.click()
+
+    await vi.waitFor(() => expect(element.shadowRoot?.querySelector('.paragraph-feedback-rubric')).not.toBeNull())
+    expect(element.shadowRoot!.querySelector('#paragraph-feedback-heading')?.textContent).toBe('Your essay feedback')
+    expect(element.shadowRoot!.textContent).toContain('Ideas and content')
+  })
+
   it('starts a fresh answer to the same question after feedback and saves both attempts', async () => {
     mocks.saveDraft.mockResolvedValue(undefined)
     mocks.saveAttempt.mockImplementation(async (_store, _user, _workspace, attempt) => attempt)

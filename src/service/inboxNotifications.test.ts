@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { graph, Namespace, sym, type LiveStore, type Statement } from 'rdflib'
-import { markInboxNotificationRead } from './inboxNotifications'
+import { deleteInboxNotification, markInboxNotificationRead } from './inboxNotifications'
 
 const quiz = Namespace('https://sharonstrats.github.io/solidnext-vocab/vocab/quiz#')
 const ldp = Namespace('http://www.w3.org/ns/ldp#')
@@ -37,11 +37,37 @@ describe('inbox notification read state', () => {
     expect(update).toHaveBeenCalledOnce()
   })
 
+  it('marks questionnaire access requests read', async () => {
+    const { store, update } = fixture()
+    store.removeMatches(notification, rdf('type'), undefined, notification.doc())
+    store.add(notification, rdf('type'), quiz('QuestionnaireAccessRequest'), notification.doc())
+
+    await markInboxNotificationRead(store, recipient, notification)
+
+    expect(store.anyValue(notification, quiz('read'), undefined, notification.doc())).toBe('true')
+    expect(update).toHaveBeenCalledOnce()
+  })
+
   it('refuses to modify a notification outside the recipient inbox', async () => {
     const { store, update } = fixture()
     store.removeMatches(inbox, ldp('contains'), notification, inbox.doc())
 
     await expect(markInboxNotificationRead(store, recipient, notification)).rejects.toThrow('not in your inbox')
     expect(update).not.toHaveBeenCalled()
+  })
+
+  it('treats an already-missing notification as deleted', async () => {
+    const { store } = fixture()
+    const webOperation = vi.fn().mockResolvedValue(new Response('', { status: 404 }))
+    Object.defineProperty(store, 'fetcher', {
+      value: {
+        load: vi.fn().mockResolvedValue(undefined),
+        webOperation
+      },
+      configurable: true
+    })
+
+    await expect(deleteInboxNotification(store, recipient, notification)).resolves.toBeUndefined()
+    expect(webOperation).toHaveBeenCalledWith('DELETE', notification.uri, {})
   })
 })

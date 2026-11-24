@@ -1,0 +1,138 @@
+import { html, nothing } from 'lit'
+import { property } from 'lit/decorators.js'
+import { customElement, WebComponent } from 'solid-ui'
+import brandIcon from '../../../assets/questionnaire-home/brand.svg'
+import plusIcon from '../../../assets/questionnaire-home/plus.svg'
+
+import 'solid-ui/components/menu'
+import 'solid-ui/components/menu-item'
+import '~icons/lucide/house'
+import '~icons/lucide/menu'
+import '~icons/lucide/users'
+import '~icons/lucide/inbox'
+import '~icons/lucide/folder'
+import '~icons/lucide/square-pen'
+import '~icons/lucide/file-text'
+import '~icons/lucide/flame'
+
+export type QuestionaireSidebarNav = 'home' | 'friends' | 'inbox' | 'quizzes'
+export type QuestionaireSidebarSelection = {
+  nav: QuestionaireSidebarNav | 'english'
+  activity?: 'paragraph' | 'essay'
+}
+
+@customElement('questionaire-sidebar')
+export default class QuestionaireSidebar extends WebComponent {
+  @property({ attribute: false })
+  accessor activeNav: QuestionaireSidebarNav = 'home'
+
+  @property({ type: Boolean })
+  accessor showingShared = false
+
+  @property({ type: Number })
+  accessor friendCount = 0
+
+  @property({ type: Number })
+  accessor unreadCount = 0
+
+  @property({ type: Number })
+  accessor currentStreak = 0
+
+  protected createRenderRoot (): HTMLElement {
+    return this
+  }
+
+  private select (selection: QuestionaireSidebarSelection): void {
+    this.dispatchEvent(new CustomEvent<QuestionaireSidebarSelection>('questionaire-sidebar-select', {
+      bubbles: true,
+      composed: true,
+      detail: selection
+    }))
+  }
+
+  private renderButton (label: string): ReturnType<typeof html> {
+    return html`
+      <button class="questionaire-home-button questionaire-home-button--primary" type="button"
+        @click=${() => this.dispatchEvent(new CustomEvent('questionaire-home-create', { bubbles: true, composed: true }))}>
+        <img src=${plusIcon} alt="" aria-hidden="true">
+        ${label}
+      </button>
+    `
+  }
+
+  render () {
+    const selectHome = () => this.select({ nav: 'home' })
+    const selectFriends = () => this.select({ nav: 'friends' })
+    const selectInbox = () => this.select({ nav: 'inbox' })
+    const selectQuizzes = () => this.select({ nav: 'quizzes' })
+    const selectEnglish = (activity: 'paragraph' | 'essay') => this.select({ nav: 'english', activity })
+
+    return html`
+      <aside class="questionaire-home-sidebar">
+        <div class="questionaire-home-sidebar-brand">
+          <div class="questionaire-home-brand-icon"><img src=${brandIcon} alt="" aria-hidden="true"></div>
+          <solid-ui-menu class="questionaire-home-mobile-menu" placement="bottom-start" distance="6">
+            <button type="button" slot="trigger" class="questionaire-home-mobile-menu-trigger"
+              aria-label="Open questionnaire navigation">
+              <icon-lucide-menu aria-hidden="true"></icon-lucide-menu>
+            </button>
+            <solid-ui-menu-item ?selected=${this.activeNav === 'home'} @solid-ui-select=${selectHome}>
+              <icon-lucide-house slot="left-icon" aria-hidden="true"></icon-lucide-house>Home
+            </solid-ui-menu-item>
+            <solid-ui-menu-item ?selected=${this.activeNav === 'quizzes'} @solid-ui-select=${selectQuizzes}>
+              <icon-lucide-folder slot="left-icon" aria-hidden="true"></icon-lucide-folder>My quizzes
+            </solid-ui-menu-item>
+            <solid-ui-menu-item @solid-ui-select=${() => selectEnglish('paragraph')}>
+              <icon-lucide-square-pen slot="left-icon" aria-hidden="true"></icon-lucide-square-pen>Paragraph Practice
+            </solid-ui-menu-item>
+            <solid-ui-menu-item @solid-ui-select=${() => selectEnglish('essay')}>
+              <icon-lucide-file-text slot="left-icon" aria-hidden="true"></icon-lucide-file-text>Essay Practice
+            </solid-ui-menu-item>
+          </solid-ui-menu>
+          <span>Solid Learn</span>
+        </div>
+        <nav class="questionaire-home-sidebar-nav" aria-label="Questionnaire navigation">
+          <button class="questionaire-home-sidebar-item ${this.activeNav === 'home' ? 'questionaire-home-sidebar-item--active' : ''}" type="button"
+            @click=${selectHome}>
+            <icon-lucide-house aria-hidden="true"></icon-lucide-house> Home
+          </button>
+          <button class="questionaire-home-sidebar-item ${this.activeNav === 'friends' ? 'questionaire-home-sidebar-item--active' : ''}" type="button"
+            @click=${selectFriends}>
+            <icon-lucide-users aria-hidden="true"></icon-lucide-users> Friends
+            ${this.friendCount ? html`<b class="questionaire-home-sidebar-count">${this.friendCount}</b>` : nothing}
+          </button>
+          <button class="questionaire-home-sidebar-item ${this.showingShared || this.activeNav === 'inbox' ? 'questionaire-home-sidebar-item--active' : ''}"
+            type="button" @click=${selectInbox}>
+            <icon-lucide-inbox aria-hidden="true"></icon-lucide-inbox> Inbox
+            ${this.unreadCount ? html`<b class="questionaire-home-sidebar-badge">${this.unreadCount}</b>` : nothing}
+          </button>
+          <button class="questionaire-home-sidebar-item ${this.activeNav === 'quizzes' ? 'questionaire-home-sidebar-item--active' : ''}" type="button"
+            @click=${selectQuizzes}>
+            <icon-lucide-folder aria-hidden="true"></icon-lucide-folder> My quizzes
+          </button>
+          <div class="questionaire-home-sidebar-group">
+            <div class="questionaire-home-sidebar-group-title">
+              <span>English</span>
+            </div>
+            <button class="questionaire-home-sidebar-item questionaire-home-sidebar-subitem" type="button"
+              @click=${() => selectEnglish('paragraph')}>
+              <icon-lucide-square-pen aria-hidden="true"></icon-lucide-square-pen> Paragraph Practice
+            </button>
+            <button class="questionaire-home-sidebar-item questionaire-home-sidebar-subitem" type="button"
+              @click=${() => selectEnglish('essay')}>
+              <icon-lucide-file-text aria-hidden="true"></icon-lucide-file-text> Essay Practice
+            </button>
+          </div>
+        </nav>
+        <div class="questionaire-home-streak">
+          <span aria-hidden="true"><icon-lucide-flame></icon-lucide-flame></span>
+          <div>
+            <strong>${this.currentStreak ? `${this.currentStreak} day streak` : 'Start your streak'}</strong>
+            <small>${this.currentStreak ? 'Keep it going today' : 'Study today to begin'}</small>
+          </div>
+        </div>
+        ${this.renderButton('Create a quiz')}
+      </aside>
+    `
+  }
+}

@@ -9,6 +9,8 @@ export interface GeneratedEnglishPrompt {
   writingType: string
   skills: string[]
   rubric: Array<{ criterion: string, description: string }>
+  requiresSourceText?: boolean
+  readingId?: 'the-open-window' | 'the-telltale-heart'
 }
 
 interface PromptGenerationResponse {
@@ -54,10 +56,14 @@ export class EnglishPromptGenerationClient {
       title: prompt.title,
       prompt: prompt.instruction,
       suggestedWordRange: prompt.suggestedWordCount,
-      suggestedMinutes: '10–20 minutes',
+      suggestedMinutes: input.writingType === 'essay' ? '30–45 minutes' : '10–20 minutes',
       writingType: prompt.writingType,
       skills: prompt.skills,
-      rubric: prompt.rubric
+      rubric: prompt.rubric,
+      requiresSourceText: prompt.writingType.toLowerCase().includes('analytical'),
+      readingId: prompt.writingType.toLowerCase().includes('analytical')
+        ? index % 2 === 0 ? 'the-open-window' : 'the-telltale-heart'
+        : undefined
     }))
   }
 }

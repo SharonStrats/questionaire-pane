@@ -8,7 +8,8 @@ const xsd = Namespace('http://www.w3.org/2001/XMLSchema#')
 const supportedNotificationTypes = [
   quiz('QuestionnaireShare'),
   quiz('StudyDeckShare'),
-  quiz('ChatNotification')
+  quiz('ChatNotification'),
+  quiz('QuestionnaireAccessRequest')
 ]
 
 export function createNotificationId (): string {
@@ -81,5 +82,7 @@ export async function deleteInboxNotification (
   }
 
   const response = await fetcher.webOperation('DELETE', notification.uri, {})
-  if (!response.ok) throw new Error(`Unable to clear the inbox item: HTTP ${response.status}`)
+  if (!response.ok && response.status !== 404) {
+    throw new Error(`Unable to clear the inbox item: HTTP ${response.status}`)
+  }
 }

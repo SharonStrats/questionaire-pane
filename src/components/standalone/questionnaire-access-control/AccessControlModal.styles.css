@@ -1,4 +1,18 @@
 :host {
+  .access-control-loading {
+    box-sizing: border-box;
+    width: fit-content;
+    max-width: 100%;
+    margin: 0 0 16px;
+    padding: 9px 12px;
+    border: 1px solid var(--solid-ui-color-primary-hover, #D9D4FB);
+    border-radius: 9px;
+    color: var(--solid-ui-color-primary, #5142D2);
+    background: var(--solid-ui-color-primary-hover, #F3F1FF);
+    font-size: var(--solid-ui-font-size-sm, .875rem);
+    line-height: 1.4;
+  }
+
   .access-control-mixed-policy-warning {
     display: grid;
     gap: 4px;

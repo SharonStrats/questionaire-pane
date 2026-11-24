@@ -94,7 +94,7 @@ export type AccessSaveError = {
   scope: AccessSaveScope
   message: string
 } | {
-  action: 'save' | 'reset'
+  action: 'save' | 'reset' | 'notify'
   targetUri: string
   label: string
   message: string

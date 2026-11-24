@@ -12,6 +12,15 @@ describe('personLabel', () => {
 
     expect(personLabel(store, person)).toBe('Alice Example')
   })
+
+  it('does not use the current user label for an unnamed remote WebID', () => {
+    const store = graph() as any
+    const me = sym('https://pod.example/profile/card#me')
+    const person = sym('https://pod.example/alice/profile/card#me')
+    store.add(me, sym('http://www.w3.org/2006/vcard/ns#fn'), literal('Me'), me.doc())
+
+    expect(personLabel(store, person)).toBe('Alice')
+  })
 })
 
 describe('searchWebIds', () => {

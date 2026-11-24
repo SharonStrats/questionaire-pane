@@ -59,6 +59,7 @@ export async function loadChatInboxNotifications (store: LiveStore, me: NamedNod
   const documents = members.slice(-100)
   const notifications: ChatInboxNotification[] = []
   const warnings: string[] = members.length > 100 ? ['Showing chat notifications from up to 100 listed inbox items.'] : []
+  const readFailures: string[] = []
   const inspect = async (document: NamedNode): Promise<void> => {
     await store.fetcher.load(document.doc())
     const subjects = store.each(undefined, rdf('type'), quiz('ChatNotification'), document.doc())
@@ -82,8 +83,14 @@ export async function loadChatInboxNotifications (store: LiveStore, me: NamedNod
     const batch = documents.slice(offset, offset + 6)
     const results = await Promise.allSettled(batch.map(inspect))
     results.forEach((result, index) => {
-      if (result.status === 'rejected') warnings.push(`Unable to read ${batch[index].uri}: ${result.reason instanceof Error ? result.reason.message : 'Inbox item failed to load.'}`)
+      if (result.status === 'rejected') {
+        readFailures.push(result.reason instanceof Error ? result.reason.message : 'Inbox item failed to load.')
+      }
     })
+  }
+  if (readFailures.length) {
+    const reasons = [...new Set(readFailures)]
+    warnings.push(`Unable to read ${readFailures.length} inbox item${readFailures.length === 1 ? '' : 's'}${reasons.length ? `: ${reasons.join('; ')}` : '.'}`)
   }
   return { notifications: notifications.sort((a, b) => b.created.localeCompare(a.created)), warnings }
 }

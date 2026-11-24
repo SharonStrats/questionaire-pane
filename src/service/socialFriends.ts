@@ -20,14 +20,33 @@ export interface WebIdSearchResult {
 
 type FriendsDirectory = Pick<typeof solidLogicSingleton.directory, 'search'>
 
+function webIdFallbackName (person: NamedNode): string {
+  try {
+    const url = new URL(person.uri)
+    const path = url.pathname.split('/').filter(Boolean)
+    const fragment = url.hash.slice(1)
+    const profileIndex = path.findIndex(segment => ['profile', 'card'].includes(segment.toLocaleLowerCase()))
+    const value = fragment && !['me', 'you'].includes(fragment.toLocaleLowerCase())
+      ? fragment
+      : profileIndex > 0
+        ? path[profileIndex - 1]
+        : path[path.length - 1] || url.hostname
+    return decodeURIComponent(value).replace(/[-_]+/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase())
+  } catch {
+    return person.uri
+  }
+}
+
 export function personLabel (store: LiveStore, person: NamedNode): string {
-  return store.anyValue(person, ns.vcard('fn')) ||
-    store.anyValue(person, ns.foaf('name')) ||
-    store.anyValue(person, ns.foaf('nick')) ||
-    utils.label(person) ||
-    (() => {
-      try { return new URL(person.uri).hostname } catch { return person.uri }
-    })()
+  const profileName = (predicate: NamedNode): string => {
+    const value = store.any(person, predicate, undefined, person.doc())
+    return value?.termType === 'Literal' ? value.value.trim() : ''
+  }
+  return profileName(ns.vcard('fn')) ||
+    profileName(ns.foaf('name')) ||
+    profileName(ns.foaf('nick')) ||
+    webIdFallbackName(person) ||
+    utils.label(person)
 }
 
 export async function loadFriendSummaries (store: LiveStore, me: NamedNode): Promise<FriendSummary[]> {
