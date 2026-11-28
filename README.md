@@ -54,6 +54,11 @@ Choose **Use your own question** to write a question instead. The question and
 essay are saved together as one custom draft in the user's Pod; select the option
 again to restore it. Submissions require a non-blank question and preserve the
 question with the feedback in English attempt history.
+For both essay and paragraph feedback, expand **View your essay** or **View your
+paragraph** to read the submitted response alongside its question. This also
+works when reviewing a saved attempt.
+Both editors also save drafts automatically and provide **Save for later**.
+Open **Saved drafts** to retrieve a paragraph or essay and continue writing it.
 
 ## Personal study sessions
 

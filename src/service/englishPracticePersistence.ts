@@ -5,6 +5,7 @@ import { createContainerIfMissing, ensureTrailingSlash } from './types'
 const quiz = Namespace('https://sharonstrats.github.io/solidnext-vocab/vocab/quiz#')
 const dct = Namespace('http://purl.org/dc/terms/')
 const rdf = Namespace('http://www.w3.org/1999/02/22-rdf-syntax-ns#')
+const ldp = Namespace('http://www.w3.org/ns/ldp#')
 
 export type EnglishPracticeType = 'paragraph' | 'essay'
 
@@ -198,6 +199,28 @@ export async function saveEnglishPracticeDraft (
       target.add(root, quiz('updatedAt'), literal(draft.updatedAt), paths.draft)
     })
   })
+}
+
+export async function loadEnglishPracticeDrafts (
+  store: LiveStore,
+  user: NamedNode,
+  workspaceUrl: string
+): Promise<EnglishPracticeDraft[]> {
+  const root = `${ensureTrailingSlash(validHttpUri(workspaceUrl))}english-practice/drafts/`
+  const container = sym(root)
+  const loaded = await loadDocument(store, container)
+  if (!loaded.exists) return []
+  const documents = store.each(container, ldp('contains'), undefined, container)
+  const drafts = await Promise.all(documents
+    .filter((document): document is NamedNode => document.termType === 'NamedNode')
+    .map(async document => {
+      const match = new RegExp(`^${root}(paragraph|essay)-([a-z0-9-]+)\\.ttl$`).exec(document.uri)
+      if (!match) throw new Error(`Invalid English practice draft resource: ${document.uri}`)
+      return loadEnglishPracticeDraft(store, user, workspaceUrl, match[1] as EnglishPracticeType, match[2])
+    }))
+  return drafts
+    .filter((draft): draft is EnglishPracticeDraft => draft !== undefined)
+    .sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt))
 }
 
 export async function saveEnglishPracticeAttempt (

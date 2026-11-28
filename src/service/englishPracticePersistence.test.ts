@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   loadEnglishPracticeAttempts,
   loadEnglishPracticeDraft,
+  loadEnglishPracticeDrafts,
   saveEnglishPracticeAttempt,
   saveEnglishPracticeDraft,
   type EnglishPracticeAttempt
@@ -103,6 +104,34 @@ describe('English practice Pod persistence', () => {
     await saveEnglishPracticeDraft(store, user, workspace, { ...draft, prompt: '' })
     await expect(loadEnglishPracticeDraft(store, user, workspace, 'essay', 'custom'))
       .resolves.toEqual({ ...draft, prompt: '' })
+  })
+
+  it('lists saved paragraph and essay drafts for later retrieval', async () => {
+    const { store, documents } = fixture()
+    const paragraph = {
+      practiceType: 'paragraph' as const,
+      promptId: 'persuasive-1',
+      response: 'A saved paragraph.',
+      updatedAt: '2026-11-18T10:00:00.000Z'
+    }
+    const essay = {
+      practiceType: 'essay' as const,
+      promptId: 'persuasive-argumentative-1',
+      response: 'A saved essay.',
+      updatedAt: '2026-11-19T10:00:00.000Z'
+    }
+    await saveEnglishPracticeDraft(store, user, workspace, paragraph)
+    await saveEnglishPracticeDraft(store, user, workspace, essay)
+    documents.set(`${workspace}english-practice/drafts/`, {
+      data: `
+        @prefix ldp: <http://www.w3.org/ns/ldp#> .
+        <> ldp:contains <${workspace}english-practice/drafts/paragraph-persuasive-1.ttl> ;
+          ldp:contains <${workspace}english-practice/drafts/essay-persuasive-argumentative-1.ttl> .
+      `,
+      etag: '"1"'
+    })
+
+    await expect(loadEnglishPracticeDrafts(store, user, workspace)).resolves.toEqual([essay, paragraph])
   })
 
   it('keeps every submitted response and feedback in an ordered history', async () => {

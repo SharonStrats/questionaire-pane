@@ -345,6 +345,31 @@
   gap: 16px;
 }
 
+.english-paragraph-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.english-paragraph-save {
+  min-height: 48px;
+  padding: 0 18px;
+  border: 1px solid #d5dce7;
+  border-radius: 14px;
+  color: #52616b;
+  background: #fff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.english-paragraph-save:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
+
 .english-paragraph-word-count {
   display: flex;
   align-items: center;
@@ -559,6 +584,31 @@
 .english-paragraph-submission button {
   flex: 0 0 auto;
   min-height: 42px;
+}
+
+.english-practice-submitted-writing {
+  padding: 16px 22px;
+  border: 1px solid var(--solid-ui-color-lavender-300, #e6dcff);
+  border-radius: 18px;
+  background: var(--solid-ui-color-white, #fff);
+}
+
+.english-practice-submitted-writing summary {
+  color: var(--solid-ui-color-primary, #7c4dff);
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.english-practice-submitted-writing h2 {
+  margin: 18px 0 8px;
+  font-size: var(--solid-ui-font-size-md, 1rem);
+}
+
+.english-practice-submitted-writing p {
+  margin: 0;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .paragraph-feedback-insights,

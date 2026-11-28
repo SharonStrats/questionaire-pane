@@ -14,11 +14,13 @@ const mocks = vi.hoisted(() => ({
   saveAttempt: vi.fn(),
   assess: vi.fn(),
   loadDraft: vi.fn<typeof loadEnglishPracticeDraft>(async () => undefined),
+  loadDrafts: vi.fn(async () => [] as EnglishPracticeDraft[]),
   loadAttempts: vi.fn<typeof loadEnglishPracticeAttempts>(async () => [])
 }))
 
 vi.mock('../../../service/englishPracticePersistence', () => ({
   loadEnglishPracticeDraft: mocks.loadDraft,
+  loadEnglishPracticeDrafts: mocks.loadDrafts,
   loadEnglishPracticeAttempts: mocks.loadAttempts,
   saveEnglishPracticeDraft: mocks.saveDraft,
   saveEnglishPracticeAttempt: mocks.saveAttempt
@@ -125,6 +127,7 @@ describe('English practice submission', () => {
       if (id === 'custom') throw new Error('Pod unavailable')
       return undefined
     })
+
     const element = document.createElement('questionaire-english-practice') as EnglishPractice
     element.initialPracticeType = 'essay'
     element.store = {} as LiveStore
@@ -146,6 +149,41 @@ describe('English practice submission', () => {
       .find(button => button.textContent?.includes('Retry loading your custom draft'))!.click()
     await vi.waitFor(() => expect(element.shadowRoot?.querySelector<HTMLTextAreaElement>('.english-custom-prompt textarea')?.value).toBe('A saved question?'))
     expect(element.shadowRoot!.querySelector<HTMLTextAreaElement>('.english-paragraph-response-field textarea')!.value).toBe('A saved answer.')
+  })
+
+  it.each(['paragraph', 'essay'] as const)('saves and restores a %s draft on demand', async practiceType => {
+    const draft: EnglishPracticeDraft = {
+      practiceType,
+      promptId: practiceType === 'paragraph' ? 'persuasive-1' : 'persuasive-argumentative-1',
+      response: 'A response to continue later.',
+      updatedAt: '2026-11-28T10:00:00.000Z'
+    }
+    mocks.saveDraft.mockResolvedValue(undefined)
+    mocks.loadDrafts.mockResolvedValue([draft])
+    const element = document.createElement('questionaire-english-practice') as EnglishPractice
+    element.initialPracticeType = practiceType
+    element.store = {} as LiveStore
+    element.user = sym('https://pod.example/profile#me')
+    element.workspaceUrl = 'https://pod.example/workspace/'
+    document.body.append(element)
+    await vi.waitFor(() => expect(element.shadowRoot?.querySelector('textarea')?.disabled).toBe(false))
+    const response = element.shadowRoot!.querySelector<HTMLTextAreaElement>('.english-paragraph-response-field textarea')!
+    response.value = draft.response
+    response.dispatchEvent(new Event('input'))
+    await element.updateComplete
+    element.shadowRoot!.querySelector<HTMLButtonElement>('.english-paragraph-save')!.click()
+    await vi.waitFor(() => expect(mocks.saveDraft).toHaveBeenCalled())
+    expect(element.shadowRoot!.querySelector('.english-practice-save-status')?.textContent).toContain('Draft saved')
+
+    Array.from(element.shadowRoot!.querySelectorAll<HTMLButtonElement>('.english-paragraph-history-button'))
+      .find(button => button.textContent?.includes('Saved drafts'))!.click()
+    await vi.waitFor(() => expect(element.shadowRoot?.querySelector('.english-practice-draft')).not.toBeNull())
+    expect(element.shadowRoot!.textContent).toContain(practiceType === 'paragraph'
+      ? 'Explain why students should or should not be allowed to use phones during school breaks.'
+      : 'Should mobile phones be banned in all Australian schools?')
+    element.shadowRoot!.querySelector<HTMLButtonElement>('.english-practice-review-button')!.click()
+    await vi.waitFor(() => expect(element.shadowRoot?.querySelector<HTMLTextAreaElement>('.english-paragraph-response-field textarea')?.value).toBe(draft.response))
+    element.remove()
   })
 
   it('uses the paragraph feedback layout with an essay-specific rubric', async () => {
@@ -184,6 +222,59 @@ describe('English practice submission', () => {
     await vi.waitFor(() => expect(element.shadowRoot?.querySelector('.paragraph-feedback-rubric')).not.toBeNull())
     expect(element.shadowRoot!.querySelector('#paragraph-feedback-heading')?.textContent).toBe('Your essay feedback')
     expect(element.shadowRoot!.textContent).toContain('Ideas and content')
+  })
+
+  it.each(['paragraph', 'essay'] as const)('shows the submitted %s in feedback and saved history', async practiceType => {
+    let savedAttempt: EnglishPracticeAttempt | undefined
+    mocks.saveDraft.mockResolvedValue(undefined)
+    mocks.saveAttempt.mockImplementation(async (_store, _user, _workspace, attempt) => {
+      savedAttempt = attempt
+      return attempt
+    })
+    mocks.loadAttempts.mockImplementation(async () => savedAttempt ? [savedAttempt] : [])
+    mocks.assess.mockResolvedValue({
+      overallFeedback: 'Well done.', strengths: [], areasToImprove: [], paragraphFeedback: [], needsReview: false
+    })
+
+    const element = document.createElement('questionaire-english-practice') as EnglishPractice
+    element.initialPracticeType = practiceType
+    element.endpoint = 'https://service.example'
+    element.store = {} as LiveStore
+    element.user = sym('https://pod.example/profile#me')
+    element.workspaceUrl = 'https://pod.example/workspace/'
+    document.body.append(element)
+    await vi.waitFor(() => expect(element.shadowRoot?.querySelector('textarea')?.disabled).toBe(false))
+    const answer = 'First line.\n\nSecond line with <strong>text</strong>.'
+    const textarea = element.shadowRoot!.querySelector('textarea')!
+    textarea.value = answer
+    textarea.dispatchEvent(new Event('input'))
+    await element.updateComplete
+    element.shadowRoot!.querySelector<HTMLButtonElement>('.english-paragraph-submit')!.click()
+    await vi.waitFor(() => expect(savedAttempt).toBeDefined())
+    await vi.waitFor(() => expect(element.shadowRoot?.querySelector('.english-practice-submitted-writing')).not.toBeNull())
+
+    const checkWriting = () => {
+      const details = element.shadowRoot!.querySelector<HTMLDetailsElement>('.english-practice-submitted-writing')!
+      expect(details.open).toBe(false)
+      expect(details.querySelector('summary')?.textContent).toBe(`View your ${practiceType}`)
+      expect(details.querySelector('p')?.textContent).toBe(answer)
+      expect(details.querySelector('strong')).toBeNull()
+      details.open = true
+      expect(details.open).toBe(true)
+    }
+    checkWriting()
+    expect(element.shadowRoot!.querySelector('.english-paragraph-submission h2')?.textContent).toBe(savedAttempt!.prompt)
+
+    element.shadowRoot!.querySelector<HTMLButtonElement>('.english-paragraph-submission button')!.click()
+    await vi.waitFor(() => expect(element.shadowRoot?.querySelector('textarea')?.value).toBe(''))
+    savedAttempt = { ...savedAttempt!, prompt: 'The original saved question?' }
+    Array.from(element.shadowRoot!.querySelectorAll<HTMLButtonElement>('.english-practice-history-button'))
+      .find(button => button.textContent?.includes('My English attempts'))!.click()
+    await vi.waitFor(() => expect(element.shadowRoot?.querySelector('.english-practice-review-button')).not.toBeNull())
+    element.shadowRoot!.querySelector<HTMLButtonElement>('.english-practice-review-button')!.click()
+    await vi.waitFor(() => expect(element.shadowRoot?.querySelector('.english-practice-submitted-writing')).not.toBeNull())
+    expect(element.shadowRoot!.querySelector('.english-paragraph-submission h2')?.textContent).toBe('The original saved question?')
+    checkWriting()
   })
 
   it('starts a fresh answer to the same question after feedback and saves both attempts', async () => {
@@ -230,6 +321,7 @@ describe('English practice submission', () => {
 
     await writeAndSubmit('A different answer.')
     await vi.waitFor(() => expect(mocks.saveAttempt).toHaveBeenCalledTimes(2))
+    expect(element.shadowRoot!.querySelector('.english-practice-submitted-writing p')?.textContent).toBe('A different answer.')
     expect(mocks.assess.mock.calls.map(([input]) => input.essay)).toEqual(['First answer.', 'A different answer.'])
     expect(mocks.saveAttempt.mock.calls.map(([, , , attempt]) => attempt.response)).toEqual(['First answer.', 'A different answer.'])
     expect(mocks.saveAttempt.mock.calls[0][3].promptId).toBe(mocks.saveAttempt.mock.calls[1][3].promptId)
@@ -265,6 +357,7 @@ describe('English practice submission', () => {
     await element.updateComplete
     element.shadowRoot!.querySelector<HTMLButtonElement>('.english-paragraph-submit')!.click()
     await vi.waitFor(() => expect(element.shadowRoot?.textContent).toContain('Pod unavailable'))
+    expect(element.shadowRoot!.querySelector('.english-practice-submitted-writing p')?.textContent).toBe('My response.')
     element.shadowRoot!.querySelector<HTMLButtonElement>('.english-paragraph-submission button')!.click()
     await vi.waitFor(() => expect(mocks.saveAttempt).toHaveBeenCalledTimes(2))
     expect(element.shadowRoot!.textContent).toContain('Pod unavailable')
