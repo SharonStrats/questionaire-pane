@@ -88,6 +88,23 @@ describe('English practice Pod persistence', () => {
       .resolves.toBeUndefined()
   })
 
+  it('round-trips an optional custom question alongside the essay draft', async () => {
+    const { store } = fixture()
+    const draft = {
+      practiceType: 'essay' as const,
+      promptId: 'custom',
+      prompt: 'How does the setting shape the story?',
+      response: 'The setting changes the mood.',
+      updatedAt: '2026-11-18T10:00:00.000Z'
+    }
+
+    await saveEnglishPracticeDraft(store, user, workspace, draft)
+    await expect(loadEnglishPracticeDraft(store, user, workspace, 'essay', 'custom')).resolves.toEqual(draft)
+    await saveEnglishPracticeDraft(store, user, workspace, { ...draft, prompt: '' })
+    await expect(loadEnglishPracticeDraft(store, user, workspace, 'essay', 'custom'))
+      .resolves.toEqual({ ...draft, prompt: '' })
+  })
+
   it('keeps every submitted response and feedback in an ordered history', async () => {
     const { store, documents } = fixture()
     const older = attempt('older', '2026-11-17T10:00:00.000Z')

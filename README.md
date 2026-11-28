@@ -47,6 +47,14 @@ server-side.
 Build the app with `npm run build:standalone`; the static output is
 `standalone-dist/`. `npm run build` remains the pane/library build.
 
+## Essay practice
+
+The default essay prompt and **Generate a different prompt** remain available.
+Choose **Use your own question** to write a question instead. The question and
+essay are saved together as one custom draft in the user's Pod; select the option
+again to restore it. Submissions require a non-blank question and preserve the
+question with the feedback in English attempt history.
+
 ## Personal study sessions
 
 Opening a saved deck first lets the learner choose a session size (up to the

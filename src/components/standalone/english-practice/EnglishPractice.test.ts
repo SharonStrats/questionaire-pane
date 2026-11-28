@@ -3,17 +3,23 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { sym, type LiveStore } from 'rdflib'
 import type EnglishPractice from './EnglishPractice'
+import type {
+  EnglishPracticeAttempt, EnglishPracticeDraft,
+  loadEnglishPracticeAttempts, loadEnglishPracticeDraft
+} from '../../../service/englishPracticePersistence'
 import './EnglishPractice'
 
 const mocks = vi.hoisted(() => ({
   saveDraft: vi.fn(),
   saveAttempt: vi.fn(),
-  assess: vi.fn()
+  assess: vi.fn(),
+  loadDraft: vi.fn<typeof loadEnglishPracticeDraft>(async () => undefined),
+  loadAttempts: vi.fn<typeof loadEnglishPracticeAttempts>(async () => [])
 }))
 
 vi.mock('../../../service/englishPracticePersistence', () => ({
-  loadEnglishPracticeDraft: vi.fn(async () => undefined),
-  loadEnglishPracticeAttempts: vi.fn(async () => []),
+  loadEnglishPracticeDraft: mocks.loadDraft,
+  loadEnglishPracticeAttempts: mocks.loadAttempts,
   saveEnglishPracticeDraft: mocks.saveDraft,
   saveEnglishPracticeAttempt: mocks.saveAttempt
 }))
@@ -45,6 +51,101 @@ describe('English practice submission', () => {
     expect(root.textContent).toContain('Your essay should include')
     expect(root.textContent).not.toContain('Generate 10 essay prompts')
     expect(root.querySelector<HTMLTextAreaElement>('textarea')?.getAttribute('rows')).toBe('22')
+  })
+
+  it('saves and restores a custom essay question, submits it, and reviews it from history', async () => {
+    let savedDraft: EnglishPracticeDraft | undefined
+    let savedAttempt: EnglishPracticeAttempt | undefined
+    mocks.saveDraft.mockImplementation(async (_store, _user, _workspace, draft) => { savedDraft = draft })
+    mocks.loadDraft.mockImplementation(async (_store, _user, _workspace, type, id) =>
+      type === 'essay' && id === 'custom' ? savedDraft : undefined)
+    mocks.saveAttempt.mockImplementation(async (_store, _user, _workspace, attempt) => {
+      savedAttempt = attempt
+      return attempt
+    })
+    mocks.loadAttempts.mockImplementation(async () => savedAttempt ? [savedAttempt] : [])
+    mocks.assess.mockResolvedValue({
+      overallFeedback: 'Well done.', strengths: [], areasToImprove: [], paragraphFeedback: [], needsReview: false
+    })
+
+    const createPractice = async () => {
+      const element = document.createElement('questionaire-english-practice') as EnglishPractice
+      element.initialPracticeType = 'essay'
+      element.endpoint = 'https://service.example'
+      element.store = {} as LiveStore
+      element.user = sym('https://pod.example/profile#me')
+      element.workspaceUrl = 'https://pod.example/workspace/'
+      document.body.append(element)
+      await vi.waitFor(() => expect(element.shadowRoot?.querySelector<HTMLTextAreaElement>('.english-paragraph-response-field textarea')?.disabled).toBe(false))
+      return element
+    }
+    const chooseOwnQuestion = async (element: EnglishPractice) => {
+      const button = Array.from(element.shadowRoot!.querySelectorAll<HTMLButtonElement>('.english-paragraph-prompt-button'))
+        .find(item => item.textContent?.includes('Use your own question'))!
+      button.click()
+      await vi.waitFor(() => expect(element.shadowRoot?.querySelector<HTMLTextAreaElement>('.english-custom-prompt textarea')?.disabled).toBe(false))
+    }
+
+    let element = await createPractice()
+    const defaultQuestion = element.shadowRoot!.querySelector('.english-paragraph-sidebar h1')!.textContent
+    await chooseOwnQuestion(element)
+    const question = element.shadowRoot!.querySelector<HTMLTextAreaElement>('.english-custom-prompt textarea')!
+    const response = element.shadowRoot!.querySelector<HTMLTextAreaElement>('.english-paragraph-response-field textarea')!
+    response.value = 'My response.'
+    response.dispatchEvent(new Event('input'))
+    await element.updateComplete
+    expect(element.shadowRoot!.querySelector<HTMLButtonElement>('.english-paragraph-submit')!.disabled).toBe(true)
+    question.value = 'How does the setting shape the story?'
+    question.dispatchEvent(new Event('input'))
+    await element.updateComplete
+    element.shadowRoot!.querySelector<HTMLButtonElement>('.english-paragraph-prompt-button')!.click()
+    await vi.waitFor(() => expect(element.shadowRoot?.querySelector('.english-custom-prompt')).toBeNull())
+    expect(element.shadowRoot!.querySelector('.english-paragraph-sidebar h1')!.textContent).toBe(defaultQuestion)
+    expect(savedDraft).toMatchObject({ promptId: 'custom', prompt: question.value, response: 'My response.' })
+
+    element.remove()
+    element = await createPractice()
+    await chooseOwnQuestion(element)
+    expect(element.shadowRoot!.querySelector<HTMLTextAreaElement>('.english-custom-prompt textarea')!.value).toBe(question.value)
+    expect(element.shadowRoot!.querySelector<HTMLTextAreaElement>('.english-paragraph-response-field textarea')!.value).toBe('My response.')
+    element.shadowRoot!.querySelector<HTMLButtonElement>('.english-paragraph-submit')!.click()
+    await vi.waitFor(() => expect(element.shadowRoot?.querySelector('.english-paragraph-submission')?.textContent).toContain(question.value))
+    expect(mocks.assess.mock.calls[0][0].assignment).toContain(`Task: ${question.value}`)
+    await vi.waitFor(() => expect(savedAttempt?.prompt).toBe(question.value))
+    element.shadowRoot!.querySelector<HTMLButtonElement>('.english-practice-header .english-practice-history-button')!.click()
+    await vi.waitFor(() => expect(element.shadowRoot?.querySelector('.english-practice-attempt h3')?.textContent).toBe(question.value))
+    element.shadowRoot!.querySelector<HTMLButtonElement>('.english-practice-review-button')!.click()
+    await vi.waitFor(() => expect(element.shadowRoot?.querySelector('.english-paragraph-submission')?.textContent).toContain(question.value))
+    element.shadowRoot!.querySelector<HTMLButtonElement>('.english-paragraph-submission button')!.click()
+    await vi.waitFor(() => expect(element.shadowRoot?.querySelector<HTMLTextAreaElement>('.english-custom-prompt textarea')?.value).toBe(question.value))
+  })
+
+  it('prevents overwriting a custom draft when loading fails and allows retry', async () => {
+    mocks.loadDraft.mockImplementation(async (_store, _user, _workspace, _type, id) => {
+      if (id === 'custom') throw new Error('Pod unavailable')
+      return undefined
+    })
+    const element = document.createElement('questionaire-english-practice') as EnglishPractice
+    element.initialPracticeType = 'essay'
+    element.store = {} as LiveStore
+    element.user = sym('https://pod.example/profile#me')
+    element.workspaceUrl = 'https://pod.example/workspace/'
+    document.body.append(element)
+    await vi.waitFor(() => expect(element.shadowRoot?.querySelector<HTMLButtonElement>('.english-paragraph-prompt-button')?.disabled).toBe(false))
+    Array.from(element.shadowRoot!.querySelectorAll<HTMLButtonElement>('.english-paragraph-prompt-button'))
+      .find(button => button.textContent?.includes('Use your own question'))!.click()
+    await vi.waitFor(() => expect(element.shadowRoot?.textContent).toContain('Pod unavailable'))
+    expect(element.shadowRoot!.querySelector<HTMLTextAreaElement>('.english-custom-prompt textarea')!.disabled).toBe(true)
+    expect(element.shadowRoot!.querySelector<HTMLTextAreaElement>('.english-paragraph-response-field textarea')!.disabled).toBe(true)
+    expect(mocks.saveDraft).not.toHaveBeenCalled()
+    mocks.loadDraft.mockResolvedValue({
+      practiceType: 'essay', promptId: 'custom', prompt: 'A saved question?', response: 'A saved answer.',
+      updatedAt: '2026-11-18T10:00:00.000Z'
+    })
+    Array.from(element.shadowRoot!.querySelectorAll<HTMLButtonElement>('button'))
+      .find(button => button.textContent?.includes('Retry loading your custom draft'))!.click()
+    await vi.waitFor(() => expect(element.shadowRoot?.querySelector<HTMLTextAreaElement>('.english-custom-prompt textarea')?.value).toBe('A saved question?'))
+    expect(element.shadowRoot!.querySelector<HTMLTextAreaElement>('.english-paragraph-response-field textarea')!.value).toBe('A saved answer.')
   })
 
   it('uses the paragraph feedback layout with an essay-specific rubric', async () => {

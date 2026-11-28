@@ -414,6 +414,22 @@ export default class AccessControlModal extends DialogComponent<void> {
     await this.loadAccessContext()
   }
 
+  private getInheritedContainerDisplayName (containerUri: string): string {
+    const container = sym(containerUri)
+    const isStorageRoot = solidLogicSingleton.resource.isStorageRoot(container)
+    const currentUser = authn.currentUser()
+    const profileStorage = currentUser
+      ? solidLogicSingleton.profile.findStorage(currentUser)
+      : null
+    const isProfileStorageRoot = profileStorage?.toString() === container.toString()
+
+    if (isStorageRoot || isProfileStorageRoot) {
+      return 'your main storage'
+    }
+
+    return label(container).trim()
+  }
+
   private renderSharingInformation () {
     if (!this.accessContext) {
       return html``
@@ -421,12 +437,9 @@ export default class AccessControlModal extends DialogComponent<void> {
 
     const isCustomSharing = !this.accessContext.inherited
     const inheritedContainer = this.accessContext?.effectiveContainer
-    const inheritedContainerLabel = inheritedContainer
-      ? label(sym(inheritedContainer)).trim()
-      : ''
-    const defaultContainer = inheritedContainerLabel && inheritedContainerLabel !== inheritedContainer
-      ? html`<strong>${inheritedContainerLabel}</strong> (${inheritedContainer})`
-      : html`<strong>${inheritedContainer ?? 'the parent container'}</strong>`
+    const defaultContainer = inheritedContainer
+      ? this.getInheritedContainerDisplayName(inheritedContainer)
+      : 'the parent container'
     return html`
       <div class="access-control-sharing-state-panel">
         ${isCustomSharing
@@ -448,7 +461,7 @@ export default class AccessControlModal extends DialogComponent<void> {
             </div>
           `
           : inheritedContainer
-            ? html`<p>This resource inherits sharing settings from ${defaultContainer}.</p>`
+            ? html`<p>This resource inherits sharing settings from <strong>${defaultContainer}</strong>.</p>`
             : html`<p>This resource inherits sharing settings, but no inherited default is available.</p>`}
         ${this.protectedTarget
           ? html`<p class="access-control-sharing-state-protected-message">This is a protected storage resource. Its primary access-control settings cannot be reset here.</p>`

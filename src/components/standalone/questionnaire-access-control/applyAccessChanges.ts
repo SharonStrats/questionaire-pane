@@ -8,18 +8,20 @@ export async function applyAccessChanges (
 ): Promise<AccessSaveError[]> {
   const errors: AccessSaveError[] = []
   const scope = options.containerScope ?? 'file'
+  const isContainer = subjectUri.endsWith('/')
 
   for (const { subject, label, role } of accessChanges) {
+    const saveScope = isContainer ? scope : 'file'
     try {
-      const grantPlanner = scope === 'folder+contents'
+      const grantPlanner = saveScope === 'folder+contents'
         ? solidLogicSingleton.acl.planGrantContainerAndContents
-        : scope === 'container'
+        : saveScope === 'container'
           ? solidLogicSingleton.acl.planGrantContainer
-          : scope === 'contents'
+          : saveScope === 'contents'
             ? solidLogicSingleton.acl.planGrantContainerContents
             : solidLogicSingleton.acl.planGrant
       const plan = role === 'No Access'
-        ? await (scope === 'contents'
+        ? await (saveScope === 'contents'
           ? solidLogicSingleton.acl.planRevokeContainerContents(subjectUri, subject)
           : solidLogicSingleton.acl.planRevoke(subjectUri, subject))
         : await grantPlanner(subjectUri, subject, getModes(subject, role))
@@ -31,7 +33,7 @@ export async function applyAccessChanges (
         targetUri: subject.iri,
         label,
         role,
-        scope,
+        scope: saveScope,
         message: error instanceof Error
           ? error.message
           : 'Unable to apply access change.'

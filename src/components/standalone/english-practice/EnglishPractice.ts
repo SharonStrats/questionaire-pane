@@ -25,6 +25,8 @@ import '~icons/lucide/lightbulb'
 import '~icons/lucide/pen-line'
 import '~icons/lucide/arrow-right'
 
+const customEssayPromptId = 'custom'
+
 @customElement('questionaire-english-practice')
 export default class EnglishPractice extends WebComponent {
   static styles = styles
@@ -57,6 +59,9 @@ export default class EnglishPractice extends WebComponent {
   private accessor responseText = ''
 
   @state()
+  private accessor customEssayPrompt = ''
+
+  @state()
   private accessor feedback: EssayFeedback | undefined
 
   @state()
@@ -70,6 +75,9 @@ export default class EnglishPractice extends WebComponent {
 
   @state()
   private accessor loadingDraft = false
+
+  @state()
+  private accessor customDraftLoadFailed = false
 
   @state()
   private accessor loadingHistory = false
@@ -139,6 +147,16 @@ export default class EnglishPractice extends WebComponent {
   }
 
   private get selectedPrompt () {
+    if (this.practiceType === 'essay' && this.selectedPromptId === customEssayPromptId) {
+      return {
+        id: customEssayPromptId,
+        category: 'custom',
+        prompt: this.customEssayPrompt,
+        suggestedWordRange: '400–700 words',
+        suggestedMinutes: '30–45 minutes',
+        requiresSourceText: false
+      }
+    }
     return this.prompts.find(prompt => prompt.id === this.selectedPromptId) ?? this.prompts[0]
   }
 
@@ -219,16 +237,18 @@ export default class EnglishPractice extends WebComponent {
     const practiceType = this.practiceType
     const promptId = this.selectedPromptId
     const response = this.responseText
+    const prompt = practiceType === 'essay' && promptId === customEssayPromptId
+      ? this.customEssayPrompt : undefined
     const updatedAt = new Date().toISOString()
     this.draftStatus = 'Saving to your Pod…'
     const operation = saveEnglishPracticeDraft(this.store, this.user, this.workspaceUrl, {
-      practiceType, promptId, response, updatedAt
+      practiceType, promptId, response, updatedAt, ...(prompt === undefined ? {} : { prompt })
     })
     this.pendingDraftSave = operation
     try {
       await operation
       if (practiceType === this.practiceType && promptId === this.selectedPromptId &&
-          response === this.responseText) {
+          response === this.responseText && (prompt === undefined || prompt === this.customEssayPrompt)) {
         this.draftStatus = 'Saved to your Pod.'
       }
     } catch (error) {
@@ -266,11 +286,16 @@ export default class EnglishPractice extends WebComponent {
       )
       if (generation !== this.draftLoadGeneration) return
       this.responseText = draft?.response ?? ''
+      if (practiceType === 'essay' && promptId === customEssayPromptId) {
+        this.customEssayPrompt = draft?.prompt ?? ''
+        this.customDraftLoadFailed = false
+      }
       this.feedback = undefined
       this.draftDirty = false
       this.draftStatus = draft ? 'Draft restored from your Pod.' : 'Draft saves automatically to your Pod.'
     } catch (error) {
       if (generation !== this.draftLoadGeneration) return
+      if (practiceType === 'essay' && promptId === customEssayPromptId) this.customDraftLoadFailed = true
       this.error = `Unable to load your English draft from your Pod: ${error instanceof Error ? error.message : String(error)}`
     } finally {
       if (generation === this.draftLoadGeneration) this.loadingDraft = false
@@ -300,7 +325,11 @@ export default class EnglishPractice extends WebComponent {
     this.resetReading()
     this.selectedPromptId = promptId
     this.draftStatus = ''
-    this.loadingDraft = false
+    if (this.practiceType === 'essay' && promptId === customEssayPromptId) {
+      await this.loadCurrentDraft()
+    } else {
+      this.loadingDraft = false
+    }
   }
 
   private async showAttempts (): Promise<void> {
@@ -344,6 +373,9 @@ export default class EnglishPractice extends WebComponent {
     this.practiceType = attempt.practiceType
     this.grade = attempt.grade ?? 9
     this.selectedPromptId = attempt.promptId
+    if (attempt.practiceType === 'essay' && attempt.promptId === customEssayPromptId) {
+      this.customEssayPrompt = attempt.prompt
+    }
     this.responseText = attempt.practiceType === 'paragraph' ? '' : attempt.response
     this.feedback = attempt.feedback
     this.showHistory = false
@@ -368,7 +400,7 @@ export default class EnglishPractice extends WebComponent {
   }
 
   private async assess (): Promise<void> {
-    if (!this.endpoint || !this.responseText.trim() || this.pendingAttempt || this.loading) return
+    if (!this.endpoint || !this.responseText.trim() || !this.selectedPrompt.prompt.trim() || this.pendingAttempt || this.loading) return
     this.loading = true
     try {
       if (!await this.flushPendingSave()) return
@@ -800,7 +832,19 @@ export default class EnglishPractice extends WebComponent {
       <main class="english-paragraph-practice english-essay-practice">
         <aside class="english-paragraph-sidebar" aria-label="Essay practice instructions">
           <span class="english-practice-eyebrow">Essay practice</span>
-          <h1>${this.selectedPrompt.prompt}</h1>
+          ${this.selectedPromptId === customEssayPromptId ? html`
+            <h1>Your own question</h1>
+            <label class="english-custom-prompt">
+              <span>Essay question</span>
+              <textarea rows="3" placeholder="Enter your essay question" .value=${this.customEssayPrompt}
+                ?disabled=${this.loading || this.loadingDraft || this.customDraftLoadFailed}
+                @input=${(event: Event) => {
+                  this.customEssayPrompt = (event.target as HTMLTextAreaElement).value
+                  this.scheduleDraftSave()
+                }}></textarea>
+            </label>
+            <p>Your question and essay share one custom draft, saved to your Pod.</p>
+          ` : html`<h1>${this.selectedPrompt.prompt}</h1>`}
           <p>Develop a clear, organised essay with a strong argument, relevant evidence and detailed explanation.</p>
           <div class="english-paragraph-tags">
             <span>${this.selectedPromptCategory}</span>
@@ -829,6 +873,10 @@ export default class EnglishPractice extends WebComponent {
           </ul>
           <button type="button" class="english-paragraph-prompt-button" ?disabled=${this.loading || this.loadingDraft}
             @click=${this.chooseDifferentPrompt}>↻ <span>Generate a different prompt</span></button>
+          ${this.selectedPromptId === customEssayPromptId ? nothing : html`
+            <button type="button" class="english-paragraph-prompt-button" ?disabled=${this.loading || this.loadingDraft}
+              @click=${() => { void this.changePrompt(customEssayPromptId) }}>✎ <span>Use your own question</span></button>
+          `}
           <button type="button" class="english-practice-history-button english-paragraph-history-button"
             ?disabled=${this.loadingHistory} @click=${this.showAttempts}>
             ${this.loadingHistory ? 'Loading attempts…' : `My English attempts${this.attempts.length ? ` (${this.attempts.length})` : ''}`}
@@ -860,7 +908,7 @@ export default class EnglishPractice extends WebComponent {
           <label class="english-paragraph-response-field" ?aria-busy=${this.loadingDraft}>
             <span class="sr-only">Your essay</span>
             <textarea rows="22" placeholder="Start with your contention or thesis…" .value=${this.responseText}
-              ?disabled=${this.loading || this.loadingDraft}
+              ?disabled=${this.loading || this.loadingDraft || (this.selectedPromptId === customEssayPromptId && this.customDraftLoadFailed)}
               @input=${(event: Event) => {
                 this.responseText = (event.target as HTMLTextAreaElement).value
                 this.feedback = undefined
@@ -872,13 +920,16 @@ export default class EnglishPractice extends WebComponent {
               <span><b>${this.responseWordCount}</b> words</span>
               <span>Target ${this.selectedPrompt.suggestedWordRange}</span>
             </div>
-            <button type="button" class="english-paragraph-submit" ?disabled=${this.loading || this.loadingDraft || Boolean(this.pendingAttempt) || !this.responseText.trim() || !this.endpoint}
+            <button type="button" class="english-paragraph-submit" ?disabled=${this.loading || this.loadingDraft || (this.selectedPromptId === customEssayPromptId && this.customDraftLoadFailed) || Boolean(this.pendingAttempt) || !this.responseText.trim() || !this.selectedPrompt.prompt.trim() || !this.endpoint}
               @click=${this.assess}>
               ${this.loading ? 'Submitting…' : 'Submit for feedback'} <span aria-hidden="true">→</span>
             </button>
           </footer>
           <p class="english-practice-save-status" role="status">${this.draftStatus}</p>
           ${this.error ? html`<p class="english-practice-error" role="alert">${this.error}</p>` : nothing}
+          ${this.selectedPromptId === customEssayPromptId && this.customDraftLoadFailed
+            ? html`<button type="button" ?disabled=${this.loadingDraft} @click=${this.loadCurrentDraft}>Retry loading your custom draft</button>`
+            : nothing}
         </section>
       </main>
     `

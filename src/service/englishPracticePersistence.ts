@@ -13,6 +13,7 @@ export interface EnglishPracticeDraft {
   promptId: string
   response: string
   updatedAt: string
+  prompt?: string
 }
 
 export interface EnglishPracticeAttempt {
@@ -165,10 +166,14 @@ export async function loadEnglishPracticeDraft (
   const savedPromptId = requiredLiteral(store, root, 'promptId', draft)
   const response = requiredLiteral(store, root, 'response', draft)
   const updatedAt = requiredLiteral(store, root, 'updatedAt', draft)
+  const promptTerms = store.each(root, quiz('prompt'), undefined, draft)
+  if (promptTerms.length > 1 || (promptTerms.length === 1 && promptTerms[0].termType !== 'Literal')) {
+    throw new Error('Invalid English practice draft prompt.')
+  }
   if (savedType !== practiceType || savedPromptId !== promptId || !Number.isFinite(Date.parse(updatedAt))) {
     throw new Error('Invalid English practice draft metadata.')
   }
-  return { practiceType, promptId, response, updatedAt }
+  return { practiceType, promptId, response, updatedAt, ...(promptTerms.length ? { prompt: promptTerms[0].value } : {}) }
 }
 
 export async function saveEnglishPracticeDraft (
@@ -188,6 +193,7 @@ export async function saveEnglishPracticeDraft (
       target.add(root, dct('creator'), user, paths.draft)
       target.add(root, quiz('practiceType'), literal(draft.practiceType), paths.draft)
       target.add(root, quiz('promptId'), literal(draft.promptId), paths.draft)
+      if (draft.prompt !== undefined) target.add(root, quiz('prompt'), literal(draft.prompt), paths.draft)
       target.add(root, quiz('response'), literal(draft.response), paths.draft)
       target.add(root, quiz('updatedAt'), literal(draft.updatedAt), paths.draft)
     })

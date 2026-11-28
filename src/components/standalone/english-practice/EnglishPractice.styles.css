@@ -49,6 +49,27 @@
   line-height: 1.5;
 }
 
+.english-custom-prompt {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 10px;
+  color: #344054;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.english-custom-prompt textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #c8cedb;
+  border-radius: 8px;
+  color: #344054;
+  font: inherit;
+  font-weight: 400;
+  resize: vertical;
+}
+
 .english-paragraph-tags {
   display: flex;
   flex-wrap: wrap;
