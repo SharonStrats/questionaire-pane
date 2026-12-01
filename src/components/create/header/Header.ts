@@ -27,6 +27,7 @@ import '~icons/lucide/share-2'
 import '~icons/lucide/info'
 import '~icons/lucide/file-up'
 import QuestionnaireAccessControlModal from '../../standalone/questionnaire-access-control/AccessControlModal'
+import QuestionnaireInformationDialog from './QuestionnaireInformationDialog'
 
 function isNamedNode (term: unknown): term is NamedNode {
   return Boolean(
@@ -60,14 +61,7 @@ export default class QuestionairePaneCreateHeader extends WebComponent {
   @state()
   private accessor publishError = ''
 
-  @state()
-  private accessor instructionsOpen = false
-
-  @state()
-  private accessor instructionsDraft = ''
-
-  @state()
-  private accessor savingInstructions = false
+  private informationDialog: QuestionnaireInformationDialog | null = null
 
   @state()
   private accessor draftStats = { count: 0, points: 0, minutes: 0 }
@@ -166,7 +160,11 @@ export default class QuestionairePaneCreateHeader extends WebComponent {
 
       this.discoveredPublishedVersions = versions.filter(isNamedNode)
     } catch (error) {
-      console.error('Unable to discover published questionnaire versions', error)
+      const status = (error as { status?: number, response?: { status?: number } })?.response?.status ??
+        (error as { status?: number })?.status
+      if (status !== 401 && status !== 403 && status !== 404) {
+        console.error('Unable to discover published questionnaire versions', error)
+      }
     }
   }
 
@@ -187,38 +185,11 @@ export default class QuestionairePaneCreateHeader extends WebComponent {
     const questionaire = this.questionaire ?? { store: null, subject: null }
     const store = questionaire.store
     const subject = questionaire.subject
-    if (!store || !subject) return
-
-    const baseUrl = subject.doc().uri.replace(/index\.ttl$/, '')
-    const draft = sym(`${baseUrl}draft.ttl`)
-    this.instructionsDraft = readQuestionValue(store, draft, 'description')
-    this.instructionsOpen = true
-  }
-
-  private closeInstructions () {
-    if (this.savingInstructions) return
-    this.instructionsOpen = false
-  }
-
-  private async saveInstructions () {
-    const questionaire = this.questionaire ?? { store: null, subject: null }
-    const store = questionaire.store
-    const subject = questionaire.subject
-    if (!store || !subject) return
-
-    this.savingInstructions = true
-    try {
-      const baseUrl = subject.doc().uri.replace(/index\.ttl$/, '')
-      await createQuestionaireLogic(store).updateQuestionnaireDescription({
-        baseUrl,
-        description: this.instructionsDraft
-      })
-      this.instructionsOpen = false
-    } catch (error) {
-      this.publishError = error instanceof Error ? error.message : String(error)
-    } finally {
-      this.savingInstructions = false
-    }
+    if (!store || !subject || this.informationDialog) return
+    this.informationDialog = showDialog(QuestionnaireInformationDialog, {
+      props: { store, subject, onSaved: () => this.requestUpdate() },
+      onClose: () => { this.informationDialog = null }
+    })
   }
 
   private cancelTitleEdit () {
@@ -592,34 +563,6 @@ export default class QuestionairePaneCreateHeader extends WebComponent {
           </button>
         </div>
       </div>
-      ${this.instructionsOpen
-        ? html`
-            <div class="questionaire-pane-create-header-instructions-overlay" role="dialog" aria-modal="true" aria-labelledby="questionaire-instructions-title">
-              <section class="questionaire-pane-create-header-instructions-dialog">
-                <div class="questionaire-pane-create-header-instructions-dialog-header">
-                  <div>
-                    <p class="questionaire-pane-create-header-instructions-kicker">Questionnaire instructions</p>
-                    <h2 id="questionaire-instructions-title">Help participants get started</h2>
-                  </div>
-                  <button type="button" aria-label="Close instructions" ?disabled=${this.savingInstructions} @click=${() => this.closeInstructions()}>×</button>
-                </div>
-                <textarea
-                  aria-label="Questionnaire instructions"
-                  rows="6"
-                  .value=${this.instructionsDraft}
-                  ?disabled=${this.savingInstructions}
-                  @input=${(event: Event) => { this.instructionsDraft = (event.currentTarget as HTMLTextAreaElement).value }}
-                ></textarea>
-                <div class="questionaire-pane-create-header-instructions-actions">
-                  <button type="button" ?disabled=${this.savingInstructions} @click=${() => this.closeInstructions()}>Cancel</button>
-                  <button type="button" ?disabled=${this.savingInstructions} @click=${() => { void this.saveInstructions() }}>
-                    ${this.savingInstructions ? 'Saving…' : 'Save instructions'}
-                  </button>
-                </div>
-              </section>
-            </div>
-          `
-        : ''}
     `
   }
 }

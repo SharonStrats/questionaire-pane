@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { graph, literal, sym, type LiveStore, type Statement } from 'rdflib'
 import { createQuestionaireMutations } from './questionMutations'
 import { questionairePredicates } from './predicates'
-import { readQuestionGradingCriteria } from './questionAccessors'
+import { readQuestionGradingCriteria, readQuestionResponseKinds, readQuestionResponsePartDetails } from './questionAccessors'
 
 describe('weighted grading criteria persistence', () => {
   it('replaces legacy literals with ordered weighted criterion resources', async () => {
@@ -67,5 +67,54 @@ describe('weighted grading criteria persistence', () => {
       criteria: [{ criterion: 'mentions sunlight', points: 0 }]
     })).rejects.toThrow('positive whole-number weight')
     expect(update).not.toHaveBeenCalled()
+  })
+
+  it('stores accepted answers and criteria per Fill in the Blank explanation and clears them when switched back', async () => {
+    const store = graph() as LiveStore
+    const update = vi.fn(async (deleted: Statement[], inserted: Statement[]) => {
+      store.removeStatements(deleted)
+      inserted.forEach(statement => {
+        store.add(statement.subject, statement.predicate, statement.object, statement.why)
+      })
+    })
+    Object.defineProperty(store, 'fetcher', { value: { load: vi.fn().mockResolvedValue(undefined) } })
+    Object.defineProperty(store, 'updater', { value: { update } })
+    const question = sym('https://pod.example/questions/q1.ttl#this')
+    const mutations = createQuestionaireMutations(store)
+
+    await mutations.updateQuestionAnswers({
+      question,
+      answers: ['Paris', 'Light energy'],
+      responseKinds: ['short-text', 'long-text'],
+      responsePartDetails: [
+        { answers: ['ignored'], criteria: [] },
+        {
+          answers: ['Light energy', 'Energy from the sun'],
+          criteria: [{ criterion: 'mentions chlorophyll', points: 2 }]
+        }
+      ]
+    })
+
+    expect(readQuestionResponseKinds(store, question)).toEqual(['short-text', 'long-text'])
+    expect(readQuestionResponsePartDetails(store, question)).toEqual([
+      { answers: [], criteria: [] },
+      {
+        answers: ['Light energy', 'Energy from the sun'],
+        criteria: [{ criterion: 'mentions chlorophyll', points: 2 }]
+      }
+    ])
+
+    await mutations.updateQuestionAnswers({
+      question,
+      answers: ['Paris', 'Light energy'],
+      responseKinds: ['short-text', 'short-text']
+    })
+
+    expect(readQuestionResponsePartDetails(store, question)).toEqual([
+      { answers: [], criteria: [] },
+      { answers: [], criteria: [] }
+    ])
+    expect(store.statementsMatching(undefined, questionairePredicates.question.criterionText, undefined, question.doc()))
+      .toHaveLength(0)
   })
 })

@@ -175,6 +175,35 @@ export function readQuestionResponseKinds (store: LiveStore, question: NamedNode
   return parts.map((part) => part.kind)
 }
 
+export type ResponsePartDetails = {
+  answers: string[]
+  criteria: GradingCriterion[]
+}
+
+function positionOf (store: LiveStore, resource: NamedNode, document: NamedNode) {
+  return Number(store.any(resource, questionairePredicates.question.position, undefined, document)?.value ?? 0)
+}
+
+export function readQuestionResponsePartDetails (store: LiveStore, question: NamedNode): ResponsePartDetails[] {
+  const document = question.doc()
+  const linked = (subject: NamedNode, predicate: Parameters<LiveStore['each']>[1]) => store.each(subject, predicate, undefined, document)
+    .filter(object => object.termType === 'NamedNode')
+    .map(object => object as NamedNode)
+    .sort((left, right) => positionOf(store, left, document) - positionOf(store, right, document))
+
+  return linked(question, questionairePredicates.question.responsePart).map(part => ({
+    answers: linked(part, questionairePredicates.question.answer)
+      .map(answer => store.any(answer, questionairePredicates.question.answerText, undefined, document)?.value ?? '')
+      .filter(Boolean),
+    criteria: linked(part, questionairePredicates.question.gradingCriterion)
+      .map(resource => ({
+        criterion: store.any(resource, questionairePredicates.question.criterionText, undefined, document)?.value ?? '',
+        points: Number(store.any(resource, questionairePredicates.question.criterionPoints, undefined, document)?.value ?? 1)
+      }))
+      .filter(({ criterion, points }) => criterion.trim() && Number.isInteger(points) && points > 0)
+  }))
+}
+
 export function readQuestionAnswerValuesByPosition (store: LiveStore, question: NamedNode): string[] {
   return store.statementsMatching(question, questionairePredicates.question.answer, undefined, question.doc())
     .map(statement => statement.object)

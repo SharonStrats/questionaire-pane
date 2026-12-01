@@ -43,7 +43,8 @@ export default {
       baseUrl: newPaneOptions.newBase,
       title: newPaneOptions.title || 'Untitled Questionaire',
       author: newPaneOptions.me ?? null,
-      created: new Date()
+      created: new Date(),
+      format: newPaneOptions.format ?? 'quiz'
     })
     newPaneOptions.newInstance = structure.index
 

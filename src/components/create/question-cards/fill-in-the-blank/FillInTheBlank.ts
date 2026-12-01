@@ -5,7 +5,8 @@ import styles from './FillInTheBlank.styles.css'
 import QuestionairePaneCreateQuestionCardBase from '../card-base/CardBase'
 import '../../../shared/FormattingToolbar'
 import '../../../shared/FormattedTextEditor'
-import { readQuestionResponseKinds, readQuestionValue, readQuestionValues } from '../../../../service/questionAccessors'
+import { readQuestionResponseKinds, readQuestionResponsePartDetails, readQuestionValue, readQuestionValues } from '../../../../service/questionAccessors'
+import type { GradingCriterion } from '../../../../service/shortAnswerSidecarClient'
 import '../header/Header'
 import '../footer/Footer'
 import '../image-upload/ImageUpload'
@@ -41,6 +42,15 @@ export default class QuestionairePaneCreateQuestionFillInTheBlank extends Questi
   private accessor draftResponseKinds: Array<'short-text' | 'long-text'> = []
 
   @state()
+  private accessor draftPartAnswers: string[][] = []
+
+  @state()
+  private accessor draftPartCriteria: GradingCriterion[][] = []
+
+  @state()
+  private accessor saveError = ''
+
+  @state()
   private accessor loadedQuestionUri: string | null = null
 
   protected willUpdate () {
@@ -59,12 +69,20 @@ export default class QuestionairePaneCreateQuestionFillInTheBlank extends Questi
     this.pointsCustomized = storedPoints !== this.getBlankCount(title)
     this.draftAnswers = this.getQuestionAnswers()
     this.draftResponseKinds = readQuestionResponseKinds(this.getStore()!, question)
+    const partDetails = readQuestionResponsePartDetails(this.getStore()!, question)
+    this.draftPartAnswers = this.draftResponseKinds.map((kind, index) => {
+      const saved = partDetails[index]?.answers ?? []
+      if (saved.length > 0) return saved
+      return kind === 'long-text' ? [this.draftAnswers[index] ?? ''] : []
+    })
+    this.draftPartCriteria = this.draftResponseKinds.map((_, index) => partDetails[index]?.criteria ?? [])
     this.loadedQuestionUri = question.uri
   }
 
   protected resetDraft () {
     super.resetDraft()
     this.loadedQuestionUri = null
+    this.saveError = ''
   }
 
   private getQuestionTitle () {
@@ -126,21 +144,41 @@ export default class QuestionairePaneCreateQuestionFillInTheBlank extends Questi
     const explanation = this.draftExplanation.trim()
     const image = this.draftImage.trim()
     const points = Number.parseInt(this.draftPoints, 10)
-    const answers = this.draftAnswers.map((answer) => answer.trim())
+    const blankCount = this.getBlankCount(this.draftTitle)
+    const kinds = Array.from({ length: blankCount }, (_, index) => this.draftResponseKinds[index] ?? 'short-text')
+    const answers = Array.from({ length: blankCount }, (_, index) => kinds[index] === 'long-text'
+      ? (this.draftPartAnswers[index] ?? []).map(answer => answer.trim()).find(Boolean) ?? ''
+      : (this.draftAnswers[index] ?? '').trim())
+    const responsePartDetails = kinds.map((kind, index) => kind === 'long-text'
+      ? {
+          answers: this.draftPartAnswers[index] ?? [],
+          criteria: (this.draftPartCriteria[index] ?? []).filter(({ criterion }) => criterion.trim())
+        }
+      : undefined)
 
-    await logic.updateQuestionText({ question, title })
-    await logic.updateQuestionHint({ question, hint })
-    await logic.updateQuestionExplanation({ question, explanation })
-    await logic.updateQuestionImage({ question, image })
-    await logic.updateQuestionPoints({ question, points: Number.isFinite(points) ? points : 0 })
-    await logic.updateQuestionAnswers({
-      question,
-      answers,
-      responseKinds: this.draftResponseKinds
-    })
+    if (responsePartDetails.some(details => details?.criteria.some(({ points }) => !Number.isInteger(points) || points < 1))) {
+      this.saveError = 'Each grading criterion needs a positive whole-number weight.'
+      return
+    }
 
-    this.emitQuestionChanged()
-    this.emitQuestionSaved()
+    try {
+      await logic.updateQuestionText({ question, title })
+      await logic.updateQuestionHint({ question, hint })
+      await logic.updateQuestionExplanation({ question, explanation })
+      await logic.updateQuestionImage({ question, image })
+      await logic.updateQuestionPoints({ question, points: Number.isFinite(points) ? points : 0 })
+      await logic.updateQuestionAnswers({
+        question,
+        answers,
+        responseKinds: kinds,
+        responsePartDetails
+      })
+      this.saveError = ''
+      this.emitQuestionChanged()
+      this.emitQuestionSaved()
+    } catch (error) {
+      this.saveError = error instanceof Error ? error.message : 'Unable to save the question.'
+    }
   }
 
   private insertBlank () {
@@ -165,6 +203,157 @@ export default class QuestionairePaneCreateQuestionFillInTheBlank extends Questi
     while (kinds.length <= index) kinds.push('short-text')
     kinds[index] = kind
     this.draftResponseKinds = kinds
+
+    if (kind === 'long-text' && !(this.draftPartAnswers[index]?.length)) {
+      this.updatePartAnswers(index, [this.draftAnswers[index] ?? ''])
+    }
+    if (kind === 'short-text' && !this.draftAnswers[index]?.trim()) {
+      const firstAccepted = this.draftPartAnswers[index]?.find(answer => answer.trim())
+      if (firstAccepted) this.updateAnswer(index, firstAccepted)
+    }
+  }
+
+  private updatePartAnswers (index: number, answers: string[]) {
+    const all = this.draftPartAnswers.slice()
+    while (all.length <= index) all.push([])
+    all[index] = answers
+    this.draftPartAnswers = all
+  }
+
+  private updatePartCriteria (index: number, criteria: GradingCriterion[]) {
+    const all = this.draftPartCriteria.slice()
+    while (all.length <= index) all.push([])
+    all[index] = criteria
+    this.draftPartCriteria = all
+    this.saveError = ''
+  }
+
+  private focusInput (blank: number, selector: string, position: number) {
+    void this.updateComplete.then(() => {
+      const scope = this.renderRoot.querySelectorAll('.questionaire-pane-create-question-fill-in-the-blank-answer-row')[blank]
+      scope?.querySelectorAll<HTMLInputElement>(selector)[position]?.focus()
+    })
+  }
+
+  private partAnswers (blank: number) {
+    return this.draftPartAnswers[blank]?.length ? this.draftPartAnswers[blank] : ['']
+  }
+
+  private addPartAnswerAfter (blank: number, index: number) {
+    const answers = this.partAnswers(blank)
+    this.updatePartAnswers(blank, [...answers.slice(0, index + 1), '', ...answers.slice(index + 1)])
+    this.focusInput(blank, '.questionaire-pane-create-question-fill-in-the-blank-accepted-answer input', index + 1)
+  }
+
+  private addPartCriterionAfter (blank: number, index: number) {
+    const criteria = this.draftPartCriteria[blank] ?? []
+    this.updatePartCriteria(blank, [...criteria.slice(0, index + 1), { criterion: '', points: 1 }, ...criteria.slice(index + 1)])
+    this.focusInput(blank, '.questionaire-pane-create-question-fill-in-the-blank-criterion input[type="text"]', index + 1)
+  }
+
+  private renderExplanationFields (blank: number) {
+    const answers = this.partAnswers(blank)
+    const criteria = this.draftPartCriteria[blank] ?? []
+    return html`
+      <div class="questionaire-pane-create-question-fill-in-the-blank-explanation">
+        <div class="questionaire-pane-create-question-fill-in-the-blank-field-header">
+          <label>Accepted answers</label>
+          <button
+            class="questionaire-pane-create-question-fill-in-the-blank-link-button"
+            type="button"
+            @click=${() => this.addPartAnswerAfter(blank, answers.length - 1)}
+          >Add answer</button>
+        </div>
+        ${answers.map((answer, index) => html`
+          <div class="questionaire-pane-create-question-fill-in-the-blank-accepted-answer">
+            <input
+              class="questionaire-pane-create-question-fill-in-the-blank-input"
+              type="text"
+              aria-label=${`Blank ${blank + 1} accepted answer ${index + 1}`}
+              placeholder="Enter an accepted answer..."
+              .value=${answer}
+              @input=${(event: Event) => {
+                const next = answers.slice()
+                next[index] = (event.currentTarget as HTMLInputElement).value
+                this.updatePartAnswers(blank, next)
+              }}
+              @keydown=${(event: KeyboardEvent) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault()
+                  this.addPartAnswerAfter(blank, index)
+                }
+              }}
+            />
+            ${index > 0 ? html`
+              <button
+                class="questionaire-pane-create-question-fill-in-the-blank-link-button questionaire-pane-create-question-fill-in-the-blank-remove"
+                type="button"
+                aria-label="Remove accepted answer"
+                @click=${() => this.updatePartAnswers(blank, answers.filter((_, answerIndex) => answerIndex !== index))}
+              >Remove</button>
+            ` : ''}
+          </div>
+        `)}
+
+        <div class="questionaire-pane-create-question-fill-in-the-blank-field-header">
+          <label>Grading criteria <span>(optional)</span></label>
+          <button
+            class="questionaire-pane-create-question-fill-in-the-blank-link-button"
+            type="button"
+            @click=${() => this.addPartCriterionAfter(blank, criteria.length - 1)}
+          >Add criterion</button>
+        </div>
+        ${criteria.length > 0
+          ? criteria.map((criterion, index) => html`
+            <div class="questionaire-pane-create-question-fill-in-the-blank-criterion">
+              <input
+                class="questionaire-pane-create-question-fill-in-the-blank-input"
+                type="text"
+                aria-label=${`Blank ${blank + 1} criterion ${index + 1}`}
+                placeholder="What should a correct answer include?"
+                .value=${criterion.criterion}
+                @input=${(event: Event) => {
+                  const next = criteria.slice()
+                  next[index] = { ...next[index], criterion: (event.currentTarget as HTMLInputElement).value }
+                  this.updatePartCriteria(blank, next)
+                }}
+                @keydown=${(event: KeyboardEvent) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault()
+                    this.addPartCriterionAfter(blank, index)
+                  }
+                }}
+              />
+              <input
+                class="questionaire-pane-create-question-fill-in-the-blank-input questionaire-pane-create-question-fill-in-the-blank-criterion-points"
+                type="number"
+                min="1"
+                step="1"
+                required
+                aria-label=${`Blank ${blank + 1} criterion ${index + 1} weight in points`}
+                .value=${String(criterion.points)}
+                @change=${(event: Event) => {
+                  const points = Number((event.currentTarget as HTMLInputElement).value)
+                  if (!Number.isInteger(points) || points < 1) {
+                    this.saveError = 'Each grading criterion needs a positive whole-number weight.'
+                    return
+                  }
+                  const next = criteria.slice()
+                  next[index] = { ...next[index], points }
+                  this.updatePartCriteria(blank, next)
+                }}
+              />
+              <button
+                class="questionaire-pane-create-question-fill-in-the-blank-link-button questionaire-pane-create-question-fill-in-the-blank-remove"
+                type="button"
+                aria-label="Remove criterion"
+                @click=${() => this.updatePartCriteria(blank, criteria.filter((_, criterionIndex) => criterionIndex !== index))}
+              >Remove</button>
+            </div>
+          `)
+          : html`<div class="questionaire-pane-create-question-fill-in-the-blank-criteria-note">Accepted answers remain the fallback when no criteria are added. Give each criterion a point weight to control its share of this blank's score.</div>`}
+      </div>
+    `
   }
 
   private updateQuestionDraftTitle (value: string) {
@@ -284,18 +473,22 @@ export default class QuestionairePaneCreateQuestionFillInTheBlank extends Questi
                   <option value="long-text">Explanation</option>
                 </select>
               </div>
-            <div class="questionaire-pane-create-question-fill-in-the-blank-answer-editor">
-              <questionaire-pane-formatted-text-editor
-                class="questionaire-pane-create-question-fill-in-the-blank-answer-input"
-                single-line
-                placeholder=${responseKinds[index] === 'long-text' ? 'Optional grading guidance' : 'Answer'}
-                .value=${answer}
-                @questionaire-formatted-text-input=${(event: CustomEvent<{ value: string }>) => {
-                  this.updateAnswer(index, event.detail.value)
-                }}
-              ></questionaire-pane-formatted-text-editor>
-              <questionaire-pane-formatting-toolbar></questionaire-pane-formatting-toolbar>
-            </div>
+            ${responseKinds[index] === 'long-text'
+              ? this.renderExplanationFields(index)
+              : html`
+                <div class="questionaire-pane-create-question-fill-in-the-blank-answer-editor">
+                  <questionaire-pane-formatted-text-editor
+                    class="questionaire-pane-create-question-fill-in-the-blank-answer-input"
+                    single-line
+                    placeholder="Answer"
+                    .value=${answer}
+                    @questionaire-formatted-text-input=${(event: CustomEvent<{ value: string }>) => {
+                      this.updateAnswer(index, event.detail.value)
+                    }}
+                  ></questionaire-pane-formatted-text-editor>
+                  <questionaire-pane-formatting-toolbar></questionaire-pane-formatting-toolbar>
+                </div>
+              `}
             </div>
           `)}
           <div class="questionaire-pane-create-question-fill-in-the-blank-note">
@@ -303,6 +496,8 @@ export default class QuestionairePaneCreateQuestionFillInTheBlank extends Questi
             <span>Answers are checked case-insensitively.</span>
           </div>
         </div>
+
+        ${this.saveError ? html`<p class="questionaire-pane-create-question-fill-in-the-blank-save-error" role="alert">${this.saveError}</p>` : ''}
 
         <questionaire-pane-create-question-footer
           .points=${String(points)}

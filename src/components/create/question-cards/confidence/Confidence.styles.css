@@ -8,7 +8,8 @@
 .questionaire-pane-create-question-confidence-type-title { color: var(--solid-ui-color-slate-900, #1E293B); font-size: 13px; font-weight: 600; }
 .questionaire-pane-create-question-confidence-type-description { color: var(--solid-ui-color-slate-400, #94A3B8); font-size: 11px; }
 .questionaire-pane-create-question-confidence-type-chevron { display: inline-flex; align-items: center; justify-content: center; color: var(--solid-ui-color-slate-400, #94A3B8); }
-.questionaire-pane-create-question-confidence-textarea, .questionaire-pane-create-question-confidence-input { width: 100%; border: 1px solid #e2e5ea; border-radius: 12px; background: white; color: #0f172a; font: inherit; transition: border-color 0.15s ease, box-shadow 0.15s ease; }
+.questionaire-pane-create-question-confidence-input { width: 100%; border: 1px solid #e2e5ea; border-radius: 12px; background: white; color: #0f172a; font: inherit; transition: border-color 0.15s ease, box-shadow 0.15s ease; }
+.questionaire-pane-create-question-confidence-textarea { border: 1px solid #e2e5ea !important; padding: 0; min-height: 128px; }
 .questionaire-pane-create-question-confidence-textarea { min-height: 128px; padding: 16px; resize: vertical; font-size: 14px; line-height: 1.6; }
 .questionaire-pane-create-question-confidence-input { padding: 12px 14px; font-size: 13px; }
 .questionaire-pane-create-question-confidence-scale { display: flex; gap: 8px; flex-wrap: wrap; }

@@ -5,6 +5,7 @@ export interface QuestionaireStructureOptions {
   title: string
   author?: NamedNode | null
   created?: Date
+  format?: 'quiz' | 'survey'
 }
 
 export interface QuestionaireStructureResult {

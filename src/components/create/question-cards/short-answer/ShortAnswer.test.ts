@@ -98,6 +98,18 @@ describe('short-answer accepted answer editor', () => {
     element.remove()
   })
 
+  it('creates the next accepted answer when Enter is pressed', async () => {
+    const { element } = await renderShortAnswer(['4'])
+    const root = element.shadowRoot ?? element
+    const answer = root.querySelector<HTMLInputElement>('input[placeholder="Enter an accepted answer..."]')
+    answer?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+    await element.updateComplete
+
+    expect(root.querySelectorAll('input[placeholder="Enter an accepted answer..."]')).toHaveLength(2)
+    expect((root.querySelectorAll('input[placeholder="Enter an accepted answer..."]')[1] as HTMLInputElement).value).toBe('')
+    element.remove()
+  })
+
   it('edits weighted criteria and saves criterion resources', async () => {
     const { element, store, question } = await renderShortAnswer([], [
       { criterion: 'mentions sunlight', points: 2 }
@@ -131,6 +143,18 @@ describe('short-answer accepted answer editor', () => {
       statement.predicate.value === questionairePredicates.question.gradingCriterion.value
     )).toBe(true)
 
+    element.remove()
+  })
+
+  it('creates the next grading criterion when Enter is pressed', async () => {
+    const { element } = await renderShortAnswer([], [{ criterion: 'mentions sunlight', points: 1 }])
+    const root = element.shadowRoot ?? element
+    const criterion = root.querySelector<HTMLInputElement>('input[placeholder="What should a correct answer include?"]')
+    criterion?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+    await element.updateComplete
+
+    expect(root.querySelectorAll('input[placeholder="What should a correct answer include?"]')).toHaveLength(2)
+    expect(root.querySelector('[aria-label="Criterion 2 weight in points"]')).not.toBeNull()
     element.remove()
   })
 })

@@ -1,27 +1,50 @@
-:host { display: block; }
+questionaire-pane-formatted-text-editor {
+  display: block;
+  box-sizing: border-box;
+  border: 1px solid #e2e5ea;
+  border-radius: 12px;
+  background: white;
+  outline: none;
+}
 
+questionaire-pane-formatted-text-editor:focus,
 questionaire-pane-formatted-text-editor:focus-within {
-  border-color: #e2e5ea !important;
+  border: 1px solid #e2e5ea !important;
   box-shadow: none !important;
   outline: none !important;
 }
 
-[contenteditable="true"] {
+questionaire-pane-formatted-text-editor > [contenteditable="true"] {
   display: block;
   width: 100%;
   box-sizing: border-box;
+  margin: 0;
+  padding: 16px;
+  cursor: text;
+  user-select: text;
   outline: none;
 }
 
-[contenteditable="true"].single-line {
+questionaire-pane-formatted-text-editor > [contenteditable="true"]:focus,
+questionaire-pane-formatted-text-editor > [contenteditable="true"]:focus-visible {
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+  -webkit-appearance: none;
+}
+
+questionaire-pane-formatted-text-editor > [contenteditable="true"].single-line {
+  padding: 0;
   min-height: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-[contenteditable="true"]:not(.single-line) {
-  min-height: 96px;
+questionaire-pane-formatted-text-editor > [contenteditable="true"].multi-line {
+  min-height: 128px;
+  height: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  overflow: visible;
 }

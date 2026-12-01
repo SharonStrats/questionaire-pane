@@ -13,6 +13,9 @@ export const questionairePredicates = {
     title: schema('name'),
     // DCMI Terms dct:description: a textual description of the questionnaire.
     description: dct('description'),
+    references: dct('references'),
+    referenceName: schema('name'),
+    referenceMediaType: schema('encodingFormat'),
     // DCMI Terms dct:creator: the agent responsible for creating the resource.
     creator: dct('creator'),
     // schema:Quiz is the resource type; status distinguishes draft from published.

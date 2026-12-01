@@ -135,6 +135,30 @@ export default class QuestionairePaneCreateQuestionShortAnswer extends Questiona
     }
   }
 
+  private addAnswerAfter (index: number) {
+    this.draftAnswers = [
+      ...this.draftAnswers.slice(0, index + 1),
+      '',
+      ...this.draftAnswers.slice(index + 1)
+    ]
+    void this.updateComplete.then(() => {
+      const input = this.renderRoot.querySelectorAll<HTMLInputElement>('input[placeholder="Enter an accepted answer..."]')[index + 1]
+      input?.focus()
+    })
+  }
+
+  private addCriterionAfter (index: number) {
+    this.draftCriteria = [
+      ...this.draftCriteria.slice(0, index + 1),
+      { criterion: '', points: 1 },
+      ...this.draftCriteria.slice(index + 1)
+    ]
+    void this.updateComplete.then(() => {
+      const input = this.renderRoot.querySelectorAll<HTMLInputElement>('input[placeholder="What should a correct answer include?"]')[index + 1]
+      input?.focus()
+    })
+  }
+
   render() {
     const store = this.getStore()
     const question = this.question
@@ -248,6 +272,12 @@ export default class QuestionairePaneCreateQuestionShortAnswer extends Questiona
                       answers[index] = (event.currentTarget as HTMLInputElement).value
                       this.draftAnswers = answers
                     }}
+                    @keydown=${(event: KeyboardEvent) => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault()
+                        this.addAnswerAfter(index)
+                      }
+                    }}
                   />
                   ${index > 0 ? html`
                     <button
@@ -285,6 +315,12 @@ export default class QuestionairePaneCreateQuestionShortAnswer extends Questiona
                       criteria[index] = { ...criteria[index], criterion: (event.currentTarget as HTMLInputElement).value }
                       this.draftCriteria = criteria
                       this.saveError = ''
+                    }}
+                    @keydown=${(event: KeyboardEvent) => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault()
+                        this.addCriterionAfter(index)
+                      }
                     }}
                   />
                   <input

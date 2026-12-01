@@ -2,18 +2,17 @@ import { html } from 'lit'
 import { customElement, WebComponent } from 'solid-ui'
 import styles from './FormattingToolbar.styles.css'
 import { applyTextFormat, type TextFormat } from './formatting'
-import './FormattedTextEditor'
+import FormattedTextEditor from './FormattedTextEditor'
 
 @customElement('questionaire-pane-formatting-toolbar')
 export default class FormattingToolbar extends WebComponent {
   static styles = styles
 
   private format (format: TextFormat) {
-    const editor = this.parentElement?.querySelector<HTMLElement>('questionaire-pane-formatted-text-editor') as
-      | (HTMLElement & { toggleFormat?: (value: TextFormat) => void; isFormatActive?: (value: TextFormat) => boolean })
-      | null
-    if (editor?.toggleFormat) {
-      editor.toggleFormat?.(format)
+    const editor = this.editor
+    if (editor) {
+      editor.toggleFormat(format)
+      this.requestUpdate()
       return
     }
     const target = this.parentElement?.querySelector<HTMLTextAreaElement>('textarea, input')
@@ -27,7 +26,7 @@ export default class FormattingToolbar extends WebComponent {
 
   render () {
     return html`
-      <div class="questionaire-pane-formatting-toolbar" role="toolbar" aria-label="Text formatting" @questionaire-format-changed=${() => this.requestUpdate()}>
+      <div class="questionaire-pane-formatting-toolbar" role="toolbar" aria-label="Text formatting">
         <span class="questionaire-pane-formatting-toolbar-label">Format selection:</span>
         <button type="button" aria-label="Subscript" title="Subscript" aria-pressed=${this.editor?.isFormatActive?.('subscript') ?? false} @mousedown=${(event: MouseEvent) => event.preventDefault()} @click=${() => this.format('subscript')}>x<sub>2</sub></button>
         <button type="button" aria-label="Superscript" title="Superscript" aria-pressed=${this.editor?.isFormatActive?.('superscript') ?? false} @mousedown=${(event: MouseEvent) => event.preventDefault()} @click=${() => this.format('superscript')}>x<sup>2</sup></button>
@@ -36,6 +35,12 @@ export default class FormattingToolbar extends WebComponent {
   }
 
   private get editor () {
-    return this.parentElement?.querySelector<HTMLElement & { isFormatActive?: (value: TextFormat) => boolean }>('questionaire-pane-formatted-text-editor')
+    let container = this.parentElement
+    while (container) {
+      const editor = container.querySelector<FormattedTextEditor>('questionaire-pane-formatted-text-editor')
+      if (editor) return editor
+      container = container.parentElement
+    }
+    return null
   }
 }

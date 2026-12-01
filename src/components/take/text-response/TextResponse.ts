@@ -5,7 +5,7 @@ import { customElement, WebComponent } from 'solid-ui'
 import { type NamedNode } from 'rdflib'
 import styles from './TextResponse.styles.css'
 import { questionaireContext, type QuestionaireContext } from '../../../context'
-import { readQuestionAnswerValuesByPosition, readQuestionGradingCriteria, readQuestionResponseKinds, readQuestionValue, readQuestionValues } from '../../../service/questionAccessors'
+import { readQuestionAnswerValuesByPosition, readQuestionGradingCriteria, readQuestionResponseKinds, readQuestionResponsePartDetails, readQuestionValue, readQuestionValues } from '../../../service/questionAccessors'
 import { loadQuizAiService } from '../../../service/quizAiService'
 import { getQuestionnaireFormat } from '../../../service/questionQueries'
 import { renderFormattedText } from '../../shared/formatting'
@@ -64,6 +64,8 @@ export default class QuestionairePaneTakeQuestionTextResponse extends WebCompone
 
     const responseKinds = readQuestionResponseKinds(store, question)
     const guidance = readQuestionAnswerValuesByPosition(store, question)
+    const partDetails = readQuestionResponsePartDetails(store, question)
+    const questionCriteria = readQuestionGradingCriteria(store, question)
     const longAnswerIndexes = responseKinds
       .map((kind, index) => kind === 'long-text' && this.draftBlankAnswers[index]?.trim() ? index : -1)
       .filter(index => index >= 0)
@@ -71,12 +73,14 @@ export default class QuestionairePaneTakeQuestionTextResponse extends WebCompone
 
     try {
       const service = await loadQuizAiService()
-      const evaluations = await Promise.all(longAnswerIndexes.map(index =>
-        service.evaluateShortAnswer(this.draftBlankAnswers[index], guidance[index] ? [guidance[index]] : [], {
+      const evaluations = await Promise.all(longAnswerIndexes.map(index => {
+        const details = partDetails[index]
+        const acceptedAnswers = details?.answers.length ? details.answers : guidance[index] ? [guidance[index]] : []
+        return service.evaluateShortAnswer(this.draftBlankAnswers[index], acceptedAnswers, {
           question: this.getTitle(),
-          gradingCriteria: readQuestionGradingCriteria(store, question)
+          gradingCriteria: details?.criteria.length ? details.criteria : questionCriteria
         })
-      ))
+      }))
       const evaluation = evaluations.reduce((combined, current) => ({
         correct: combined.correct && current.correct,
         score: combined.score + current.score,

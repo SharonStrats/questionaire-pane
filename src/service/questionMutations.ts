@@ -15,6 +15,14 @@ import { questionairePredicates } from './predicates'
 import { nextPublishedVersion } from './publishedVersion'
 import { nextQuestionNumber } from './questionNumbering'
 import type { GradingCriterion } from './shortAnswerSidecarClient'
+import type { ResponsePartDetails } from './questionAccessors'
+import {
+  publishQuestionnaireReferences,
+  questionnaireReferenceStatements,
+  readQuestionnaireReferences,
+  validateQuestionnaireReferences,
+  type QuestionnaireReference
+} from './questionnaireReferences'
 
 const dct = Namespace('http://purl.org/dc/terms/')
 const schema = Namespace('https://schema.org/')
@@ -95,6 +103,7 @@ const quizCorrectOption = quiz('correctOption')
 const quizAnswer = quiz('answer')
 const answerClass = questionairePredicates.question.answerClass
 const answerText = questionairePredicates.question.answerText
+const gradingCriterionClass = sym('https://sharonstrats.github.io/solidnext-vocab/vocab/quiz#GradingCriterion')
 const eduQuestionType = questionairePredicates.question.eduQuestionType
 const questionImage = questionairePredicates.question.image
 const orderedItems = questionairePredicates.question.orderedItems
@@ -141,7 +150,7 @@ async function enqueueDocumentUpdate<T> (
 export interface QuestionaireMutationService {
   createQuestionnaireDocument(doc: NamedNode, turtle: string): Promise<boolean>
   updateQuestionnaireTitle(options: { baseUrl: string, title: string }): Promise<void>
-  updateQuestionnaireDescription(options: { baseUrl: string, description: string }): Promise<void>
+  updateQuestionnaireDescription(options: { baseUrl: string, description: string, references?: QuestionnaireReference[] }): Promise<void>
   updateQuestionnaireFormat(options: { baseUrl: string, format: 'quiz' | 'survey' }): Promise<void>
   addQuestionToQuestionnaire(options: QuestionaireQuestionOptions): Promise<QuestionaireQuestionResult>
   createQuestionnaireStructure(options: QuestionaireStructureOptions): Promise<QuestionaireStructureResult>
@@ -157,6 +166,7 @@ export interface QuestionaireMutationService {
     question: NamedNode
     answers: string[]
     responseKinds?: Array<'short-text' | 'long-text'>
+    responsePartDetails?: Array<ResponsePartDetails | undefined>
   }): Promise<void>
   updateQuestionItems(options: { question: NamedNode, items: string[] }): Promise<void>
   updateQuestionMatchPairs(options: { question: NamedNode, leftItems: string[], rightItems: string[] }): Promise<void>
@@ -193,7 +203,7 @@ export function createQuestionaireMutations (store: LiveStore): QuestionaireMuta
     await updater.update(del, ins)
   }
 
-  async function updateQuestionnaireDescription (options: { baseUrl: string, description: string }) {
+  async function updateQuestionnaireDescription (options: { baseUrl: string, description: string, references?: QuestionnaireReference[] }) {
     const fetcher = store.fetcher
     const updater = store.updater
     if (!fetcher || !updater) {
@@ -204,6 +214,7 @@ export function createQuestionaireMutations (store: LiveStore): QuestionaireMuta
     const draft = sym(`${baseUrl}draft.ttl`)
     const draftDoc = draft.doc()
 
+    if (options.references) validateQuestionnaireReferences(options.references)
     await fetcher.load(draftDoc)
 
     const del = [
@@ -212,6 +223,15 @@ export function createQuestionaireMutations (store: LiveStore): QuestionaireMuta
     const ins = options.description.trim()
       ? [st(draft, dct('description'), literal(options.description), draftDoc)]
       : []
+    if (options.references) {
+      for (const reference of readQuestionnaireReferences(store, draft)) {
+        const resource = sym(reference.url)
+        del.push(...store.statementsMatching(resource, questionairePredicates.questionnaire.referenceName, undefined, draftDoc))
+        del.push(...store.statementsMatching(resource, questionairePredicates.questionnaire.referenceMediaType, undefined, draftDoc))
+      }
+      del.push(...store.statementsMatching(draft, questionairePredicates.questionnaire.references, undefined, draftDoc))
+      ins.push(...questionnaireReferenceStatements(draft, options.references))
+    }
 
     await updater.update(del, ins)
   }
@@ -374,9 +394,13 @@ export function createQuestionaireMutations (store: LiveStore): QuestionaireMuta
 
     const created = options.created ?? new Date()
     const author = options.author ?? null
+    const format = options.format ?? 'quiz'
+    const questionnaireType = format === 'survey'
+      ? questionairePredicates.questionnaire.surveyType
+      : questionairePredicates.questionnaire.quizType
     const indexTurtle = buildTurtleDocument(indexDoc, scratch => {
       scratch.add(index, ns.rdf('type'), disco('Questionnaire'), indexDoc)
-      scratch.add(index, ns.rdf('type'), quiz('Quiz'), indexDoc)
+      scratch.add(index, ns.rdf('type'), questionnaireType, indexDoc)
       scratch.add(index, questionairePredicates.questionnaire.title, literal(options.title), indexDoc)
       scratch.add(index, questionairePredicates.questionnaire.status, literal('Draft'), indexDoc)
       scratch.add(index, dct('created'), created as any, indexDoc)
@@ -389,7 +413,7 @@ export function createQuestionaireMutations (store: LiveStore): QuestionaireMuta
     })
 
     const draftTurtle = buildTurtleDocument(draftDoc, scratch => {
-      scratch.add(draft, ns.rdf('type'), questionairePredicates.questionnaire.quizType, draftDoc)
+      scratch.add(draft, ns.rdf('type'), questionnaireType, draftDoc)
       scratch.add(draft, questionairePredicates.questionnaire.status, literal('Draft'), draftDoc)
       scratch.add(draft, dct('isPartOf'), index, draftDoc)
       scratch.add(draft, dct('hasPart'), draftQuestions, draftDoc)
@@ -440,6 +464,9 @@ export function createQuestionaireMutations (store: LiveStore): QuestionaireMuta
     const description = store.any(draft, questionairePredicates.questionnaire.description, undefined, draftDoc)
     const creator = store.any(index, questionairePredicates.questionnaire.creator, undefined, indexDoc)
     const questionLinks: NamedNode[] = []
+    const references = await publishQuestionnaireReferences(
+      store, baseUrl, publishedBaseUrl, readQuestionnaireReferences(store, draft)
+    )
 
     for (const statement of questionStatements) {
       if (statement.object.termType !== 'NamedNode') {
@@ -541,6 +568,9 @@ export function createQuestionaireMutations (store: LiveStore): QuestionaireMuta
       }
       if (creator) {
         scratch.add(snapshot, dct('creator'), creator, snapshotDoc)
+      }
+      for (const reference of questionnaireReferenceStatements(snapshot, references)) {
+        scratch.add(reference.subject, reference.predicate, reference.object, snapshotDoc)
       }
       scratch.add(snapshot, dct('created'), literal(new Date().toISOString()), snapshotDoc)
       scratch.add(snapshot, dct('hasPart'), responseContainer, snapshotDoc)
@@ -670,7 +700,7 @@ export function createQuestionaireMutations (store: LiveStore): QuestionaireMuta
         ...store.statementsMatching(options.question, linkPredicate, undefined, questionDoc),
         ...oldResources.flatMap(resource => store.statementsMatching(resource, undefined, undefined, questionDoc))
       ]
-      const criterionClass = sym('https://sharonstrats.github.io/solidnext-vocab/vocab/quiz#GradingCriterion')
+      const criterionClass = gradingCriterionClass
       const ins = criteria.flatMap(({ criterion, points }, index) => {
         const questionFragment = new URL(options.question.uri).hash.slice(1) || 'question'
         const resource = sym(`${questionDoc.uri}#grading-criterion-${encodeURIComponent(questionFragment)}-${index + 1}`)
@@ -756,6 +786,7 @@ export function createQuestionaireMutations (store: LiveStore): QuestionaireMuta
     question: NamedNode
     answers: string[]
     responseKinds?: Array<'short-text' | 'long-text'>
+    responsePartDetails?: Array<ResponsePartDetails | undefined>
   }) {
     const fetcher = store.fetcher
     const updater = store.updater
@@ -790,11 +821,42 @@ export function createQuestionaireMutations (store: LiveStore): QuestionaireMuta
               st(answerResourceNode, answerText, literal(answer), questionDoc)
             ]
             : []
+          const details = options.responseKinds?.[index] === 'long-text'
+            ? options.responsePartDetails?.[index]
+            : undefined
+          const partAnswers = (details?.answers ?? []).map(value => value.trim()).filter(Boolean)
+          const partCriteria = (details?.criteria ?? [])
+            .map(({ criterion, points }) => ({ criterion: criterion.trim(), points }))
+            .filter(({ criterion }) => criterion.length > 0)
+          if (partCriteria.some(({ points }) => !Number.isInteger(points) || points < 1)) {
+            throw new Error('Each grading criterion must have a positive whole-number weight.')
+          }
+          const partAnswerStatements = partAnswers.flatMap((value, answerIndex) => {
+            const resource = sym(`${responsePart.uri}-answer-${answerIndex + 1}`)
+            return [
+              st(responsePart, quizAnswer, resource, questionDoc),
+              st(resource, ns.rdf('type'), answerClass, questionDoc),
+              st(resource, answerText, literal(value), questionDoc),
+              st(resource, questionairePredicates.question.position, literal(String(answerIndex + 1)), questionDoc)
+            ]
+          })
+          const partCriterionStatements = partCriteria.flatMap(({ criterion, points }, criterionIndex) => {
+            const resource = sym(`${responsePart.uri}-criterion-${criterionIndex + 1}`)
+            return [
+              st(responsePart, questionairePredicates.question.gradingCriterion, resource, questionDoc),
+              st(resource, questionairePredicates.question.rdfType, gradingCriterionClass, questionDoc),
+              st(resource, questionairePredicates.question.criterionText, literal(criterion), questionDoc),
+              st(resource, questionairePredicates.question.criterionPoints, literal(String(points), xsd('integer')), questionDoc),
+              st(resource, questionairePredicates.question.position, literal(String(criterionIndex + 1)), questionDoc)
+            ]
+          })
           return [
             ...answerStatements,
             st(options.question, questionairePredicates.question.responsePart, responsePart, questionDoc),
             st(responsePart, questionairePredicates.question.position, literal(String(index + 1)), questionDoc),
-            st(responsePart, questionairePredicates.question.responseKind, responseKind, questionDoc)
+            st(responsePart, questionairePredicates.question.responseKind, responseKind, questionDoc),
+            ...partAnswerStatements,
+            ...partCriterionStatements
           ]
         }).flat()
 
@@ -802,7 +864,12 @@ export function createQuestionaireMutations (store: LiveStore): QuestionaireMuta
       currentParts.forEach((statement) => {
         del.push(statement)
         if (statement.object.termType === 'NamedNode') {
-          del.push(...store.statementsMatching(statement.object, undefined, undefined, questionDoc))
+          const partStatements = store.statementsMatching(statement.object, undefined, undefined, questionDoc)
+          del.push(...partStatements)
+          partStatements
+            .map(partStatement => partStatement.object)
+            .filter((object): object is NamedNode => object.termType === 'NamedNode' && object.uri.startsWith(`${questionDoc.uri}#`))
+            .forEach(child => del.push(...store.statementsMatching(child, undefined, undefined, questionDoc)))
         }
       })
 

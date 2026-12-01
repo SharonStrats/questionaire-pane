@@ -243,7 +243,6 @@
   height: 14px;
 }
 
-.questionaire-pane-create-question-short-answer-textarea,
 .questionaire-pane-create-question-short-answer-input {
   width: 100%;
   border: 1px solid #e2e5ea;
@@ -267,11 +266,16 @@
   font-size: 13px;
 }
 
-.questionaire-pane-create-question-short-answer-textarea:focus,
 .questionaire-pane-create-question-short-answer-input:focus {
   outline: none;
   border-color: #c4b5fd;
   box-shadow: 0 0 0 3px rgba(196, 181, 253, 0.22);
+}
+
+.questionaire-pane-create-question-short-answer-textarea {
+  border: 1px solid #e2e5ea !important;
+  padding: 0;
+  min-height: 128px;
 }
 
 .questionaire-pane-create-question-short-answer-preview {

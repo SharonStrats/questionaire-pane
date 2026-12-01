@@ -3,9 +3,66 @@
 import { describe, expect, it } from 'vitest'
 import { html, render } from 'lit'
 import './FormattedTextEditor'
+import './FormattingToolbar'
 import { applyTextFormat, renderFormattedText } from './formatting'
 
 describe('questionaire text formatting', () => {
+  it('finds the question editor from a nested actions toolbar and emits a draft input', async () => {
+    const container = document.createElement('div')
+    document.body.append(container)
+    render(html`
+      <div>
+        <questionaire-pane-formatted-text-editor .value=${'H2O'}></questionaire-pane-formatted-text-editor>
+        <div><questionaire-pane-formatting-toolbar></questionaire-pane-formatting-toolbar></div>
+      </div>
+    `, container)
+    const editor = container.querySelector('questionaire-pane-formatted-text-editor') as HTMLElement & {
+      value: string
+      updateComplete: Promise<void>
+    }
+    const toolbar = container.querySelector('questionaire-pane-formatting-toolbar') as HTMLElement & {
+      updateComplete: Promise<void>
+    }
+    await editor.updateComplete
+    await toolbar.updateComplete
+    const text = editor.querySelector('[contenteditable="true"]')!.firstChild!
+    const range = document.createRange()
+    range.setStart(text, 1)
+    range.setEnd(text, 2)
+    const selection = document.getSelection()!
+    selection.removeAllRanges()
+    selection.addRange(range)
+    let draftInput = false
+    editor.addEventListener('input', () => { draftInput = true })
+    toolbar.shadowRoot!.querySelector<HTMLButtonElement>('button[aria-label="Subscript"]')!.click()
+    await editor.updateComplete
+    expect(editor.value).toBe('H[[sub:2]]O')
+    expect(draftInput).toBe(true)
+    container.remove()
+  })
+
+  it('applies its multiline editing styles when rendered inside a card shadow root', async () => {
+    const card = document.createElement('div')
+    const root = card.attachShadow({ mode: 'open' })
+    document.body.append(card)
+    render(html`<questionaire-pane-formatted-text-editor></questionaire-pane-formatted-text-editor>`, root)
+    const editor = root.querySelector('questionaire-pane-formatted-text-editor') as HTMLElement & {
+      value: string
+      updateComplete: Promise<void>
+    }
+    await editor.updateComplete
+
+    const editable = editor.querySelector<HTMLElement>('[contenteditable="true"]')!
+    expect(editor.querySelector('style')).not.toBeNull()
+    editable.focus()
+    expect(root.activeElement).toBe(editable)
+    editable.textContent = 'A question\nwith a second line'
+    editable.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }))
+    await editor.updateComplete
+    expect(editor.value).toBe('A question\nwith a second line')
+    card.remove()
+  })
+
   it('supports a compact single-line mode', async () => {
     const container = document.createElement('div')
     document.body.append(container)
@@ -31,6 +88,7 @@ describe('questionaire text formatting', () => {
     const editable = editor.querySelector('[contenteditable="true"]') as HTMLElement
     editable.textContent = 'abcd'
     const editableTextNode = editable.firstChild
+    expect(editable.classList.contains('multi-line')).toBe(true)
 
     ;(editor as HTMLElement & { value: string }).value = 'abcd'
     await (editor as HTMLElement & { updateComplete: Promise<void> }).updateComplete
@@ -227,6 +285,35 @@ describe('questionaire text formatting', () => {
     expect(editor.isFormatActive('superscript')).toBe(true)
     editor.toggleFormat('superscript')
     expect(editor.isFormatActive('superscript')).toBe(false)
+    container.remove()
+  })
+
+  it('returns the caret to normal text when the active format is toggled off', async () => {
+    const container = document.createElement('div')
+    document.body.append(container)
+    render(html`<questionaire-pane-formatted-text-editor .value=${''}></questionaire-pane-formatted-text-editor>`, container)
+    const editor = container.firstElementChild as HTMLElement & {
+      toggleFormat: (format: 'subscript' | 'superscript') => void
+      insertTextAtSelection: (text: string) => void
+      updateComplete: Promise<void>
+      value: string
+    }
+    await editor.updateComplete
+    const editable = editor.querySelector('[contenteditable="true"]') as HTMLElement
+    editable.focus()
+    editor.toggleFormat('subscript')
+    editable.dispatchEvent(new InputEvent('beforeinput', {
+      bubbles: true,
+      inputType: 'insertText',
+      data: '2',
+      cancelable: true
+    }))
+    editor.toggleFormat('subscript')
+    editor.insertTextAtSelection('O')
+
+    expect(editor.value).toBe('[[sub:2]]O')
+    expect(editable.querySelector('sub')?.textContent).toBe('2')
+    expect(editable.textContent).toBe('2O')
     container.remove()
   })
 })

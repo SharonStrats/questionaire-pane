@@ -1,7 +1,7 @@
 import { html } from 'lit'
 import { property } from 'lit/decorators.js'
 import { customElement, WebComponent } from 'solid-ui'
-import styles from './FormattedTextEditor.styles.css'
+import styles from './FormattedTextEditor.styles.css?raw'
 import { applyTextFormat, type TextFormat } from './formatting'
 
 function escapeHtml (value: string) {
@@ -109,8 +109,6 @@ function textNodeAtOffset (root: Node, targetOffset: number) {
 
 @customElement('questionaire-pane-formatted-text-editor')
 export default class FormattedTextEditor extends WebComponent {
-  static styles = styles
-
   @property({ type: String })
   accessor value = ''
 
@@ -141,9 +139,18 @@ export default class FormattedTextEditor extends WebComponent {
     return this.querySelector<HTMLElement>('[contenteditable="true"]')
   }
 
+  private get selection () {
+    const root = this.getRootNode()
+    if (root instanceof ShadowRoot) {
+      const shadow = root as ShadowRoot & { getSelection?: () => Selection | null }
+      if (shadow.getSelection) return shadow.getSelection()
+    }
+    return this.ownerDocument.getSelection()
+  }
+
   private rememberSelection = () => {
     const editable = this.editable
-    const selection = this.ownerDocument.getSelection()
+    const selection = this.selection
     if (!editable || !selection || selection.rangeCount === 0) return
     const range = selection.getRangeAt(0)
     if (editable.contains(range.commonAncestorContainer)) {
@@ -151,7 +158,7 @@ export default class FormattedTextEditor extends WebComponent {
     }
   }
 
-  private handleInput () {
+  private handleInput (event?: Event) {
     const editable = this.editable
     if (!editable) return
     this.value = htmlToValue(editable)
@@ -160,13 +167,24 @@ export default class FormattedTextEditor extends WebComponent {
       composed: true,
       detail: { value: this.value }
     }))
+    if (!event) this.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }))
   }
 
   private handleBeforeInput (event: InputEvent) {
-    if (this.activeFormat !== null && event.inputType === 'insertText' && event.data) {
+    if (event.inputType !== 'insertText' || !event.data) return
+    if (this.activeFormat !== null || this.caretTouchesFormatting()) {
       event.preventDefault()
       this.insertTextAtSelection(event.data, this.activeFormat)
     }
+  }
+
+  private caretTouchesFormatting () {
+    const selection = this.selection
+    const range = selection?.rangeCount ? selection.getRangeAt(0) : null
+    if (!range || !this.editable?.contains(range.commonAncestorContainer)) return false
+    if (this.formattedAncestor(range.startContainer)) return true
+    const previous = this.nodeBeforeCaret(range)
+    return previous instanceof Element && /^(SUB|SUP)$/.test(previous.tagName)
   }
 
   private handleKeyDown (event: KeyboardEvent) {
@@ -184,11 +202,13 @@ export default class FormattedTextEditor extends WebComponent {
 
   formatSelection (format: TextFormat) {
     const editable = this.editable
-    const selection = editable?.ownerDocument.getSelection()
-    if (!editable || !selection || selection.rangeCount === 0 || !selection.toString()) return
-
-    const range = selection.getRangeAt(0)
-    if (!editable.contains(range.commonAncestorContainer)) return
+    const selection = this.selection
+    if (!editable || !selection) return
+    const currentRange = selection.rangeCount ? selection.getRangeAt(0) : null
+    const range = currentRange && editable.contains(currentRange.commonAncestorContainer)
+      ? currentRange
+      : this.savedSelection
+    if (!range || range.collapsed || !editable.contains(range.commonAncestorContainer)) return
     const displayStart = textOffset(editable, range.startContainer, range.startOffset)
     const displayEnd = textOffset(editable, range.endContainer, range.endOffset)
     const start = displayToValueOffset(this.value, displayStart)
@@ -208,25 +228,43 @@ export default class FormattedTextEditor extends WebComponent {
         range.setEnd(endPoint.node, endPoint.offset)
         selection.removeAllRanges()
         selection.addRange(range)
+        this.savedSelection = range.cloneRange()
       }
       this.dispatchEvent(new CustomEvent('questionaire-formatted-text-input', {
         bubbles: true,
         composed: true,
         detail: { value: this.value }
       }))
+      this.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }))
     })
   }
 
   toggleFormat (format: TextFormat) {
     const editable = this.editable
-    const selection = editable?.ownerDocument.getSelection()
-    const range = selection?.rangeCount ? selection.getRangeAt(0) : null
-    if (editable && selection && range && editable.contains(range.commonAncestorContainer) && selection.toString()) {
+    const selection = this.selection
+    const currentRange = selection?.rangeCount ? selection.getRangeAt(0) : null
+    const range = editable && currentRange && editable.contains(currentRange.commonAncestorContainer)
+      ? currentRange
+      : this.savedSelection
+    if (editable && range && !range.collapsed && editable.contains(range.commonAncestorContainer)) {
       this.formatSelection(format)
       this.activeFormat = null
       return
     }
-    this.activeFormat = this.activeFormat === format ? null : format
+    const disablingFormat = this.activeFormat === format
+    this.activeFormat = disablingFormat ? null : format
+    if (disablingFormat && editable && currentRange?.collapsed) {
+      const formattedParent = currentRange.startContainer.parentElement?.closest(format === 'subscript' ? 'sub' : 'sup')
+      if (formattedParent && editable.contains(formattedParent)) {
+        const nextRange = editable.ownerDocument.createRange()
+        nextRange.setStartAfter(formattedParent)
+        nextRange.collapse(true)
+        selection?.removeAllRanges()
+        selection?.addRange(nextRange)
+        this.savedSelection = nextRange.cloneRange()
+      }
+    }
+    editable?.focus()
     this.dispatchEvent(new CustomEvent('questionaire-format-changed', {
       bubbles: true,
       composed: true,
@@ -240,7 +278,7 @@ export default class FormattedTextEditor extends WebComponent {
 
   insertTextAtSelection (text: string, format: TextFormat | null = null) {
     const editable = this.editable
-    const selection = editable?.ownerDocument.getSelection()
+    const selection = this.selection
     if (!editable || !selection) return
 
     let range: Range
@@ -255,15 +293,55 @@ export default class FormattedTextEditor extends WebComponent {
     }
 
     range.deleteContents()
-    const inserted = format === null
-      ? editable.ownerDocument.createTextNode(text)
-      : (() => {
-          const element = editable.ownerDocument.createElement(format === 'subscript' ? 'sub' : 'sup')
-          element.textContent = text
-          return element
-        })()
-    range.insertNode(inserted)
-    range.setStartAfter(inserted)
+    const tag = format === null ? null : format === 'subscript' ? 'SUB' : 'SUP'
+    const formattedAncestor = this.formattedAncestor(range.startContainer)
+
+    if (formattedAncestor && formattedAncestor.tagName !== tag) {
+      // Leave the current sub/sup so text is typed in the requested format.
+      const after = editable.ownerDocument.createRange()
+      after.setStart(range.startContainer, range.startOffset)
+      after.setEndAfter(formattedAncestor)
+      const trailing = after.extractContents()
+      range.setStartAfter(formattedAncestor)
+      range.collapse(true)
+      if (trailing.textContent) range.insertNode(trailing)
+      range.setStartAfter(formattedAncestor)
+      range.collapse(true)
+    }
+
+    const insideTarget = formattedAncestor && formattedAncestor.tagName === tag
+    const previous = insideTarget ? null : this.nodeBeforeCaret(range)
+    let textNode: Text
+    let offset: number
+    if (insideTarget && range.startContainer.nodeType === Node.TEXT_NODE) {
+      textNode = range.startContainer as Text
+      offset = range.startOffset
+      textNode.insertData(offset, text)
+    } else if (!tag && !formattedAncestor && range.startContainer.nodeType === Node.TEXT_NODE) {
+      textNode = range.startContainer as Text
+      offset = range.startOffset
+      textNode.insertData(offset, text)
+    } else if (tag && previous instanceof HTMLElement && previous.tagName === tag && previous.lastChild?.nodeType === Node.TEXT_NODE) {
+      textNode = previous.lastChild as Text
+      offset = textNode.length
+      textNode.appendData(text)
+    } else if (!tag && previous?.nodeType === Node.TEXT_NODE) {
+      textNode = previous as Text
+      offset = textNode.length
+      textNode.appendData(text)
+    } else {
+      textNode = editable.ownerDocument.createTextNode(text)
+      offset = 0
+      if (tag && !insideTarget) {
+        const element = editable.ownerDocument.createElement(tag.toLowerCase())
+        element.append(textNode)
+        range.insertNode(element)
+      } else {
+        range.insertNode(textNode)
+      }
+    }
+
+    range.setStart(textNode, offset + text.length)
     range.collapse(true)
     selection.removeAllRanges()
     selection.addRange(range)
@@ -271,14 +349,30 @@ export default class FormattedTextEditor extends WebComponent {
     this.handleInput()
   }
 
+  private formattedAncestor (node: Node) {
+    const element = node.nodeType === Node.ELEMENT_NODE ? node as Element : node.parentElement
+    const formatted = element?.closest('sub, sup')
+    return formatted && this.editable?.contains(formatted) ? formatted : null
+  }
+
+  private nodeBeforeCaret (range: Range): Node | null {
+    const { startContainer, startOffset } = range
+    if (startContainer.nodeType === Node.TEXT_NODE) {
+      return startOffset === (startContainer as Text).length ? startContainer : null
+    }
+    return startContainer.childNodes[startOffset - 1] ?? null
+  }
+
   render () {
     return html`
+      <!-- Light-DOM rendering does not adopt Lit's static styles. -->
+      <style>${styles}</style>
       <div
         contenteditable="true"
         role="textbox"
         aria-multiline=${String(!this.singleLine)}
         data-placeholder=${this.placeholder}
-        class=${this.singleLine ? 'single-line' : ''}
+        class=${this.singleLine ? 'single-line' : 'multi-line'}
         @input=${this.handleInput}
         @beforeinput=${this.handleBeforeInput}
         @keydown=${this.handleKeyDown}
