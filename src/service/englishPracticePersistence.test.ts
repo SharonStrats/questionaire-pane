@@ -4,6 +4,7 @@ import {
   loadEnglishPracticeAttempts,
   loadEnglishPracticeDraft,
   loadEnglishPracticeDrafts,
+  deleteEnglishPracticeDraft,
   saveEnglishPracticeAttempt,
   saveEnglishPracticeDraft,
   type EnglishPracticeAttempt
@@ -43,6 +44,10 @@ function fixture () {
       ? options.headers['If-Match'] === saved.etag
       : options.headers['If-None-Match'] === '*'
     if (!conditionMatches) return new Response('', { status: 412 })
+    if (_method === 'DELETE') {
+      documents.delete(uri)
+      return new Response('', { status: 200 })
+    }
     const etag = `"${Number(saved?.etag.replace(/"/g, '') ?? 0) + 1}"`
     documents.set(uri, { data: options.data, etag })
     return new Response('', { status: 201, headers: { etag } })
@@ -122,16 +127,42 @@ describe('English practice Pod persistence', () => {
     }
     await saveEnglishPracticeDraft(store, user, workspace, paragraph)
     await saveEnglishPracticeDraft(store, user, workspace, essay)
+    await saveEnglishPracticeDraft(store, user, workspace, {
+      practiceType: 'paragraph',
+      promptId: 'descriptive-1',
+      response: '',
+      updatedAt: '2026-11-20T10:00:00.000Z'
+    })
     documents.set(`${workspace}english-practice/drafts/`, {
       data: `
         @prefix ldp: <http://www.w3.org/ns/ldp#> .
         <> ldp:contains <${workspace}english-practice/drafts/paragraph-persuasive-1.ttl> ;
-          ldp:contains <${workspace}english-practice/drafts/essay-persuasive-argumentative-1.ttl> .
+          ldp:contains <${workspace}english-practice/drafts/essay-persuasive-argumentative-1.ttl> ;
+          ldp:contains <${workspace}english-practice/drafts/paragraph-descriptive-1.ttl> .
       `,
       etag: '"1"'
     })
 
     await expect(loadEnglishPracticeDrafts(store, user, workspace)).resolves.toEqual([essay, paragraph])
+  })
+
+  it('deletes a submitted draft without affecting attempt history', async () => {
+    const { store, documents, webOperation } = fixture()
+    await saveEnglishPracticeDraft(store, user, workspace, {
+      practiceType: 'paragraph',
+      promptId: 'persuasive-1',
+      response: 'Submitted paragraph.',
+      updatedAt: '2026-11-18T10:00:00.000Z'
+    })
+
+    await deleteEnglishPracticeDraft(store, user, workspace, 'paragraph', 'persuasive-1')
+
+    expect(documents.has(`${workspace}english-practice/drafts/paragraph-persuasive-1.ttl`)).toBe(false)
+    expect(webOperation).toHaveBeenLastCalledWith(
+      'DELETE',
+      `${workspace}english-practice/drafts/paragraph-persuasive-1.ttl`,
+      { headers: { 'If-Match': '"1"' } }
+    )
   })
 
   it('keeps every submitted response and feedback in an ordered history', async () => {

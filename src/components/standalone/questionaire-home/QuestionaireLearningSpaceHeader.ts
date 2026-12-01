@@ -53,7 +53,7 @@ export default class QuestionaireLearningSpaceHeader extends WebComponent {
               ? `Choose your new Pokémon companion; current companion ${companion.name}, level ${companion.level}`
               : `Current Pokémon companion ${companion.name}, level ${companion.level}`}
             @click=${() => this.dispatchAction('questionaire-home-resume-pokemon-choice')}>
-            <img src=${companion.sprite ?? ''} alt="">
+            <img src=${companion.sprite ?? ''} alt=${`${companion.name}, Level ${companion.level}`}>
             <span><strong>${companion.name}</strong><small>Level ${companion.level}</small></span>
             ${pendingChoices.length ? html`<em>Choose your Pokémon</em>` : nothing}
           </button>

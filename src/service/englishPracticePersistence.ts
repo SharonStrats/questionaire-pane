@@ -201,6 +201,31 @@ export async function saveEnglishPracticeDraft (
   })
 }
 
+export async function deleteEnglishPracticeDraft (
+  store: LiveStore,
+  user: NamedNode,
+  workspaceUrl: string,
+  practiceType: EnglishPracticeType,
+  promptId: string
+): Promise<void> {
+  const { draft } = practicePaths(workspaceUrl, practiceType, promptId)
+  await serializeWrite(store, draft.uri, async () => {
+    const loaded = await loadDocument(store, draft)
+    if (!loaded.exists) return
+    if (!loaded.etag) throw new Error('The Pod did not provide an ETag; English practice cannot safely be deleted.')
+    assertOwner(store, draft, user)
+    const fetcher = store.fetcher
+    if (!fetcher) throw new Error('Missing fetcher on English practice store.')
+    const response = await fetcher.webOperation('DELETE', draft.uri, {
+      headers: { 'If-Match': loaded.etag }
+    })
+    if (!response.ok && response.status !== 404) {
+      throw new Error(`Unable to delete English practice draft: HTTP ${response.status}`)
+    }
+    store.removeDocument(draft)
+  })
+}
+
 export async function loadEnglishPracticeDrafts (
   store: LiveStore,
   user: NamedNode,
@@ -219,7 +244,7 @@ export async function loadEnglishPracticeDrafts (
       return loadEnglishPracticeDraft(store, user, workspaceUrl, match[1] as EnglishPracticeType, match[2])
     }))
   return drafts
-    .filter((draft): draft is EnglishPracticeDraft => draft !== undefined)
+    .filter((draft): draft is EnglishPracticeDraft => draft !== undefined && draft.response.trim().length > 0)
     .sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt))
 }
 

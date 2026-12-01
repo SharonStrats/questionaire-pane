@@ -11,6 +11,7 @@ import './EnglishPractice'
 
 const mocks = vi.hoisted(() => ({
   saveDraft: vi.fn(),
+  deleteDraft: vi.fn(),
   saveAttempt: vi.fn(),
   assess: vi.fn(),
   loadDraft: vi.fn<typeof loadEnglishPracticeDraft>(async () => undefined),
@@ -23,6 +24,7 @@ vi.mock('../../../service/englishPracticePersistence', () => ({
   loadEnglishPracticeDrafts: mocks.loadDrafts,
   loadEnglishPracticeAttempts: mocks.loadAttempts,
   saveEnglishPracticeDraft: mocks.saveDraft,
+  deleteEnglishPracticeDraft: mocks.deleteDraft,
   saveEnglishPracticeAttempt: mocks.saveAttempt
 }))
 
@@ -311,8 +313,8 @@ describe('English practice submission', () => {
     expect(element.shadowRoot!.textContent).toContain('Well done.')
     expect(element.shadowRoot!.querySelector('.paragraph-feedback-score')).toBeNull()
     expect(element.shadowRoot!.querySelector('progress')).toBeNull()
-    await vi.waitFor(() => expect(mocks.saveDraft).toHaveBeenLastCalledWith(
-      element.store, element.user, element.workspaceUrl, expect.objectContaining({ response: '' })
+    await vi.waitFor(() => expect(mocks.deleteDraft).toHaveBeenCalledWith(
+      element.store, element.user, element.workspaceUrl, 'paragraph', expect.any(String)
     ))
     element.shadowRoot!.querySelector<HTMLButtonElement>('.english-paragraph-submission button')!.click()
     await vi.waitFor(() => expect(element.shadowRoot?.querySelector('textarea')).not.toBeNull())
@@ -328,8 +330,8 @@ describe('English practice submission', () => {
 
     element.shadowRoot!.querySelector<HTMLButtonElement>('.english-paragraph-submission button')!.click()
     await vi.waitFor(() => expect(element.shadowRoot?.querySelector('textarea')?.value).toBe(''))
-    await vi.waitFor(() => expect(mocks.saveDraft).toHaveBeenLastCalledWith(
-      element.store, element.user, element.workspaceUrl, expect.objectContaining({ response: '' })
+    await vi.waitFor(() => expect(mocks.deleteDraft).toHaveBeenCalledWith(
+      element.store, element.user, element.workspaceUrl, 'paragraph', expect.any(String)
     ))
   })
 

@@ -20,6 +20,17 @@ function entries (count: number) {
   }))
 }
 
+function questionnaireEntry (index: number) {
+  return {
+    subject: sym(`https://pod.example/questionnaires/questionnaire-${index}.ttl`),
+    title: `Questionnaire ${index + 1}`,
+    description: '',
+    kind: 'survey' as const,
+    questionCount: 4,
+    indexes: { public: false, private: false }
+  }
+}
+
 type InboxPageElement = HTMLElement & { updateComplete: Promise<boolean> }
 
 async function renderedInbox (element: QuestionaireHome): Promise<InboxPageElement> {
@@ -61,6 +72,37 @@ describe('questionnaire home quiz list', () => {
 
     expect(element.shadowRoot!.querySelectorAll('.questionaire-home-take-card')).toHaveLength(8)
     expect(element.shadowRoot!.textContent).not.toContain('See all')
+  })
+
+  it('places Study Crew above the quiz section on Home', async () => {
+    const element = new QuestionaireHome()
+    element.entries = entries(1)
+    document.body.append(element)
+    await element.updateComplete
+
+    const content = element.shadowRoot!.querySelector('.questionaire-home-content')!
+    const crewIndex = Array.from(content.children).findIndex(child => child.matches('.questionaire-home-lower-grid'))
+    const quizIndex = Array.from(content.children).findIndex(child => child.matches('questionaire-take-section'))
+
+    expect(crewIndex).toBeGreaterThanOrEqual(0)
+    expect(quizIndex).toBeGreaterThan(crewIndex)
+  })
+
+  it('places published surveys after study cards on Home', async () => {
+    const element = new QuestionaireHome()
+    const survey = questionnaireEntry(0)
+    element.entries = [entries(1)[0], survey]
+    element.publishedEntries = [entries(1)[0], survey]
+    document.body.append(element)
+    await element.updateComplete
+
+    const content = element.shadowRoot!.querySelector('.questionaire-home-content')!
+    const sections = Array.from(content.querySelectorAll(':scope > questionaire-take-section, :scope > questionaire-study-cards-section'))
+    const studyCardsIndex = sections.findIndex(section => section.matches('questionaire-study-cards-section'))
+    const surveysIndex = sections.findIndex(section => section.textContent?.includes('Surveys to take'))
+
+    expect(studyCardsIndex).toBeGreaterThanOrEqual(0)
+    expect(surveysIndex).toBeGreaterThan(studyCardsIndex)
   })
 
   it('includes stored shared quizzes with owned published quizzes', async () => {
@@ -148,6 +190,53 @@ describe('questionnaire home quiz list', () => {
     await element.updateComplete
 
     expect(element.shadowRoot!.querySelectorAll('.questionaire-home-take-card')).toHaveLength(2)
+  })
+
+  it('separates surveys from quizzes and offers survey creation', async () => {
+    const element = new QuestionaireHome()
+    element.entries = [...entries(1), questionnaireEntry(0)]
+    element.publishedEntries = [questionnaireEntry(0)]
+    document.body.append(element)
+    await element.updateComplete
+
+    const surveyNav = Array.from(element.shadowRoot!.querySelectorAll<HTMLButtonElement>('.questionaire-home-sidebar-item'))
+      .find(button => button.textContent?.includes('My surveys'))
+    expect(surveyNav).toBeDefined()
+
+    let createFormat: string | undefined
+    element.addEventListener('questionaire-home-create', event => {
+      createFormat = (event as CustomEvent<{ format?: string }>).detail?.format
+    })
+    surveyNav!.click()
+    await element.updateComplete
+
+    expect(element.shadowRoot!.textContent).toContain('My surveys')
+    expect(element.shadowRoot!.textContent).toContain('Questionnaire 1')
+    expect(element.shadowRoot!.textContent).not.toContain('Quiz 1')
+    expect(element.shadowRoot!.querySelector('.questionaire-home-take-section')).toBeTruthy()
+    const createButton = Array.from(element.shadowRoot!.querySelectorAll('solid-ui-button'))
+      .find(button => button.textContent?.includes('Create Survey')) as HTMLElement | undefined
+    expect(createButton).toBeDefined()
+
+    createButton!.click()
+    expect(createFormat).toBe('survey')
+  })
+
+  it('shows all editable questionnaires separately from surveys', async () => {
+    const element = new QuestionaireHome()
+    element.entries = [...entries(1), questionnaireEntry(0)]
+    document.body.append(element)
+    await element.updateComplete
+
+    const questionnairesNav = Array.from(element.shadowRoot!.querySelectorAll<HTMLButtonElement>('.questionaire-home-sidebar-item'))
+      .find(button => button.textContent?.includes('My questionnaires'))
+    questionnairesNav!.click()
+    await element.updateComplete
+
+    expect(element.shadowRoot!.textContent).toContain('My questionnaires')
+    expect(element.shadowRoot!.textContent).toContain('Quiz 1')
+    expect(element.shadowRoot!.textContent).toContain('Questionnaire 1')
+    expect(element.shadowRoot!.textContent).not.toContain('Create Survey')
   })
 
   it('shows the Grade 9 access request when no quizzes are available', async () => {

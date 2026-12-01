@@ -43,6 +43,7 @@ import './standalone.css'
 import { isHttpUrl, loginReturnPath, parseStandaloneUrl } from './url'
 import { accountRegistrationUrl, getStandaloneLoginIssuer } from './accountLinks'
 import { replaceViewWithRestorableContent } from './viewNavigation'
+import PodContainerPickerDialog from './PodContainerPickerDialog'
 import {
   addToTypeIndex,
   crawlQuestionnaireContainers,
@@ -75,7 +76,6 @@ import {
   type SharedQuestionnaireEntry
 } from './library'
 import { deleteInboxNotification } from '../service/inboxNotifications'
-import { createContainerIfMissing } from '../service/types'
 import {
   hasUndeferredPokemonChoice,
   loadPokemonProgress,
@@ -372,14 +372,6 @@ const ldp = Namespace('http://www.w3.org/ns/ldp#')
 function containerLabel (url: string): string {
   const path = new URL(url).pathname.replace(/\/+$/, '')
   return decodeURIComponent(path.split('/').pop() || new URL(url).host)
-}
-
-function parentContainerUrl (url: string): string | undefined {
-  const parsed = new URL(url)
-  const path = parsed.pathname.endsWith('/') ? parsed.pathname.slice(0, -1) : parsed.pathname
-  const parentPath = path.slice(0, path.lastIndexOf('/') + 1)
-  if (!parentPath || parentPath === '/') return undefined
-  return new URL(parentPath, parsed.origin).href
 }
 
 async function loadContainerChildren (url: string): Promise<PodContainer[]> {
@@ -814,152 +806,22 @@ function createStudyChatPanel (endpoint: string, roomId: string): {
   }
 }
 
-async function renderContainerPicker (me: NamedNode, initialUrl?: string): Promise<void> {
+async function renderContainerPicker (
+  me: NamedNode,
+  initialUrl: string | undefined,
+  format: 'quiz' | 'survey' = 'quiz'
+): Promise<void> {
   const storageUrl = initialUrl || await findStorageContainer(me)
   if (!storageUrl) throw new Error('Your Pod profile does not advertise a storage container.')
 
-  let currentUrl = storageUrl.endsWith('/') ? storageUrl : `${storageUrl}/`
-  let children: PodContainer[] = []
-  let loading = false
-  let canCreate = false
-
-  const section = document.createElement('section')
-  section.className = 'questionnaire-create'
-  section.innerHTML = '<h1>Create questionnaire</h1><p>Choose a Pod folder for the new questionnaire.</p>'
-  const location = document.createElement('p')
-  location.className = 'container-location'
-  const controls = document.createElement('div')
-  controls.className = 'container-controls'
-  const list = document.createElement('ul')
-  list.className = 'container-list'
-  const status = document.createElement('p')
-  status.className = 'info'
-  const back = document.createElement('button')
-  back.type = 'button'
-  back.textContent = 'Parent'
-  const choose = document.createElement('button')
-  choose.type = 'button'
-  choose.className = 'primary'
-  choose.textContent = 'Create here'
-  const createFolder = document.createElement('button')
-  createFolder.type = 'button'
-  createFolder.textContent = 'Create folder'
-  const cancel = document.createElement('button')
-  cancel.type = 'button'
-  cancel.textContent = 'Cancel'
-  controls.append(back, choose, createFolder, cancel)
-  section.append(location, controls, status, list)
-  const restorePreviousView = replaceViewWithRestorableContent(app, section, () => {
-    void start().catch((error: unknown) => {
-      message(error instanceof Error ? error.message : 'Unable to restore questionnaire view.', 'error')
-    })
-  })
-
-  const refresh = async (): Promise<void> => {
-    loading = true
-    canCreate = false
-    status.className = 'info'
-    status.textContent = 'Loading folders…'
-    list.innerHTML = ''
-    location.textContent = `Current folder: ${currentUrl}`
-    back.disabled = !parentContainerUrl(currentUrl)
-    choose.disabled = false
-    createFolder.disabled = true
-    try {
-      children = await loadContainerChildren(currentUrl)
-      canCreate = true
-      status.textContent = children.length ? 'Select a child folder, or create here.' : 'No child folders found. You can create here.'
-      for (const child of children) {
-        const item = document.createElement('li')
-        const button = document.createElement('button')
-        button.type = 'button'
-        button.className = 'container-child'
-        button.textContent = `📁 ${child.label}`
-        button.addEventListener('click', () => {
-          currentUrl = child.url
-          void refresh()
-        })
-        item.appendChild(button)
-        list.appendChild(item)
-      }
-    } catch (caught) {
-      const error = caught instanceof Error ? caught.message : 'Unable to browse this Pod folder.'
-      status.textContent = error
-    } finally {
-      loading = false
-      choose.disabled = loading
-      createFolder.disabled = loading
-    }
-  }
-
-  back.addEventListener('click', () => {
-    const parent = parentContainerUrl(currentUrl)
-    if (parent) {
-      currentUrl = parent
-      void refresh()
-    }
-  })
-  choose.addEventListener('click', () => {
-    if (!loading && canCreate) {
-      const enteredName = window.prompt('Questionnaire name:')
-      if (enteredName === null) {
-        status.className = 'info'
-        status.textContent = 'Creation cancelled.'
-        return
-      }
-
-      const name = enteredName.trim()
-      if (!name) {
-        status.className = 'error'
-        status.textContent = 'Please enter a questionnaire name.'
-        return
-      }
-
-      choose.disabled = true
-      void createQuestionnaire(currentUrl, me, name).catch((caught: unknown) => {
-        status.className = 'error'
-        status.textContent = caught instanceof Error ? caught.message : 'Unable to create the questionnaire.'
-        choose.disabled = false
-      })
-    }
-  })
-  createFolder.addEventListener('click', () => {
-    if (loading || !canCreate) return
-
-    const enteredName = window.prompt('Folder name:')
-    if (enteredName === null) {
-      status.className = 'info'
-      status.textContent = 'Folder creation cancelled.'
-      return
-    }
-
-    const name = enteredName.trim()
-    if (!name) {
-      status.className = 'error'
-      status.textContent = 'Please enter a folder name.'
-      return
-    }
-
-    createFolder.disabled = true
-    choose.disabled = true
-    void (async () => {
-      const folderUrl = `${currentUrl}${encodeURIComponent(name)}/`
-      const created = await createContainerIfMissing(store, folderUrl)
-      currentUrl = folderUrl
-      await refresh()
-      status.className = created ? 'info' : 'error'
-      status.textContent = created
-        ? 'Folder created. You can now create the questionnaire here.'
-        : 'That folder already exists. You can create the questionnaire here.'
-    })().catch((caught: unknown) => {
-      status.className = 'error'
-      status.textContent = caught instanceof Error ? caught.message : 'Unable to create the folder.'
-      createFolder.disabled = false
-      choose.disabled = false
-    })
-  })
-  cancel.addEventListener('click', restorePreviousView)
-  await refresh()
+  const dialog = new PodContainerPickerDialog()
+  dialog.store = store
+  dialog.storageUrl = storageUrl
+  dialog.format = format
+  dialog.onCreate = (baseUrl: string, name: string, selectedFormat: 'quiz' | 'survey') =>
+    createQuestionnaire(baseUrl, me, name, selectedFormat)
+  dialog.onClose = () => dialog.remove()
+  document.body.appendChild(dialog)
 }
 
 async function openStorageFileDialog (me: NamedNode): Promise<void> {
@@ -1009,7 +871,12 @@ async function openSharedSubject (uri: string): Promise<void> {
   renderQuestionnaire(await publishedQuestionnaireForTake(store, subject))
 }
 
-async function createQuestionnaire (baseUrl: string, me: NamedNode, name?: string): Promise<void> {
+async function createQuestionnaire (
+  baseUrl: string,
+  me: NamedNode,
+  name?: string,
+  format: 'quiz' | 'survey' = 'quiz'
+): Promise<void> {
   if (!isHttpUrl(baseUrl)) throw new Error('The base URL must be an HTTP(S) Pod container URL.')
   const containerUrl = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`
   const newBase = name ? `${containerUrl}${encodeURIComponent(name)}/` : containerUrl
@@ -1018,9 +885,11 @@ async function createQuestionnaire (baseUrl: string, me: NamedNode, name?: strin
   }, {
     newBase,
     title: name,
-    me
+    me,
+    format
   })
   if (!created?.newInstance) throw new Error('Unable to create the questionnaire.')
+  await loadResource(store, created.newInstance)
   renderQuestionnaire(created.newInstance)
 }
 
@@ -1900,148 +1769,13 @@ async function renderLibrary (me: NamedNode): Promise<void> {
     home.statusKind = 'error'
   })
 
-  setStatus('Preparing your Questionnaires workspace…')
-  try {
-    workspaceUrl = await findQuestionnaireWorkspace(store, me) ?? ''
-    home.workspaceReady = Boolean(workspaceUrl)
-  } catch (error) {
-    workspaceUrl = ''
-    home.workspaceReady = false
-    setStatus(error instanceof Error ? error.message : 'Unable to prepare your Questionnaires workspace.', 'error')
-  }
-  if (workspaceUrl) {
+  home.addEventListener('questionaire-home-create', event => {
+    const format = (event as CustomEvent<{ format?: 'quiz' | 'survey' }>).detail?.format ?? 'quiz'
     void (async () => {
-      const storageUrl = await findStorageContainer(me)
-      if (storageUrl) {
-        const decks = await loadStudyDecks(storageUrl, me, workspaceUrl)
-        home.studyDecks = decks
-        writeHomeMetadataCache(me, home.publishedEntries, decks)
-      }
-    })().catch(error => {
-      home.status = error instanceof Error ? error.message : 'Unable to refresh shared study cards.'
-      home.statusKind = 'error'
-    })
-  }
-  let fastPublishedPromise: Promise<QuestionnaireEntry[]> | undefined
-  let fastPublishedSubjectUris = new Set<string>()
-  const reportUnavailablePublishedVersions = () => {
-    setStatus('Some published quiz versions could not be verified or ordered, so their latest versions are not shown. Check their access and try again.', 'error')
-  }
-  try {
-    statuses = await loadTypeIndexes(store, me)
-    subjects = [...statuses.keys()].map(uri => sym(uri))
-    fastPublishedSubjectUris = new Set(subjects.map(subject => subject.uri))
-    fastPublishedPromise = ownPublishedQuestionnaires(store, subjects, reportUnavailablePublishedVersions)
-    void fastPublishedPromise.then(entries => {
-      home.publishedEntries = entries
-      writeHomeMetadataCache(me, entries, home.studyDecks)
-      renderEntries()
-    })
-    // Show the home from the type-index results immediately. Individual
-    // documents can hydrate their titles and metrics after the first paint.
-    renderEntries()
-  } catch (error) {
-    setStatus(`Could not load all type indexes: ${error instanceof Error ? error.message : 'unknown error'}`, 'error')
-  }
-  if (workspaceUrl) {
-    try {
-      const workspaceSubjects = await questionnairesInWorkspace(store, workspaceUrl)
-      subjects = [...new Map([...subjects, ...workspaceSubjects].map(subject => [subject.uri, subject])).values()]
-      if (home.statusKind !== 'error') setStatus('')
-    } catch (error) {
-      setStatus(error instanceof Error ? error.message : 'Unable to load your Questionnaires workspace.', 'error')
-    }
-  }
-  renderEntries()
-  const metricsStartedAt = performance.now()
-  void Promise.all(home.entries.map(async entry => {
-    try {
-      const metrics = await loadQuestionnaireMetrics(store, entry.subject)
-      const current = home.entries.find(candidate => candidate.subject.uri === entry.subject.uri)
-      if (current) {
-        current.questionCount = metrics.questionCount
-        home.entries = [...home.entries]
-      }
-    } catch {
-      // Keep the initially discovered entry visible when metric documents are unavailable.
-    }
-  })).then(() => logPerformance('questionnaire counts loaded', metricsStartedAt))
-  const publishedStartedAt = performance.now()
-  const fastPublishedEntries = await (typeof fastPublishedPromise === 'undefined'
-    ? ownPublishedQuestionnaires(store, subjects, reportUnavailablePublishedVersions)
-    : fastPublishedPromise)
-  const hasWorkspaceOnlySubjects = subjects.some(subject => !fastPublishedSubjectUris.has(subject.uri))
-  home.publishedEntries = hasWorkspaceOnlySubjects
-    ? await ownPublishedQuestionnaires(store, subjects, reportUnavailablePublishedVersions)
-    : fastPublishedEntries
-  home.publishedAccessReady = true
-  writeHomeMetadataCache(me, home.publishedEntries, home.studyDecks)
-  logPerformance('published quizzes loaded', publishedStartedAt)
-  let storedUris = new Set<string>()
-  if (workspaceUrl) {
-    try {
-      storedUris = await loadStoredQuestionnaireUris(store, workspaceUrl)
-      const savedSubjects = [...storedUris].map(uri => sym(uri))
-      const savedResults = await Promise.all(savedSubjects.map(async subject => {
-        try {
-          if (!store.fetcher) throw new Error('No Pod fetcher is available.')
-          await loadResource(store, subject)
-          return { subject }
-        } catch (error) {
-          return { error: `${subject.uri}: ${error instanceof Error ? error.message : 'Unable to load saved questionnaire.'}` }
-        }
-      }))
-      const loadedSubjects = savedResults.flatMap(result => 'subject' in result && result.subject ? [result.subject] : [])
-      home.savedEntries = entriesFromSubjects(store, loadedSubjects, new Map())
-      const failedLoads = savedResults.filter(result => 'error' in result)
-      if (failedLoads.length) {
-        setStatus(`${failedLoads.length} saved questionnaire${failedLoads.length === 1 ? '' : 's'} could not be loaded: ${failedLoads.map(result => 'error' in result ? result.error : '').join('; ')}`, 'error')
-      }
-    } catch (error) {
-      setStatus(`Unable to load saved questionnaires: ${error instanceof Error ? error.message : 'unknown error'}`, 'error')
-    }
-  }
-  refreshInbox()
-  void (async () => {
-    try {
-      const people = await solidLogicSingleton.directory.search({
-        user: me,
-        sources: ['contacts', 'friends'],
-        maxFoafDistance: 1
-      })
-      const publicEntries = await discoverSharedQuestionnaires(store, people)
-      const merged = new Map(home.sharedEntries.map(entry => [entry.subject.uri, entry]))
-      publicEntries.forEach(entry => {
-        const existing = merged.get(entry.subject.uri)
-        merged.set(entry.subject.uri, existing
-          ? {
-              ...entry,
-              stored: existing.stored,
-              notification: existing.notification,
-              notificationId: existing.notificationId,
-              read: existing.read,
-              unavailableReason: existing.unavailableReason
-            }
-          : entry)
-      })
-      home.sharedEntries = [...merged.values()]
-    } catch {
-      // Public discovery is optional; direct inbox shares remain visible.
-    }
-  })()
-  void loadPokemonProgress(store, me).then(async progress => {
-    home.pokemonProgress = progress
-    if (progress) home.quizAverages = await quizAveragesFromProgress(store, progress.progressDocument)
-    if (progress && home.isConnected && hasUndeferredPokemonChoice(progress)) {
-      return showPokemonLevelUp(store, me, progress, updated => { home.pokemonProgress = updated })
-    }
-  }).catch(error => {
-    home.status = error instanceof Error ? error.message : 'Unable to load Pokémon progress.'
-    home.statusKind = 'error'
-  })
-
-  home.addEventListener('questionaire-home-create', () => {
-    if (workspaceUrl) void renderContainerPicker(me, workspaceUrl).catch((error: unknown) => {
+      workspaceUrl ||= await ensureQuestionnaireWorkspace(store, me)
+      home.workspaceReady = Boolean(workspaceUrl)
+      await renderContainerPicker(me, workspaceUrl, format)
+    })().catch((error: unknown) => {
       message(error instanceof Error ? error.message : 'Unable to browse your Pod.', 'error')
     })
   })
@@ -2255,13 +1989,154 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       setStatus(error instanceof Error ? error.message : 'Unable to search your Pod.', 'error')
     })
   })
+  setStatus('Preparing your Questionnaires workspace…')
+  try {
+    const foundWorkspace = await findQuestionnaireWorkspace(store, me)
+    workspaceUrl ||= foundWorkspace ?? ''
+    home.workspaceReady = Boolean(workspaceUrl)
+  } catch (error) {
+    if (!workspaceUrl) {
+      home.workspaceReady = false
+      setStatus(error instanceof Error ? error.message : 'Unable to prepare your Questionnaires workspace.', 'error')
+    }
+  }
+  if (workspaceUrl) {
+    void (async () => {
+      const storageUrl = await findStorageContainer(me)
+      if (storageUrl) {
+        const decks = await loadStudyDecks(storageUrl, me, workspaceUrl)
+        home.studyDecks = decks
+        writeHomeMetadataCache(me, home.publishedEntries, decks)
+      }
+    })().catch(error => {
+      home.status = error instanceof Error ? error.message : 'Unable to refresh shared study cards.'
+      home.statusKind = 'error'
+    })
+  }
+  let fastPublishedPromise: Promise<QuestionnaireEntry[]> | undefined
+  let fastPublishedSubjectUris = new Set<string>()
+  const reportUnavailablePublishedVersions = () => {
+    setStatus('Some published quiz versions could not be verified or ordered, so their latest versions are not shown. Check their access and try again.', 'error')
+  }
+  try {
+    statuses = await loadTypeIndexes(store, me)
+    subjects = [...statuses.keys()].map(uri => sym(uri))
+    fastPublishedSubjectUris = new Set(subjects.map(subject => subject.uri))
+    fastPublishedPromise = ownPublishedQuestionnaires(store, subjects, reportUnavailablePublishedVersions)
+    void fastPublishedPromise.then(entries => {
+      home.publishedEntries = entries
+      writeHomeMetadataCache(me, entries, home.studyDecks)
+      renderEntries()
+    })
+    // Show the home from the type-index results immediately. Individual
+    // documents can hydrate their titles and metrics after the first paint.
+    renderEntries()
+  } catch (error) {
+    setStatus(`Could not load all type indexes: ${error instanceof Error ? error.message : 'unknown error'}`, 'error')
+  }
+  if (workspaceUrl) {
+    try {
+      const workspaceSubjects = await questionnairesInWorkspace(store, workspaceUrl)
+      subjects = [...new Map([...subjects, ...workspaceSubjects].map(subject => [subject.uri, subject])).values()]
+      if (home.statusKind !== 'error') setStatus('')
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Unable to load your Questionnaires workspace.', 'error')
+    }
+  }
+  renderEntries()
+  const metricsStartedAt = performance.now()
+  void Promise.all(home.entries.map(async entry => {
+    try {
+      const metrics = await loadQuestionnaireMetrics(store, entry.subject)
+      const current = home.entries.find(candidate => candidate.subject.uri === entry.subject.uri)
+      if (current) {
+        current.questionCount = metrics.questionCount
+        home.entries = [...home.entries]
+      }
+    } catch {
+      // Keep the initially discovered entry visible when metric documents are unavailable.
+    }
+  })).then(() => logPerformance('questionnaire counts loaded', metricsStartedAt))
+  const publishedStartedAt = performance.now()
+  const fastPublishedEntries = await (typeof fastPublishedPromise === 'undefined'
+    ? ownPublishedQuestionnaires(store, subjects, reportUnavailablePublishedVersions)
+    : fastPublishedPromise)
+  const hasWorkspaceOnlySubjects = subjects.some(subject => !fastPublishedSubjectUris.has(subject.uri))
+  home.publishedEntries = hasWorkspaceOnlySubjects
+    ? await ownPublishedQuestionnaires(store, subjects, reportUnavailablePublishedVersions)
+    : fastPublishedEntries
+  home.publishedAccessReady = true
+  writeHomeMetadataCache(me, home.publishedEntries, home.studyDecks)
+  logPerformance('published quizzes loaded', publishedStartedAt)
+  let storedUris = new Set<string>()
+  if (workspaceUrl) {
+    try {
+      storedUris = await loadStoredQuestionnaireUris(store, workspaceUrl)
+      const savedSubjects = [...storedUris].map(uri => sym(uri))
+      const savedResults = await Promise.all(savedSubjects.map(async subject => {
+        try {
+          if (!store.fetcher) throw new Error('No Pod fetcher is available.')
+          await loadResource(store, subject)
+          return { subject }
+        } catch (error) {
+          return { error: `${subject.uri}: ${error instanceof Error ? error.message : 'Unable to load saved questionnaire.'}` }
+        }
+      }))
+      const loadedSubjects = savedResults.flatMap(result => 'subject' in result && result.subject ? [result.subject] : [])
+      home.savedEntries = entriesFromSubjects(store, loadedSubjects, new Map())
+      const failedLoads = savedResults.filter(result => 'error' in result)
+      if (failedLoads.length) {
+        setStatus(`${failedLoads.length} saved questionnaire${failedLoads.length === 1 ? '' : 's'} could not be loaded: ${failedLoads.map(result => 'error' in result ? result.error : '').join('; ')}`, 'error')
+      }
+    } catch (error) {
+      setStatus(`Unable to load saved questionnaires: ${error instanceof Error ? error.message : 'unknown error'}`, 'error')
+    }
+  }
+  refreshInbox()
+  void (async () => {
+    try {
+      const people = await solidLogicSingleton.directory.search({
+        user: me,
+        sources: ['contacts', 'friends'],
+        maxFoafDistance: 1
+      })
+      const publicEntries = await discoverSharedQuestionnaires(store, people)
+      const merged = new Map(home.sharedEntries.map(entry => [entry.subject.uri, entry]))
+      publicEntries.forEach(entry => {
+        const existing = merged.get(entry.subject.uri)
+        merged.set(entry.subject.uri, existing
+          ? {
+              ...entry,
+              stored: existing.stored,
+              notification: existing.notification,
+              notificationId: existing.notificationId,
+              read: existing.read,
+              unavailableReason: existing.unavailableReason
+            }
+          : entry)
+      })
+      home.sharedEntries = [...merged.values()]
+    } catch {
+      // Public discovery is optional; direct inbox shares remain visible.
+    }
+  })()
+  void loadPokemonProgress(store, me).then(async progress => {
+    home.pokemonProgress = progress
+    if (progress) home.quizAverages = await quizAveragesFromProgress(store, progress.progressDocument)
+    if (progress && home.isConnected && hasUndeferredPokemonChoice(progress)) {
+      return showPokemonLevelUp(store, me, progress, updated => { home.pokemonProgress = updated })
+    }
+  }).catch(error => {
+    home.status = error instanceof Error ? error.message : 'Unable to load Pokémon progress.'
+    home.statusKind = 'error'
+  })
 }
 
 function ensurePageHeaderProvider (): void {
   const header = document.querySelector<HTMLElement>('#PageHeader')
   if (!header) return
   const loggedIn = Boolean(authn.currentUser())
-  if (header.dataset.authState === (loggedIn ? 'logged-in' : 'logged-out')) return
+  if (header.dataset.authState === (loggedIn ? 'logged-in' : 'logged-out') && header.querySelector('solid-ui-provider')) return
   header.innerHTML = `
     <div class="page-header-inner">
       <a class="page-brand" href="/" aria-label="Solid home">S</a>

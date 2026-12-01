@@ -24,6 +24,18 @@ export default class QuestionaireTakeSection extends WebComponent {
   @property({ type: Boolean })
   accessor showAll = false
 
+  @property({ type: String })
+  accessor sectionTitle = 'Quizzes to take'
+
+  @property({ type: String })
+  accessor sectionDescription = 'Shared with you and ready to start'
+
+  @property({ type: String })
+  accessor emptyTitle = 'No quizzes are ready yet'
+
+  @property({ type: String })
+  accessor emptyDescription = 'Create one or ask someone to share a quiz with you.'
+
   @state()
   private accessor displayingAll = false
 
@@ -86,8 +98,8 @@ export default class QuestionaireTakeSection extends WebComponent {
         <div class="questionaire-home-take-heading">
           <div>
             <span class="questionaire-home-kicker">Ready when you are</span>
-            <h2 id="questionnaires-to-take">Quizzes to take <span>${this.entries.length}</span></h2>
-            <p>Shared with you and ready to start</p>
+            <h2 id="questionnaires-to-take">${this.sectionTitle} <span>${this.entries.length}</span></h2>
+            <p>${this.sectionDescription}</p>
           </div>
           <div class="questionaire-home-take-actions">
             ${!displayingAll ? html`
@@ -100,8 +112,8 @@ export default class QuestionaireTakeSection extends WebComponent {
         ${this.entries.length
           ? html`<div class="questionaire-home-take-grid">${(displayingAll ? this.entries : this.entries.slice(0, 6)).map((entry, index) => this.renderTakeCard(entry, index))}</div>`
           : html`<div class="questionaire-home-take-empty">
-              <strong>No quizzes are ready yet</strong>
-              <span>Create one or ask someone to share a quiz with you.</span>
+              <strong>${this.emptyTitle}</strong>
+              <span>${this.emptyDescription}</span>
             </div>`}
       </section>
     `

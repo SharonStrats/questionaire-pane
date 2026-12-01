@@ -2,7 +2,6 @@ import { html, nothing } from 'lit'
 import { property } from 'lit/decorators.js'
 import { customElement, WebComponent } from 'solid-ui'
 import brandIcon from '../../../assets/questionnaire-home/brand.svg'
-import plusIcon from '../../../assets/questionnaire-home/plus.svg'
 
 import 'solid-ui/components/menu'
 import 'solid-ui/components/menu-item'
@@ -15,7 +14,7 @@ import '~icons/lucide/square-pen'
 import '~icons/lucide/file-text'
 import '~icons/lucide/flame'
 
-export type QuestionaireSidebarNav = 'home' | 'friends' | 'inbox' | 'quizzes'
+export type QuestionaireSidebarNav = 'home' | 'friends' | 'inbox' | 'quizzes' | 'study-cards' | 'questionnaires' | 'surveys'
 export type QuestionaireSidebarSelection = {
   nav: QuestionaireSidebarNav | 'english'
   activity?: 'paragraph' | 'essay'
@@ -50,21 +49,14 @@ export default class QuestionaireSidebar extends WebComponent {
     }))
   }
 
-  private renderButton (label: string): ReturnType<typeof html> {
-    return html`
-      <button class="questionaire-home-button questionaire-home-button--primary" type="button"
-        @click=${() => this.dispatchEvent(new CustomEvent('questionaire-home-create', { bubbles: true, composed: true }))}>
-        <img src=${plusIcon} alt="" aria-hidden="true">
-        ${label}
-      </button>
-    `
-  }
-
   render () {
     const selectHome = () => this.select({ nav: 'home' })
     const selectFriends = () => this.select({ nav: 'friends' })
     const selectInbox = () => this.select({ nav: 'inbox' })
     const selectQuizzes = () => this.select({ nav: 'quizzes' })
+    const selectStudyCards = () => this.select({ nav: 'study-cards' })
+    const selectQuestionnaires = () => this.select({ nav: 'questionnaires' })
+    const selectSurveys = () => this.select({ nav: 'surveys' })
     const selectEnglish = (activity: 'paragraph' | 'essay') => this.select({ nav: 'english', activity })
 
     return html`
@@ -81,6 +73,15 @@ export default class QuestionaireSidebar extends WebComponent {
             </solid-ui-menu-item>
             <solid-ui-menu-item ?selected=${this.activeNav === 'quizzes'} @solid-ui-select=${selectQuizzes}>
               <icon-lucide-folder slot="left-icon" aria-hidden="true"></icon-lucide-folder>My quizzes
+            </solid-ui-menu-item>
+            <solid-ui-menu-item ?selected=${this.activeNav === 'study-cards'} @solid-ui-select=${selectStudyCards}>
+              <icon-lucide-file-text slot="left-icon" aria-hidden="true"></icon-lucide-file-text>My study cards
+            </solid-ui-menu-item>
+            <solid-ui-menu-item ?selected=${this.activeNav === 'surveys'} @solid-ui-select=${selectSurveys}>
+              <icon-lucide-file-text slot="left-icon" aria-hidden="true"></icon-lucide-file-text>My surveys
+            </solid-ui-menu-item>
+            <solid-ui-menu-item ?selected=${this.activeNav === 'questionnaires'} @solid-ui-select=${selectQuestionnaires}>
+              <icon-lucide-file-text slot="left-icon" aria-hidden="true"></icon-lucide-file-text>My questionnaires
             </solid-ui-menu-item>
             <solid-ui-menu-item @solid-ui-select=${() => selectEnglish('paragraph')}>
               <icon-lucide-square-pen slot="left-icon" aria-hidden="true"></icon-lucide-square-pen>Paragraph Practice
@@ -110,6 +111,18 @@ export default class QuestionaireSidebar extends WebComponent {
             @click=${selectQuizzes}>
             <icon-lucide-folder aria-hidden="true"></icon-lucide-folder> My quizzes
           </button>
+          <button class="questionaire-home-sidebar-item ${this.activeNav === 'study-cards' ? 'questionaire-home-sidebar-item--active' : ''}" type="button"
+            @click=${selectStudyCards}>
+            <icon-lucide-file-text aria-hidden="true"></icon-lucide-file-text> My study cards
+          </button>
+          <button class="questionaire-home-sidebar-item ${this.activeNav === 'surveys' ? 'questionaire-home-sidebar-item--active' : ''}" type="button"
+            @click=${selectSurveys}>
+            <icon-lucide-file-text aria-hidden="true"></icon-lucide-file-text> My surveys
+          </button>
+          <button class="questionaire-home-sidebar-item ${this.activeNav === 'questionnaires' ? 'questionaire-home-sidebar-item--active' : ''}" type="button"
+            @click=${selectQuestionnaires}>
+            <icon-lucide-file-text aria-hidden="true"></icon-lucide-file-text> My questionnaires
+          </button>
           <div class="questionaire-home-sidebar-group">
             <div class="questionaire-home-sidebar-group-title">
               <span>English</span>
@@ -131,7 +144,6 @@ export default class QuestionaireSidebar extends WebComponent {
             <small>${this.currentStreak ? 'Keep it going today' : 'Study today to begin'}</small>
           </div>
         </div>
-        ${this.renderButton('Create a quiz')}
       </aside>
     `
   }

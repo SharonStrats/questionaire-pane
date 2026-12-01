@@ -817,7 +817,8 @@ h1 {
 .questionaire-home-sidebar-item > icon-lucide-house,
 .questionaire-home-sidebar-item > icon-lucide-users,
 .questionaire-home-sidebar-item > icon-lucide-inbox,
-.questionaire-home-sidebar-item > icon-lucide-folder {
+.questionaire-home-sidebar-item > icon-lucide-folder,
+.questionaire-home-sidebar-item > icon-lucide-file-text {
   width: 15px;
   height: 15px;
   color: #aaa7bb;
@@ -829,7 +830,8 @@ h1 {
 .questionaire-home-sidebar-item--active > icon-lucide-house,
 .questionaire-home-sidebar-item--active > icon-lucide-users,
 .questionaire-home-sidebar-item--active > icon-lucide-inbox,
-.questionaire-home-sidebar-item--active > icon-lucide-folder {
+.questionaire-home-sidebar-item--active > icon-lucide-folder,
+.questionaire-home-sidebar-item--active > icon-lucide-file-text {
   color: #5e4bd5;
 }
 .questionaire-home-sidebar-badge {

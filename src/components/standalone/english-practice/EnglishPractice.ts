@@ -13,6 +13,7 @@ import {
   loadEnglishPracticeAttempts,
   loadEnglishPracticeDraft,
   loadEnglishPracticeDrafts,
+  deleteEnglishPracticeDraft,
   saveEnglishPracticeAttempt,
   saveEnglishPracticeDraft,
   type EnglishPracticeAttempt,
@@ -88,7 +89,10 @@ export default class EnglishPractice extends WebComponent {
   private accessor customDraftLoadFailed = false
 
   @state()
-  private accessor loadingHistory = false
+  private accessor loadingAttempts = false
+
+  @state()
+  private accessor loadingDrafts = false
 
   @state()
   private accessor showHistory = false
@@ -132,6 +136,13 @@ export default class EnglishPractice extends WebComponent {
     this.selectedPromptId = this.prompts[0].id
     this.peelDismissed = localStorage.getItem('english-peel-instructions-dismissed') === 'true'
     void this.loadCurrentDraft()
+  }
+
+  disconnectedCallback (): void {
+    super.disconnectedCallback()
+    if (this.draftTimer) clearTimeout(this.draftTimer)
+    this.draftTimer = undefined
+    this.draftLoadGeneration++
   }
 
   private get filteredAttempts (): EnglishPracticeAttempt[] {
@@ -353,7 +364,7 @@ export default class EnglishPractice extends WebComponent {
       this.error = 'Your Pod is not ready to load English attempts.'
       return
     }
-    this.loadingHistory = true
+    this.loadingAttempts = true
     this.error = ''
     try {
       this.attempts = await loadEnglishPracticeAttempts(this.store, this.user, this.workspaceUrl)
@@ -361,7 +372,7 @@ export default class EnglishPractice extends WebComponent {
     } catch (error) {
       this.error = `Unable to load your English attempts from your Pod: ${error instanceof Error ? error.message : String(error)}`
     } finally {
-      this.loadingHistory = false
+      this.loadingAttempts = false
     }
   }
 
@@ -371,7 +382,7 @@ export default class EnglishPractice extends WebComponent {
       this.error = 'Your Pod is not ready to load English drafts.'
       return
     }
-    this.loadingHistory = true
+    this.loadingDrafts = true
     this.error = ''
     try {
       this.drafts = await loadEnglishPracticeDrafts(this.store, this.user, this.workspaceUrl)
@@ -380,7 +391,7 @@ export default class EnglishPractice extends WebComponent {
     } catch (error) {
       this.error = `Unable to load your English drafts from your Pod: ${error instanceof Error ? error.message : String(error)}`
     } finally {
-      this.loadingHistory = false
+      this.loadingDrafts = false
     }
   }
 
@@ -506,8 +517,13 @@ export default class EnglishPractice extends WebComponent {
         rubric
       })
       this.responseText = ''
-      this.draftDirty = true
-      await this.flushDraft().catch(() => undefined)
+      try {
+        await deleteEnglishPracticeDraft(
+          this.store!, this.user!, this.workspaceUrl, this.practiceType, this.selectedPromptId
+        )
+      } catch (error) {
+        this.error = `Feedback is available, but the submitted writing could not be removed from Saved drafts: ${error instanceof Error ? error.message : String(error)}`
+      }
       this.pendingAttempt = {
         id: crypto.randomUUID(),
         practiceType: this.practiceType,
@@ -575,11 +591,11 @@ export default class EnglishPractice extends WebComponent {
             `)}
           </div>
         </div>
-        ${this.loadingHistory ? html`<p role="status">Loading your English attempts…</p>` : nothing}
-        ${!this.loadingHistory && this.attempts.length === 0
+        ${this.loadingAttempts ? html`<p role="status">Loading your English attempts…</p>` : nothing}
+        ${!this.loadingAttempts && this.attempts.length === 0
           ? html`<p>You do not have any saved English attempts yet. Get AI feedback on a paragraph or essay to start your history.</p>`
           : nothing}
-        ${!this.loadingHistory && this.attempts.length > 0 && filteredAttempts.length === 0
+        ${!this.loadingAttempts && this.attempts.length > 0 && filteredAttempts.length === 0
           ? html`<p>No attempts match this filter.</p>`
           : nothing}
         <div class="english-practice-attempt-list">
@@ -637,8 +653,8 @@ export default class EnglishPractice extends WebComponent {
           </div>
           <button type="button" @click=${() => { this.showDrafts = false }}>Back to practice</button>
         </div>
-        ${this.loadingHistory ? html`<p role="status">Loading your saved drafts…</p>` : nothing}
-        ${!this.loadingHistory && this.drafts.length === 0
+        ${this.loadingDrafts ? html`<p role="status">Loading your saved drafts…</p>` : nothing}
+        ${!this.loadingDrafts && this.drafts.length === 0
           ? html`<p>You do not have any saved drafts yet.</p>`
           : nothing}
         <div class="english-practice-attempt-list">
@@ -750,12 +766,12 @@ export default class EnglishPractice extends WebComponent {
           <button type="button" class="english-paragraph-prompt-button" ?disabled=${this.loading || this.loadingDraft}
             @click=${this.chooseDifferentPrompt}>↻ <span>Generate a different prompt</span></button>
           <button type="button" class="english-practice-history-button english-paragraph-history-button"
-            ?disabled=${this.loadingHistory} @click=${this.showAttempts}>
-            ${this.loadingHistory ? 'Loading attempts…' : `My English attempts${this.attempts.length ? ` (${this.attempts.length})` : ''}`}
+            ?disabled=${this.loadingAttempts} @click=${this.showAttempts}>
+            ${this.loadingAttempts ? 'Loading attempts…' : `My English attempts${this.attempts.length ? ` (${this.attempts.length})` : ''}`}
           </button>
           <button type="button" class="english-practice-history-button english-paragraph-history-button"
-            ?disabled=${this.loadingHistory} @click=${this.showSavedDrafts}>
-            ${this.loadingHistory ? 'Loading drafts…' : `Saved drafts${this.drafts.length ? ` (${this.drafts.length})` : ''}`}
+            ?disabled=${this.loadingDrafts} @click=${this.showSavedDrafts}>
+            ${this.loadingDrafts ? 'Loading drafts…' : `Saved drafts${this.drafts.length ? ` (${this.drafts.length})` : ''}`}
           </button>
         </aside>
 
@@ -1002,12 +1018,12 @@ export default class EnglishPractice extends WebComponent {
               @click=${() => { void this.changePrompt(customEssayPromptId) }}>✎ <span>Use your own question</span></button>
           `}
           <button type="button" class="english-practice-history-button english-paragraph-history-button"
-            ?disabled=${this.loadingHistory} @click=${this.showAttempts}>
-            ${this.loadingHistory ? 'Loading attempts…' : `My English attempts${this.attempts.length ? ` (${this.attempts.length})` : ''}`}
+            ?disabled=${this.loadingAttempts} @click=${this.showAttempts}>
+            ${this.loadingAttempts ? 'Loading attempts…' : `My English attempts${this.attempts.length ? ` (${this.attempts.length})` : ''}`}
           </button>
           <button type="button" class="english-practice-history-button english-paragraph-history-button"
-            ?disabled=${this.loadingHistory} @click=${this.showSavedDrafts}>
-            ${this.loadingHistory ? 'Loading drafts…' : `Saved drafts${this.drafts.length ? ` (${this.drafts.length})` : ''}`}
+            ?disabled=${this.loadingDrafts} @click=${this.showSavedDrafts}>
+            ${this.loadingDrafts ? 'Loading drafts…' : `Saved drafts${this.drafts.length ? ` (${this.drafts.length})` : ''}`}
           </button>
         </aside>
         <section class="english-paragraph-editor" aria-labelledby="english-essay-response-heading">
@@ -1079,9 +1095,9 @@ export default class EnglishPractice extends WebComponent {
               <h1>Practice English</h1>
               <p>Build confidence with short, focused practice sessions.</p>
             </div>
-            <button type="button" class="english-practice-history-button" ?disabled=${this.loadingHistory}
+            <button type="button" class="english-practice-history-button" ?disabled=${this.loadingAttempts}
               @click=${this.showAttempts}>
-              ${this.loadingHistory ? 'Loading attempts…' : `My English attempts${this.attempts.length ? ` (${this.attempts.length})` : ''}`}
+              ${this.loadingAttempts ? 'Loading attempts…' : `My English attempts${this.attempts.length ? ` (${this.attempts.length})` : ''}`}
             </button>
           </header>
         `}

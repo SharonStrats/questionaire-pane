@@ -132,7 +132,7 @@ export default class QuestionaireHome extends WebComponent {
   private accessor friendsOpen = false
 
   @state()
-  private accessor activeNav: 'home' | 'friends' | 'inbox' | 'quizzes' = 'home'
+  private accessor activeNav: 'home' | 'friends' | 'inbox' | 'quizzes' | 'study-cards' | 'questionnaires' | 'surveys' = 'home'
 
   @state()
   private accessor inboxOpen = false
@@ -149,16 +149,24 @@ export default class QuestionaireHome extends WebComponent {
   }
 
   private get quizzesToTake (): QuestionnaireEntry[] {
+    return this.publishedEntriesToTake('quiz')
+  }
+
+  private get surveysToTake (): QuestionnaireEntry[] {
+    return this.publishedEntriesToTake('survey')
+  }
+
+  private publishedEntriesToTake (kind: QuestionnaireEntry['kind']): QuestionnaireEntry[] {
     const query = this.searchQuery.trim().toLocaleLowerCase()
     // Only published versions can be taken; unpublished source files are
     // listed in the questionnaire file library instead.
-    const available = this.publishedEntries
+    const available = this.publishedEntries.filter(entry => entry.kind === kind)
     const matchesSearch = (entry: QuestionnaireEntry) =>
       !query || `${entry.title} ${entry.description ?? ''}`.toLocaleLowerCase().includes(query)
     const storedSharedEntries = this.sharedEntries
-      .filter(entry => entry.stored && !entry.unavailableReason)
+      .filter(entry => entry.kind === kind && entry.stored && !entry.unavailableReason)
     return [...new Map(
-      [...available, ...this.savedEntries, ...storedSharedEntries]
+      [...available, ...this.savedEntries.filter(entry => entry.kind === kind), ...storedSharedEntries]
         .filter(matchesSearch)
         .map(entry => [entry.subject.uri, entry])
     ).values()]
@@ -213,6 +221,15 @@ export default class QuestionaireHome extends WebComponent {
     } else if (nav === 'quizzes') {
       this.activeNav = 'quizzes'
       this.section = 'mine'
+    } else if (nav === 'study-cards') {
+      this.activeNav = 'study-cards'
+      this.section = 'mine'
+    } else if (nav === 'questionnaires') {
+      this.activeNav = 'questionnaires'
+      this.section = 'mine'
+    } else if (nav === 'surveys') {
+      this.activeNav = 'surveys'
+      this.section = 'mine'
     } else if (activity) {
       this.dispatchAction('questionaire-home-open-english', activity)
     }
@@ -224,7 +241,12 @@ export default class QuestionaireHome extends WebComponent {
         <div class="questionaire-home-my-quizzes-heading">
           <span class="questionaire-home-kicker">Your learning space</span>
           <h1>My quizzes</h1>
-          <p>Quizzes shared with you and study cards ready for learning.</p>
+          <p>Quizzes shared with you and ready for learning.</p>
+          <solid-ui-button variant="primary"
+            @click=${() => this.dispatchAction('questionaire-home-create', { format: 'quiz' })}>
+            <icon-lucide-square-pen slot="left-icon" aria-hidden="true"></icon-lucide-square-pen>
+            Create Quiz
+          </solid-ui-button>
           ${this.publishedEntries.length ? html`
             <solid-ui-button class="questionaire-home-manage-access" variant="primary"
               ?disabled=${!this.publishedAccessReady}
@@ -243,7 +265,78 @@ export default class QuestionaireHome extends WebComponent {
           .liveGameEndpoint=${this.liveGameEndpoint}
           .showAll=${true}
         ></questionaire-take-section>
+      </section>
+    `
+  }
+
+  private renderMyStudyCardsView () {
+    return html`
+      <section class="questionaire-home-my-quizzes">
+        <div class="questionaire-home-my-quizzes-heading">
+          <span class="questionaire-home-kicker">Your learning space</span>
+          <h1>My study cards</h1>
+          <p>Study sets generated from your notes and documents.</p>
+          <solid-ui-button variant="primary"
+            @click=${() => this.dispatchAction('questionaire-home-generate-cards')}>
+            <icon-lucide-file-text slot="left-icon" aria-hidden="true"></icon-lucide-file-text>
+            Generate Study Cards
+          </solid-ui-button>
+        </div>
+        ${this.status ? html`<p class="questionaire-home-status questionaire-home-status--${this.statusKind}">${this.status}</p>` : nothing}
         <questionaire-study-cards-section .decks=${this.studyDecks}></questionaire-study-cards-section>
+      </section>
+    `
+  }
+
+  private renderMyQuestionnairesView () {
+    return html`
+      <section class="questionaire-home-my-quizzes">
+        <div class="questionaire-home-my-quizzes-heading">
+          <span class="questionaire-home-kicker">Your learning space</span>
+          <h1>My questionnaires</h1>
+          <p>Questionnaires you create and manage, including quizzes and surveys.</p>
+          <solid-ui-button variant="primary"
+            @click=${() => this.dispatchAction('questionaire-home-create', { format: 'quiz' })}>
+            <icon-lucide-square-pen slot="left-icon" aria-hidden="true"></icon-lucide-square-pen>
+            Create Questionnaire
+          </solid-ui-button>
+        </div>
+        ${this.status ? html`<p class="questionaire-home-status questionaire-home-status--${this.statusKind}">${this.status}</p>` : nothing}
+        ${this.filteredEntries.length
+          ? html`<questionaire-file-library
+              .entries=${this.filteredEntries}
+              .quizAverages=${this.quizAverages}
+            ></questionaire-file-library>`
+          : html`<questionaire-home-empty-state variant="library"></questionaire-home-empty-state>`}
+      </section>
+    `
+  }
+
+  private renderMySurveysView () {
+    return html`
+      <section class="questionaire-home-my-quizzes">
+        <div class="questionaire-home-my-quizzes-heading">
+          <span class="questionaire-home-kicker">Your learning space</span>
+          <h1>My surveys</h1>
+          <p>Surveys you create and manage for responses.</p>
+          <solid-ui-button variant="primary"
+            @click=${() => this.dispatchAction('questionaire-home-create', { format: 'survey' })}>
+            <icon-lucide-square-pen slot="left-icon" aria-hidden="true"></icon-lucide-square-pen>
+            Create Survey
+          </solid-ui-button>
+        </div>
+        ${this.status ? html`<p class="questionaire-home-status questionaire-home-status--${this.statusKind}">${this.status}</p>` : nothing}
+        <questionaire-take-section
+          .entries=${this.surveysToTake}
+          .publishedEntries=${this.publishedEntries.filter(entry => entry.kind === 'survey')}
+          .quizAverages=${this.quizAverages}
+          .liveGameEndpoint=${this.liveGameEndpoint}
+          sectionTitle="Surveys to take"
+          sectionDescription="Published surveys ready to start"
+          emptyTitle="No surveys are ready yet"
+          emptyDescription="Create a survey or ask someone to share one with you."
+          .showAll=${true}
+        ></questionaire-take-section>
       </section>
     `
   }
@@ -251,6 +344,7 @@ export default class QuestionaireHome extends WebComponent {
   private renderEntries (entries: QuestionnaireEntry[]) {
     const quizzesToTake = this.quizzesToTake
     return html`
+      <div class="questionaire-home-lower-grid"><questionaire-study-crew .friends=${this.friends}></questionaire-study-crew></div>
       <questionaire-take-section
         .entries=${quizzesToTake}
         .publishedEntries=${this.publishedEntries}
@@ -258,7 +352,16 @@ export default class QuestionaireHome extends WebComponent {
         .liveGameEndpoint=${this.liveGameEndpoint}
       ></questionaire-take-section>
       <questionaire-study-cards-section .decks=${this.studyDecks}></questionaire-study-cards-section>
-      <div class="questionaire-home-lower-grid">      <questionaire-study-crew .friends=${this.friends}></questionaire-study-crew></div>
+      <questionaire-take-section
+        .entries=${this.surveysToTake}
+        .publishedEntries=${this.publishedEntries.filter(entry => entry.kind === 'survey')}
+        .quizAverages=${this.quizAverages}
+        sectionTitle="Surveys to take"
+        sectionDescription="Published surveys ready to start"
+        emptyTitle="No surveys are ready yet"
+        emptyDescription="Create a survey or ask someone to share one with you."
+        .showAll=${true}
+      ></questionaire-take-section>
       <questionaire-file-library
         .entries=${entries}
         .quizAverages=${this.quizAverages}
@@ -281,6 +384,9 @@ export default class QuestionaireHome extends WebComponent {
   render () {
     const showingShared = this.section === 'shared'
     const showingMyQuizzes = !showingShared && this.activeNav === 'quizzes'
+    const showingMyStudyCards = !showingShared && this.activeNav === 'study-cards'
+    const showingMyQuestionnaires = !showingShared && this.activeNav === 'questionnaires'
+    const showingMySurveys = !showingShared && this.activeNav === 'surveys'
     const entries = showingShared ? this.sharedEntries : this.filteredEntries
     const hasQuizzesToTake = !showingShared && this.quizzesToTake.length > 0
     const showEmptyHome = !showingShared && !showingMyQuizzes && entries.length === 0 && !hasQuizzesToTake
@@ -315,7 +421,7 @@ export default class QuestionaireHome extends WebComponent {
                 .accessRequestMessage=${this.accessRequestMessage}
               ></questionaire-home-access-actions>
             ` : nothing}
-            ${showingMyQuizzes ? this.renderMyQuizzesView() : html`
+            ${showingMyQuizzes ? this.renderMyQuizzesView() : showingMyStudyCards ? this.renderMyStudyCardsView() : showingMyQuestionnaires ? this.renderMyQuestionnairesView() : showingMySurveys ? this.renderMySurveysView() : html`
             ${!showingShared ? html`
               <questionaire-learning-space-header
                 .workspaceReady=${this.workspaceReady}

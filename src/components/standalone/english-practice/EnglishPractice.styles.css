@@ -1161,6 +1161,18 @@
   background: #fff;
 }
 
+.english-practice-draft {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.english-practice-draft .english-practice-attempt-main h3 {
+  margin-bottom: 0;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+}
+
 .english-practice-attempt-score {
   display: grid;
   width: 52px;
@@ -1289,6 +1301,7 @@
   .english-practice-history-stats { grid-template-columns: 1fr 1fr; }
   .english-practice-history-stats > div:last-child { grid-column: 1 / -1; }
   .english-practice-attempt { grid-template-columns: 48px minmax(0, 1fr); padding: 14px; }
+  .english-practice-draft { grid-template-columns: 1fr; }
   .english-practice-attempt-score { width: 44px; height: 44px; }
   .english-practice-attempt-meta time { width: 100%; margin-left: 0; }
   .english-practice-attempt-main h3 { white-space: normal; }

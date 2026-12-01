@@ -7,3 +7,14 @@
   min-height: calc(100vh - 112px);
   background: var(--solid-ui-color-slate-50, #F8FAFC);
 }
+
+.reference-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding: 12px 24px;
+}
+
+@media (max-width: 620px) {
+  .reference-actions { padding: 12px; }
+  .reference-actions solid-ui-button { width: 100%; }
+}

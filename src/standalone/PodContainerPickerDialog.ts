@@ -1,0 +1,190 @@
+import { css, html, nothing } from 'lit'
+import { keyed } from 'lit/directives/keyed.js'
+import { DialogComponent } from 'solid-ui'
+import { Namespace, sym } from 'rdflib'
+import type { LiveStore, NamedNode } from 'rdflib'
+import { createContainerIfMissing } from '../service/types'
+
+import 'solid-ui/components/dialog'
+import 'solid-ui/components/dialog-content'
+import 'solid-ui/components/dialog-header'
+import 'solid-ui/components/button'
+import '~icons/lucide/folder'
+import '~icons/lucide/x'
+
+const ldp = Namespace('http://www.w3.org/ns/ldp#')
+
+type CreationFormat = 'quiz' | 'survey'
+
+type PodContainer = {
+  url: string
+  label: string
+}
+
+export default class PodContainerPickerDialog extends DialogComponent<void> {
+  static styles = css`
+    solid-ui-dialog-content {
+      display: block;
+      width: min(680px, calc(100vw - 32px));
+      max-height: min(650px, calc(100vh - 100px));
+      overflow: auto;
+      font-size: 16px;
+    }
+    solid-ui-dialog-content *, solid-ui-dialog-header h1 { font-size: 16px; }
+    .location { color: #667085; overflow-wrap: anywhere; }
+    .status { color: #667085; }
+    .error { color: #b42318; }
+    ul { display: grid; gap: 8px; max-height: 330px; overflow-y: auto; padding: 0; list-style: none; }
+    .actions, .name-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .name-actions { align-items: end; margin-top: 16px; }
+    label { display: grid; flex: 1 1 260px; gap: 6px; color: #344054; font-weight: 600; }
+    input { box-sizing: border-box; width: 100%; padding: 9px 10px; border: 1px solid #c8cedb; border-radius: 8px; color: #344054; font: inherit; }
+    solid-ui-button.folder { display: flex; width: 100%; justify-content: flex-start; }
+    .folder icon-lucide-folder { width: 1rem; height: 1rem; color: #667085; }
+    solid-ui-button.close { display: inline-flex; width: 2.5rem; height: 2.5rem; }
+  `
+
+  store!: LiveStore
+  storageUrl = ''
+  format: CreationFormat = 'quiz'
+  onCreate: ((baseUrl: string, name: string, format: CreationFormat) => Promise<void>) | undefined
+  onClose: (() => void) | undefined
+
+  private currentUrl = ''
+  private folders: PodContainer[] = []
+  private loading = false
+  private error = ''
+  private nameMode: 'folder' | 'questionnaire' = 'questionnaire'
+
+  protected firstUpdated (): void {
+    this.currentUrl = this.storageUrl.endsWith('/') ? this.storageUrl : `${this.storageUrl}/`
+    void this.loadCurrentFolder()
+  }
+
+  private async loadCurrentFolder (): Promise<void> {
+    this.loading = true
+    this.error = ''
+    this.requestUpdate()
+    try {
+      if (!this.store.fetcher) throw new Error('Unable to browse your Pod: no Solid fetcher is available.')
+      const container = sym(this.currentUrl)
+      await this.store.fetcher.load(container.doc(), { force: true, clearPreviousData: true })
+      this.folders = (this.store.each(container, ldp('contains')) as NamedNode[])
+        .filter(term => term.termType === 'NamedNode' && term.uri.endsWith('/'))
+        .map(term => ({
+          url: term.uri,
+          label: decodeURIComponent(new URL(term.uri).pathname.split('/').filter(Boolean).pop() ?? term.uri)
+        }))
+        .sort((left, right) => left.label.localeCompare(right.label))
+    } catch (caught) {
+      this.error = caught instanceof Error ? caught.message : 'Unable to browse this Pod folder.'
+    } finally {
+      this.loading = false
+      this.requestUpdate()
+    }
+  }
+
+  private finish (): void {
+    this.close()
+    this.onClose?.()
+  }
+
+  private async create (): Promise<void> {
+    if (this.loading) return
+    const input = this.renderRoot.querySelector<HTMLInputElement>('input')
+    const name = input?.value.trim() ?? ''
+    if (!name || name === '.' || name === '..') {
+      this.error = `Enter a ${this.nameMode === 'folder' ? 'folder' : this.format} name.`
+      this.requestUpdate()
+      return
+    }
+
+    this.loading = true
+    this.error = ''
+    this.requestUpdate()
+    try {
+      if (this.nameMode === 'folder') {
+        const folderUrl = `${this.currentUrl}${encodeURIComponent(name)}/`
+        await createContainerIfMissing(this.store, folderUrl)
+        this.currentUrl = folderUrl
+        this.nameMode = 'questionnaire'
+        await this.loadCurrentFolder()
+      } else {
+        const onCreate = this.onCreate
+        if (!onCreate) throw new Error('Questionnaire creation is not configured.')
+        await onCreate(this.currentUrl, name, this.format)
+        this.finish()
+      }
+    } catch (caught) {
+      this.error = caught instanceof Error ? caught.message : 'Unable to create this item.'
+      this.loading = false
+      this.requestUpdate()
+    }
+  }
+
+  protected render () {
+    const formatLabel = this.format === 'survey' ? 'survey' : 'quiz'
+    return html`
+      <solid-ui-dialog>
+        <solid-ui-dialog-header slot="header">
+          <h1>Create ${formatLabel}</h1>
+          <solid-ui-button class="close" variant="ghost" aria-label="Close" @click=${() => this.finish()}>
+            <icon-lucide-x slot="icon"></icon-lucide-x>
+          </solid-ui-button>
+        </solid-ui-dialog-header>
+        <solid-ui-dialog-content>
+          <p class="location">Current folder: ${this.currentUrl}</p>
+          ${this.error ? html`<p class="error" role="alert">${this.error}</p>` : nothing}
+          <div class="actions">
+            <solid-ui-button variant="secondary"
+              ?disabled=${this.loading || this.currentUrl === `${this.storageUrl.endsWith('/') ? this.storageUrl : `${this.storageUrl}/`}`}
+              @click=${() => {
+                const parent = this.currentUrl.replace(/[^/]+\/$/, '')
+                if (parent) {
+                  this.currentUrl = parent
+                  void this.loadCurrentFolder()
+                }
+              }}>Parent</solid-ui-button>
+            ${this.nameMode === 'questionnaire' ? html`
+              <solid-ui-button variant="secondary" ?disabled=${this.loading}
+                @click=${() => { this.nameMode = 'folder'; this.error = ''; this.requestUpdate() }}>
+                Create folder
+              </solid-ui-button>
+            ` : nothing}
+          </div>
+          ${html`
+            <div class="name-actions">
+              <label>${this.nameMode === 'folder' ? 'Folder name' : `${formatLabel} name`}
+                ${keyed(this.nameMode, html`<input autofocus @keydown=${(event: KeyboardEvent) => {
+                  if (event.key === 'Enter') void this.create()
+                }}>`)}
+              </label>
+              <solid-ui-button variant="primary" ?disabled=${this.loading} @click=${() => { void this.create() }}>
+                ${this.nameMode === 'folder' ? 'Create folder' : `Create ${formatLabel}`}
+              </solid-ui-button>
+              ${this.nameMode === 'folder' ? html`
+                <solid-ui-button variant="secondary" ?disabled=${this.loading}
+                  @click=${() => { this.nameMode = 'questionnaire'; this.error = ''; this.requestUpdate() }}>
+                  Cancel
+                </solid-ui-button>
+              ` : nothing}
+            </div>
+          `}
+          ${this.loading ? html`<p class="status">Loading…</p>` : html`
+            <ul>
+              ${this.folders.map(child => html`
+                <li><solid-ui-button class="folder" variant="secondary" @click=${() => {
+                  this.currentUrl = child.url
+                  void this.loadCurrentFolder()
+                }}><icon-lucide-folder slot="icon" aria-hidden="true"></icon-lucide-folder>${child.label}</solid-ui-button></li>
+              `)}
+            </ul>
+            ${!this.folders.length && !this.error ? html`<p class="status">No folders found here. You can create a ${formatLabel} in this folder.</p>` : nothing}
+          `}
+        </solid-ui-dialog-content>
+      </solid-ui-dialog>
+    `
+  }
+}
+
+customElements.define('questionaire-container-picker-dialog', PodContainerPickerDialog)
