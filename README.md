@@ -47,6 +47,34 @@ server-side.
 Build the app with `npm run build:standalone`; the static output is
 `standalone-dist/`. `npm run build` remains the pane/library build.
 
+## Question images
+
+Drop an image file onto a create card's image area or use its file picker.
+HEIC/HEIF photos are converted locally in the browser to JPEG before preview
+and upload; no conversion service receives the photo. Conversion uses the
+first image in a multi-image file and does not preserve the original metadata.
+The JPEG is stored in the questionnaire's `images/` folder on the Pod.
+If dragging from Messages supplies only a link rather than a file, save the
+photo from Messages first and then drop or select the saved file.
+
+### Questionnaire reference materials
+
+Use the information icon beside the questionnaire title to edit instructions
+and attach up to two reference images or documents. Upload/drop files or attach
+named HTTP/HTTPS links. Files upload when **Save information** is selected;
+canceling before saving performs no uploads. If saving fails after an upload,
+retrying reuses that uploaded file. Removing a reference detaches it; it does
+not delete files that may still be used by a published version.
+
+Publish a new version to include the references. Uploaded files are copied
+into that version's `references/` folder so its folder-level access applies.
+External links stay external and must be accessible to participants.
+
+Quiz takers can open **References** above the quiz card before or during a
+quiz. Images and PDFs display in a Solid UI dialog; other documents can be
+downloaded. On mobile, the button spans the available width and the dialog
+fits the viewport. Opening and closing references preserves the quiz state.
+
 ## Essay practice
 
 The default essay prompt and **Generate a different prompt** remain available.
