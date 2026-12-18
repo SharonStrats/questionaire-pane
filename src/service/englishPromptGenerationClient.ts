@@ -45,7 +45,20 @@ export class EnglishPromptGenerationClient {
       body: JSON.stringify(input)
     })
     if (!response.ok) {
-      throw new Error(`Prompt generation failed with HTTP ${response.status}`)
+      let message = `HTTP ${response.status}`
+      try {
+        const body = await response.json() as { message?: unknown }
+        if (typeof body.message === 'string' && body.message.trim()) {
+          message = body.message
+        }
+      } catch {
+        // Use the status when the service does not return JSON.
+      }
+      const retryAfter = response.headers.get('Retry-After')
+      if (retryAfter && !message.toLowerCase().includes(`in ${retryAfter} second`)) {
+        message += ` Try again in ${retryAfter} seconds.`
+      }
+      throw new Error(`Prompt generation failed: ${message}`)
     }
     const result = await response.json() as PromptGenerationResponse
     if (!Array.isArray(result.prompts) || result.prompts.length === 0) {

@@ -206,6 +206,7 @@ export default class QuestionairePaneTakeQuestionAreaView extends WebComponent {
       const saved = await persistQuestionnaireResults(store, acl, subject, {
         earnedPoints: score.earnedPoints,
         availablePoints: score.availablePoints,
+        questionnaireTitle: readQuestionValue(store, subject, 'title') || 'Quiz',
         answers: this.answersByQuestionUri,
         questionUris: this.questions.map((question) => question.question.uri),
         drawingQuestionUris: this.questions

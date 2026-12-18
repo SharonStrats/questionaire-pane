@@ -37,6 +37,24 @@ function fixture () {
 }
 
 describe('shareQuestionnaireResults', () => {
+  it('uses a readable title and timestamp for saved result folders', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-17T10:40:22.123Z'))
+    try {
+      const { store, options } = fixture()
+      const result = await persistQuestionnaireResults(store, null, questionnaire, {
+        ...options,
+        questionnaireTitle: 'Animal Farm / Grade 10'
+      })
+
+      expect(result.resultContainer.uri).toContain(
+        'questionnaire-results/animal-farm-grade-10-2026-12-17-10-40-22/'
+      )
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('persists a private result without granting the creator access', async () => {
     const { store, acl, options } = fixture()
 

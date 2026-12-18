@@ -2,6 +2,7 @@ import { html, nothing } from 'lit'
 import { state } from 'lit/decorators.js'
 import { property } from 'lit/decorators.js'
 import { customElement, WebComponent } from 'solid-ui'
+import type { LiveStore, NamedNode } from 'rdflib'
 import type { QuestionnaireAccessRequestNotification, QuestionnaireEntry, SharedQuestionnaireEntry, SharedStudyDeckEntry } from '../../../standalone/library'
 import styles from './QuestionaireHome.styles.css'
 import './QuestionaireInboxDetail'
@@ -18,6 +19,7 @@ import './QuestionaireFileLibrary'
 import './QuestionaireInboxPanel'
 import './QuestionaireQuizRow'
 import './QuestionaireLearningSpaceHeader'
+import './QuestionaireResultsPage'
 import type { InboxItem } from './inboxTypes'
 import { buildInboxItems } from './buildInboxItems'
 import { getInboxCounts } from './inboxCounts'
@@ -34,6 +36,7 @@ import 'solid-ui/components/account'
 import 'solid-ui/components/button'
 import 'solid-ui/components/menu'
 import 'solid-ui/components/menu-item'
+import 'solid-ui/components/spinner'
 import 'solid-ui/components/provider'
 import '~icons/lucide/share-2'
 
@@ -50,11 +53,11 @@ export default class QuestionaireHome extends WebComponent {
   @property({ attribute: false })
   accessor publishedAccessReady = true
 
-  @property({ attribute: false })
-  accessor accessRequestState: 'idle' | 'sending' | 'sent' | 'error' = 'idle'
+  @property({ type: Boolean })
+  accessor loadingCreatedQuizzes = false
 
-  @property({ attribute: false })
-  accessor accessRequestMessage = ''
+  @property({ type: Boolean })
+  accessor loadingInbox = false
 
   @property({ type: Boolean })
   accessor addingShared = false
@@ -117,6 +120,12 @@ export default class QuestionaireHome extends WebComponent {
   accessor accessRequestNotifications: QuestionnaireAccessRequestNotification[] = []
 
   @property({ attribute: false })
+  accessor resultsUser: NamedNode | null = null
+
+  @property({ attribute: false })
+  accessor store: LiveStore | null = null
+
+  @property({ attribute: false })
   accessor pokemonProgress: PokemonProgress | undefined
 
   @property({ attribute: false })
@@ -132,7 +141,7 @@ export default class QuestionaireHome extends WebComponent {
   private accessor friendsOpen = false
 
   @state()
-  private accessor activeNav: 'home' | 'friends' | 'inbox' | 'quizzes' | 'study-cards' | 'questionnaires' | 'surveys' = 'home'
+  private accessor activeNav: 'home' | 'friends' | 'inbox' | 'quizzes' | 'study-cards' | 'questionnaires' | 'surveys' | 'results' = 'home'
 
   @state()
   private accessor inboxOpen = false
@@ -230,6 +239,9 @@ export default class QuestionaireHome extends WebComponent {
     } else if (nav === 'surveys') {
       this.activeNav = 'surveys'
       this.section = 'mine'
+    } else if (nav === 'results') {
+      this.activeNav = 'results'
+      this.section = 'mine'
     } else if (activity) {
       this.dispatchAction('questionaire-home-open-english', activity)
     }
@@ -258,6 +270,10 @@ export default class QuestionaireHome extends WebComponent {
           ` : nothing}
         </div>
         ${this.status ? html`<p class="questionaire-home-status questionaire-home-status--${this.statusKind}">${this.status}</p>` : nothing}
+        ${this.loadingCreatedQuizzes ? html`<p role="status" class="questionaire-home-status questionaire-home-loading">
+          <solid-ui-spinner label="Loading quizzes you created"></solid-ui-spinner>
+          <span>Loading quizzes you created…</span>
+        </p>` : nothing}
         <questionaire-take-section
           .entries=${this.quizzesToTake}
           .publishedEntries=${this.publishedEntries}
@@ -307,7 +323,12 @@ export default class QuestionaireHome extends WebComponent {
               .entries=${this.filteredEntries}
               .quizAverages=${this.quizAverages}
             ></questionaire-file-library>`
-          : html`<questionaire-home-empty-state variant="library"></questionaire-home-empty-state>`}
+          : this.loadingCreatedQuizzes
+            ? html`<p role="status" class="questionaire-home-status questionaire-home-loading">
+              <solid-ui-spinner label="Loading quizzes you created"></solid-ui-spinner>
+              <span>Loading quizzes you created…</span>
+            </p>`
+            : html`<questionaire-home-empty-state variant="library"></questionaire-home-empty-state>`}
       </section>
     `
   }
@@ -387,6 +408,7 @@ export default class QuestionaireHome extends WebComponent {
     const showingMyStudyCards = !showingShared && this.activeNav === 'study-cards'
     const showingMyQuestionnaires = !showingShared && this.activeNav === 'questionnaires'
     const showingMySurveys = !showingShared && this.activeNav === 'surveys'
+    const showingResults = !showingShared && this.activeNav === 'results'
     const entries = showingShared ? this.sharedEntries : this.filteredEntries
     const hasQuizzesToTake = !showingShared && this.quizzesToTake.length > 0
     const showEmptyHome = !showingShared && !showingMyQuizzes && entries.length === 0 && !hasQuizzesToTake
@@ -417,11 +439,9 @@ export default class QuestionaireHome extends WebComponent {
               <questionaire-home-access-actions
                 .sharedCount=${this.sharedItemsToAddCount}
                 .addingShared=${this.addingShared}
-                .accessRequestState=${this.accessRequestState}
-                .accessRequestMessage=${this.accessRequestMessage}
               ></questionaire-home-access-actions>
             ` : nothing}
-            ${showingMyQuizzes ? this.renderMyQuizzesView() : showingMyStudyCards ? this.renderMyStudyCardsView() : showingMyQuestionnaires ? this.renderMyQuestionnairesView() : showingMySurveys ? this.renderMySurveysView() : html`
+            ${showingResults ? html`<questionaire-results-page .user=${this.resultsUser} .store=${this.store}></questionaire-results-page>` : showingMyQuizzes ? this.renderMyQuizzesView() : showingMyStudyCards ? this.renderMyStudyCardsView() : showingMyQuestionnaires ? this.renderMyQuestionnairesView() : showingMySurveys ? this.renderMySurveysView() : html`
             ${!showingShared ? html`
               <questionaire-learning-space-header
                 .workspaceReady=${this.workspaceReady}
@@ -450,6 +470,7 @@ export default class QuestionaireHome extends WebComponent {
                 <questionaire-inbox-page
                   .items=${this.inboxItems}
                   .chatInboxStatus=${this.chatInboxStatus}
+                  .loading=${this.loadingInbox}
                   .messageCount=${this.inboxItems.filter(item => !item.read).length}
                   .sharedCount=${(entries as SharedQuestionnaireEntry[]).filter(entry => entry.notification && !entry.stored && !entry.read).length}
                   .sharedDeckCount=${this.sharedStudyDecks.filter(entry => !entry.stored && !entry.read).length}

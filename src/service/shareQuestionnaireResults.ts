@@ -15,6 +15,7 @@ const rdf = Namespace('http://www.w3.org/1999/02/22-rdf-syntax-ns#')
 export interface ShareQuestionnaireResultsOptions {
   earnedPoints: number
   availablePoints: number
+  questionnaireTitle?: string
   answers: Record<string, string | string[] | null>
   questionUris: string[]
   drawingQuestionUris?: string[]
@@ -29,11 +30,14 @@ export interface SharedQuestionnaireResults {
   pokemonProgressError?: string
 }
 
-function resultId (): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID()
-  }
-  return `${Date.now()}-${Math.random().toString(36).slice(2)}`
+function resultId (questionnaireTitle = 'quiz'): string {
+  const title = questionnaireTitle.trim()
+    .toLocaleLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60) || 'quiz'
+  const timestamp = new Date().toISOString().slice(0, 19).replace('T', '-').replace(/:/g, '-')
+  return `${title}-${timestamp}`
 }
 
 function answerText (answer: string | string[] | null): string {
@@ -55,6 +59,7 @@ function resultDocuments (container: NamedNode, user: NamedNode, questionnaire: 
   store.add(index, rdf('type'), quiz('Attempt'), index.doc())
   store.add(index, dct('creator'), user, index.doc())
   store.add(index, quiz('questionnaire'), questionnaire, index.doc())
+  store.add(index, dct('title'), literal(options.questionnaireTitle?.trim() || 'Quiz'), index.doc())
   store.add(index, dct('created'), literal(now), index.doc())
   store.add(index, quiz('result'), result, index.doc())
   store.add(result, rdf('type'), quiz('Result'), result.doc())
@@ -153,7 +158,7 @@ export async function persistQuestionnaireResults (
     throw new Error('Unable to save questionnaire results because your Pod storage location could not be found.')
   }
 
-  const resultContainer = sym(`${ensureTrailingSlash(storage.uri)}questionnaire-results/${resultId()}/`)
+  const resultContainer = sym(`${ensureTrailingSlash(storage.uri)}questionnaire-results/${resultId(options.questionnaireTitle)}/`)
   await createContainerIfMissing(store, `${ensureTrailingSlash(storage.uri)}questionnaire-results/`)
   await createContainerIfMissing(store, resultContainer.uri)
   await createContainerIfMissing(store, `${resultContainer.uri}responses/`)

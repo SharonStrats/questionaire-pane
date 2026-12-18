@@ -12,9 +12,10 @@ import '~icons/lucide/inbox'
 import '~icons/lucide/folder'
 import '~icons/lucide/square-pen'
 import '~icons/lucide/file-text'
+import '~icons/lucide/list-checks'
 import '~icons/lucide/flame'
 
-export type QuestionaireSidebarNav = 'home' | 'friends' | 'inbox' | 'quizzes' | 'study-cards' | 'questionnaires' | 'surveys'
+export type QuestionaireSidebarNav = 'home' | 'friends' | 'inbox' | 'quizzes' | 'study-cards' | 'questionnaires' | 'surveys' | 'results'
 export type QuestionaireSidebarSelection = {
   nav: QuestionaireSidebarNav | 'english'
   activity?: 'paragraph' | 'essay'
@@ -57,6 +58,7 @@ export default class QuestionaireSidebar extends WebComponent {
     const selectStudyCards = () => this.select({ nav: 'study-cards' })
     const selectQuestionnaires = () => this.select({ nav: 'questionnaires' })
     const selectSurveys = () => this.select({ nav: 'surveys' })
+    const selectResults = () => this.select({ nav: 'results' })
     const selectEnglish = (activity: 'paragraph' | 'essay') => this.select({ nav: 'english', activity })
 
     return html`
@@ -79,6 +81,9 @@ export default class QuestionaireSidebar extends WebComponent {
             </solid-ui-menu-item>
             <solid-ui-menu-item ?selected=${this.activeNav === 'surveys'} @solid-ui-select=${selectSurveys}>
               <icon-lucide-file-text slot="left-icon" aria-hidden="true"></icon-lucide-file-text>My surveys
+            </solid-ui-menu-item>
+            <solid-ui-menu-item ?selected=${this.activeNav === 'results'} @solid-ui-select=${selectResults}>
+              <icon-lucide-list-checks slot="left-icon" aria-hidden="true"></icon-lucide-list-checks>Review results
             </solid-ui-menu-item>
             <solid-ui-menu-item ?selected=${this.activeNav === 'questionnaires'} @solid-ui-select=${selectQuestionnaires}>
               <icon-lucide-file-text slot="left-icon" aria-hidden="true"></icon-lucide-file-text>My questionnaires
@@ -118,6 +123,10 @@ export default class QuestionaireSidebar extends WebComponent {
           <button class="questionaire-home-sidebar-item ${this.activeNav === 'surveys' ? 'questionaire-home-sidebar-item--active' : ''}" type="button"
             @click=${selectSurveys}>
             <icon-lucide-file-text aria-hidden="true"></icon-lucide-file-text> My surveys
+          </button>
+          <button class="questionaire-home-sidebar-item ${this.activeNav === 'results' ? 'questionaire-home-sidebar-item--active' : ''}" type="button"
+            @click=${selectResults}>
+            <icon-lucide-list-checks aria-hidden="true"></icon-lucide-list-checks> Review results
           </button>
           <button class="questionaire-home-sidebar-item ${this.activeNav === 'questionnaires' ? 'questionaire-home-sidebar-item--active' : ''}" type="button"
             @click=${selectQuestionnaires}>

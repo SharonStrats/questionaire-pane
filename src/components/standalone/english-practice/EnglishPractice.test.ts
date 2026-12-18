@@ -40,6 +40,37 @@ afterEach(() => {
 })
 
 describe('English practice submission', () => {
+  it('supports a custom paragraph question and persists its draft', async () => {
+    let savedDraft: EnglishPracticeDraft | undefined
+    mocks.saveDraft.mockImplementation(async (_store, _user, _workspace, draft) => { savedDraft = draft })
+
+    const element = document.createElement('questionaire-english-practice') as EnglishPractice
+    element.store = {} as LiveStore
+    element.user = sym('https://pod.example/profile#me')
+    element.workspaceUrl = 'https://pod.example/workspace/'
+    document.body.append(element)
+
+    await vi.waitFor(() => expect(element.shadowRoot?.querySelector('textarea')?.disabled).toBe(false))
+    const ownQuestionButton = Array.from(element.shadowRoot!.querySelectorAll<HTMLButtonElement>('.english-paragraph-prompt-button'))
+      .find(button => button.textContent?.includes('Use your own question'))!
+    ownQuestionButton.click()
+    await vi.waitFor(() => expect(element.shadowRoot?.querySelector('.english-custom-prompt')).not.toBeNull())
+
+    const question = element.shadowRoot!.querySelector<HTMLTextAreaElement>('.english-custom-prompt textarea')!
+    question.value = 'How does the setting affect the character?'
+    question.dispatchEvent(new Event('input'))
+    const response = element.shadowRoot!.querySelector<HTMLTextAreaElement>('.english-paragraph-response-field textarea')!
+    response.value = 'The setting changes the character by creating pressure.'
+    response.dispatchEvent(new Event('input'))
+    await element.updateComplete
+    await vi.waitFor(() => expect(savedDraft).toMatchObject({
+      practiceType: 'paragraph',
+      promptId: 'custom-paragraph',
+      prompt: question.value,
+      response: response.value
+    }))
+  })
+
   it('renders essay practice with essay guidance, a larger editor and prompt generation', async () => {
     const element = document.createElement('questionaire-english-practice') as EnglishPractice
     element.initialPracticeType = 'essay'

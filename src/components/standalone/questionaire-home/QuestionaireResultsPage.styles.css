@@ -1,0 +1,238 @@
+:host {
+  display: block;
+  --results-border: var(--solid-ui-color-gray-200, #e5e7eb);
+  --results-paper: var(--solid-ui-color-white, #fff);
+  --results-accent: var(--solid-ui-color-primary, #5142c5);
+  --results-accent-surface: var(--solid-ui-color-primary-hover, #efecff);
+  --results-muted: var(--solid-ui-color-gray-700, #4b5563);
+
+  .page-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0 0 20px;
+  }
+
+  .kicker {
+    margin: 0 0 6px;
+    color: var(--results-accent);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  h1, h2, h3, h4 {
+    margin: 0;
+    overflow-wrap: anywhere;
+    font-weight: 600;
+  }
+
+  h1 {
+    font-size: clamp(1.5rem, 4vw, 2rem);
+    line-height: 1.2;
+  }
+
+  .description {
+    margin: 8px 0 0;
+    color: var(--results-muted);
+  }
+
+  .results-content {
+    display: grid;
+    isolation: isolate;
+  }
+
+  .results-content > * {
+    grid-area: 1 / 1;
+    min-width: 0;
+  }
+
+  .loading-overlay {
+    z-index: 1;
+    display: grid;
+    align-content: start;
+    justify-items: center;
+    gap: 12px;
+    box-sizing: border-box;
+    min-height: 144px;
+    padding: 28px 16px;
+    border: 1px solid var(--results-border);
+    border-radius: 12px;
+    color: var(--solid-ui-color-gray-900, #101828);
+    background: rgba(255, 255, 255, 0.78);
+    text-align: center;
+    overflow-wrap: anywhere;
+    cursor: wait;
+  }
+
+  .loading-overlay solid-ui-spinner {
+    --solid-ui-spinner-size: 32px;
+  }
+
+  .loading-overlay p {
+    margin: 0;
+    font-weight: 600;
+  }
+
+  .cards {
+    display: grid;
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .attempt-card, .review-card, .back-button {
+    border: 1px solid var(--results-border);
+    border-radius: 12px;
+    color: inherit;
+    background: var(--results-paper);
+  }
+
+  .attempt-card, .back-button {
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .attempt-card {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 12px;
+    width: 100%;
+    min-height: 64px;
+    padding: 12px;
+    text-align: left;
+  }
+
+  .attempt-card:not(:disabled):hover, .back-button:hover {
+    border-color: var(--results-accent);
+  }
+
+  .attempt-card:focus-visible, .back-button:focus-visible {
+    outline: 2px solid var(--results-accent);
+    outline-offset: 2px;
+  }
+
+  .attempt-card:disabled {
+    cursor: wait;
+  }
+
+  .attempt-icon, .score {
+    color: var(--results-accent);
+    background: var(--results-accent-surface);
+  }
+
+  .attempt-icon {
+    display: grid;
+    flex: 0 0 36px;
+    height: 36px;
+    place-items: center;
+    border-radius: 10px;
+  }
+
+  icon-lucide-file-check-corner, icon-lucide-chevron-right, icon-lucide-arrow-left {
+    width: 16px;
+    height: 16px;
+  }
+
+  .attempt-info {
+    display: grid;
+    flex: 1 1 140px;
+    gap: 4px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .attempt-info strong {
+    font-weight: 600;
+  }
+
+  .attempt-info time, .attempt-info > span {
+    color: var(--results-muted);
+    font-size: 0.875rem;
+  }
+
+  .score {
+    padding: 5px 10px;
+    border-radius: 99px;
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  .back-button {
+    display: inline-flex;
+    gap: 8px;
+    align-items: center;
+    min-height: 44px;
+    margin-bottom: 16px;
+    padding: 0 12px;
+  }
+
+  .notice {
+    padding: 12px;
+    border: 1px solid var(--results-border);
+    border-radius: 10px;
+    color: var(--results-muted);
+    background: var(--results-paper);
+  }
+
+  .review-heading {
+    margin: 16px 0 12px;
+    font-size: 1.125rem;
+  }
+
+  .review-card {
+    padding: 16px;
+  }
+
+  .review-card h3 {
+    margin-bottom: 12px;
+    font-size: 1rem;
+  }
+
+  .comparison {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    gap: 10px;
+  }
+
+  .answer {
+    padding: 12px;
+    border-radius: 8px;
+    background: var(--solid-ui-color-gray-100, #f3f4f6);
+    overflow-wrap: anywhere;
+  }
+
+  .expected {
+    background: var(--results-accent-surface);
+  }
+
+  .answer h4 {
+    margin-bottom: 6px;
+    font-size: 0.875rem;
+  }
+
+  .answer p, .answer-lines {
+    margin: 0;
+    white-space: pre-wrap;
+  }
+
+  .answer-lines {
+    padding-inline-start: 18px;
+  }
+
+  .answer img {
+    max-width: 100%;
+    height: auto;
+  }
+
+  .explanation {
+    margin: 12px 0 0;
+    color: var(--results-muted);
+    overflow-wrap: anywhere;
+  }
+}

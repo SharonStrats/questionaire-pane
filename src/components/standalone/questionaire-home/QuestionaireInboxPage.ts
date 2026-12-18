@@ -5,6 +5,7 @@ import type { InboxItem } from './inboxTypes'
 
 import './QuestionaireInboxDetail'
 import './QuestionaireInboxItem'
+import 'solid-ui/components/spinner'
 import '~icons/lucide/search'
 import '~icons/lucide/message-circle-more'
 import '~icons/lucide/file-check-corner'
@@ -17,6 +18,9 @@ export default class QuestionaireInboxPage extends WebComponent {
 
   @property({ attribute: false })
   accessor chatInboxStatus = ''
+
+  @property({ type: Boolean })
+  accessor loading = false
 
   @property({ type: Number })
   accessor messageCount = 0
@@ -58,7 +62,12 @@ export default class QuestionaireInboxPage extends WebComponent {
       <div class="questionaire-home-inbox-page">
         <div class="questionaire-home-inbox-page-heading">
           <div><h1>Inbox</h1><p>Messages and things your friends have shared with you.</p>
-            ${this.chatInboxStatus ? html`<p role="status">${this.chatInboxStatus}</p>` : nothing}
+            ${this.loading
+              ? html`<p class="questionaire-home-inbox-loading" role="status">
+                <solid-ui-spinner label="Loading inbox"></solid-ui-spinner>
+                <span>Loading inbox…</span>
+              </p>`
+              : this.chatInboxStatus ? html`<p role="status">${this.chatInboxStatus}</p>` : nothing}
           </div>
           <button class="questionaire-home-inbox-profile" type="button"
             @click=${() => this.dispatchHomeAction('questionaire-home-refresh-inbox')}>Refresh inbox</button>

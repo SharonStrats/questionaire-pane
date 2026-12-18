@@ -10,6 +10,14 @@ button {
   font: inherit;
   cursor: pointer;
 }
+.questionaire-home-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.questionaire-home-loading solid-ui-spinner {
+  --solid-ui-spinner-size: 16px;
+}
 .questionaire-home-shell {
   min-height: 100vh;
   background: #f5f6f8;
@@ -818,7 +826,8 @@ h1 {
 .questionaire-home-sidebar-item > icon-lucide-users,
 .questionaire-home-sidebar-item > icon-lucide-inbox,
 .questionaire-home-sidebar-item > icon-lucide-folder,
-.questionaire-home-sidebar-item > icon-lucide-file-text {
+.questionaire-home-sidebar-item > icon-lucide-file-text,
+.questionaire-home-sidebar-item > icon-lucide-list-checks {
   width: 15px;
   height: 15px;
   color: #aaa7bb;
@@ -831,7 +840,8 @@ h1 {
 .questionaire-home-sidebar-item--active > icon-lucide-users,
 .questionaire-home-sidebar-item--active > icon-lucide-inbox,
 .questionaire-home-sidebar-item--active > icon-lucide-folder,
-.questionaire-home-sidebar-item--active > icon-lucide-file-text {
+.questionaire-home-sidebar-item--active > icon-lucide-file-text,
+.questionaire-home-sidebar-item--active > icon-lucide-list-checks {
   color: #5e4bd5;
 }
 .questionaire-home-sidebar-badge {
@@ -1759,72 +1769,6 @@ h1 {
   font-weight: 600;
   cursor: pointer;
 }
-.questionaire-home-access-request {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 12px;
-  margin-top: 12px;
-  padding: 16px;
-  border: 1px solid #dcd8f7;
-  border-radius: 12px;
-  background: #f7f6ff;
-}
-.questionaire-home-access-request-icon {
-  display: flex;
-  width: 34px;
-  height: 34px;
-  align-items: center;
-  justify-content: center;
-  border-radius: 10px;
-  color: #6656d1;
-  background: #e8e5ff;
-}
-.questionaire-home-access-request-icon icon-lucide-user-round-check {
-  display: block;
-  width: 19px;
-  height: 19px;
-}
-.questionaire-home-access-request-copy strong,
-.questionaire-home-access-request-copy span,
-.questionaire-home-access-request-copy small {
-  display: block;
-}
-.questionaire-home-access-request-copy strong {
-  color: #3a384b;
-  font-size: 12px;
-  font-weight: 600;
-}
-.questionaire-home-access-request-copy span {
-  margin-top: 3px;
-  color: #77738b;
-  font-size: 10px;
-  line-height: 1.4;
-}
-.questionaire-home-access-request button {
-  min-width: 82px;
-  min-height: 38px;
-  padding: 8px 14px;
-  border: 0;
-  border-radius: 9px;
-  color: #fff;
-  background: #6656d1;
-  font-size: 11px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.questionaire-home-access-request button:disabled {
-  cursor: default;
-  opacity: .65;
-}
-.questionaire-home-access-request-message {
-  margin-top: 6px;
-  color: #4d9568 !important;
-  font-size: 10px !important;
-}
-.questionaire-home-access-request-message--error {
-  color: #b34d4d !important;
-}
 .questionaire-home-shell--redesigned .questionaire-home-files {
   margin-top: 34px;
   padding-top: 24px;
@@ -2400,6 +2344,14 @@ h1 {
   margin: 5px 0 0;
   color: #9996a9;
   font-size: 8px;
+}
+.questionaire-home-inbox-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.questionaire-home-inbox-loading solid-ui-spinner {
+  --solid-ui-spinner-size: 16px;
 }
 .questionaire-home-inbox-profile {
   padding: 9px 13px;

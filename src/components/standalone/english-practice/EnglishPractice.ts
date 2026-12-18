@@ -9,6 +9,7 @@ import { englishParagraphPrompts } from '../../../data/englishParagraphPrompts'
 import { englishEssayPrompts } from '../../../data/englishEssayPrompts'
 import { englishReadingTexts, loadEnglishReadingText, type EnglishReadingText } from '../../../data/englishReadingTexts'
 import { EssayFeedbackClient, type EssayFeedback } from '../../../service/essayFeedbackClient'
+import { EnglishPromptGenerationClient, type GeneratedEnglishPrompt } from '../../../service/englishPromptGenerationClient'
 import {
   loadEnglishPracticeAttempts,
   loadEnglishPracticeDraft,
@@ -29,6 +30,18 @@ import '~icons/lucide/pen-line'
 import '~icons/lucide/arrow-right'
 
 const customEssayPromptId = 'custom'
+const customParagraphPromptId = 'custom-paragraph'
+type EnglishSourceFocus = 'generic' | 'animal-farm'
+type PracticePrompt = {
+  id: string
+  category: string
+  title?: string
+  prompt: string
+  suggestedWordRange: string
+  suggestedMinutes: string
+  requiresSourceText: boolean
+  readingId?: 'the-open-window' | 'the-telltale-heart'
+}
 
 @customElement('questionaire-english-practice')
 export default class EnglishPractice extends WebComponent {
@@ -56,6 +69,15 @@ export default class EnglishPractice extends WebComponent {
   private accessor grade = 9
 
   @state()
+  private accessor sourceFocus: EnglishSourceFocus = 'generic'
+
+  @state()
+  private accessor generatedPrompts: PracticePrompt[] = []
+
+  @state()
+  private accessor loadingGeneratedPrompts = false
+
+  @state()
   private accessor selectedPromptId = englishParagraphPrompts[0].id
 
   @state()
@@ -63,6 +85,9 @@ export default class EnglishPractice extends WebComponent {
 
   @state()
   private accessor customEssayPrompt = ''
+
+  @state()
+  private accessor customParagraphPrompt = ''
 
   @state()
   private accessor feedback: EssayFeedback | undefined
@@ -131,7 +156,8 @@ export default class EnglishPractice extends WebComponent {
   private draftDirty = false
   private draftLoadGeneration = 0
 
-  protected firstUpdated (): void {
+  connectedCallback (): void {
+    super.connectedCallback()
     this.practiceType = this.initialPracticeType
     this.selectedPromptId = this.prompts[0].id
     this.peelDismissed = localStorage.getItem('english-peel-instructions-dismissed') === 'true'
@@ -167,12 +193,23 @@ export default class EnglishPractice extends WebComponent {
     return draft.response.trim() ? draft.response.trim().split(/\s+/).length : 0
   }
 
-  private get prompts () {
-    const curated = this.practiceType === 'paragraph' ? englishParagraphPrompts : englishEssayPrompts
-    return curated
+  private get prompts (): PracticePrompt[] {
+    if (this.sourceFocus === 'animal-farm' && this.generatedPrompts.length) return this.generatedPrompts
+    return this.practiceType === 'paragraph' ? englishParagraphPrompts : englishEssayPrompts
   }
 
   private get selectedPrompt () {
+    if (this.practiceType === 'paragraph' && this.selectedPromptId === customParagraphPromptId) {
+      return {
+        id: customParagraphPromptId,
+        category: 'custom',
+        title: 'Your own question',
+        prompt: this.customParagraphPrompt,
+        suggestedWordRange: '100–180 words',
+        suggestedMinutes: '10–20 minutes',
+        requiresSourceText: false
+      }
+    }
     if (this.practiceType === 'essay' && this.selectedPromptId === customEssayPromptId) {
       return {
         id: customEssayPromptId,
@@ -195,7 +232,59 @@ export default class EnglishPractice extends WebComponent {
 
   private setGrade (value: string): void {
     const grade = Number(value)
-    if (Number.isInteger(grade) && grade >= 7 && grade <= 12) this.grade = grade
+    if (Number.isInteger(grade) && grade >= 7 && grade <= 12) {
+      this.grade = grade
+      if (grade !== 10) {
+        this.sourceFocus = 'generic'
+        this.generatedPrompts = []
+      }
+    }
+  }
+
+  private async setSourceFocus (value: string): Promise<void> {
+    if (value === 'generic') {
+      this.sourceFocus = 'generic'
+      this.generatedPrompts = []
+      await this.changePrompt(this.practiceType === 'paragraph' ? englishParagraphPrompts[0].id : englishEssayPrompts[0].id)
+      return
+    }
+    if (value === 'animal-farm' && this.grade === 10) {
+      this.sourceFocus = 'animal-farm'
+      this.generatedPrompts = []
+      await this.generateAnimalFarmPrompts()
+    }
+  }
+
+  private async generateAnimalFarmPrompts (): Promise<void> {
+    if (this.loadingGeneratedPrompts) return
+    if (!this.endpoint) {
+      this.error = 'AI prompt generation is unavailable until the service is configured.'
+      return
+    }
+    this.loadingGeneratedPrompts = true
+    this.error = ''
+    try {
+      const generated = await new EnglishPromptGenerationClient({ endpoint: this.endpoint }).generate({
+        yearLevel: 10,
+        curriculum: 'Australian Curriculum',
+        subject: 'English',
+        writingType: this.practiceType,
+        topic: 'Animal Farm by George Orwell',
+        difficulty: 'medium',
+        wordCount: this.practiceType === 'essay' ? { min: 400, max: 700 } : { min: 100, max: 180 },
+        count: 5
+      })
+      this.generatedPrompts = generated.map((prompt: GeneratedEnglishPrompt) => ({
+        ...prompt,
+        category: 'Animal Farm',
+        requiresSourceText: prompt.requiresSourceText ?? false
+      }))
+      await this.changePrompt(this.generatedPrompts[0].id)
+    } catch (error) {
+      this.error = `Unable to generate Animal Farm prompts: ${error instanceof Error ? error.message : String(error)}`
+    } finally {
+      this.loadingGeneratedPrompts = false
+    }
   }
 
   private get selectedReading (): EnglishReadingText | undefined {
@@ -264,7 +353,10 @@ export default class EnglishPractice extends WebComponent {
     const promptId = this.selectedPromptId
     const response = this.responseText
     const prompt = practiceType === 'essay' && promptId === customEssayPromptId
-      ? this.customEssayPrompt : undefined
+      ? this.customEssayPrompt
+      : practiceType === 'paragraph' && promptId === customParagraphPromptId
+        ? this.customParagraphPrompt
+        : undefined
     const updatedAt = new Date().toISOString()
     this.draftStatus = 'Saving to your Pod…'
     const operation = saveEnglishPracticeDraft(this.store, this.user, this.workspaceUrl, {
@@ -274,7 +366,8 @@ export default class EnglishPractice extends WebComponent {
     try {
       await operation
       if (practiceType === this.practiceType && promptId === this.selectedPromptId &&
-          response === this.responseText && (prompt === undefined || prompt === this.customEssayPrompt)) {
+          response === this.responseText && (prompt === undefined ||
+            prompt === this.customEssayPrompt || prompt === this.customParagraphPrompt)) {
         this.draftStatus = 'Saved to your Pod.'
       }
     } catch (error) {
@@ -316,12 +409,19 @@ export default class EnglishPractice extends WebComponent {
         this.customEssayPrompt = draft?.prompt ?? ''
         this.customDraftLoadFailed = false
       }
+      if (practiceType === 'paragraph' && promptId === customParagraphPromptId) {
+        this.customParagraphPrompt = draft?.prompt ?? ''
+        this.customDraftLoadFailed = false
+      }
       this.feedback = undefined
       this.draftDirty = false
       this.draftStatus = draft ? 'Draft restored from your Pod.' : 'Draft saves automatically to your Pod.'
     } catch (error) {
       if (generation !== this.draftLoadGeneration) return
-      if (practiceType === 'essay' && promptId === customEssayPromptId) this.customDraftLoadFailed = true
+      if ((practiceType === 'essay' && promptId === customEssayPromptId) ||
+          (practiceType === 'paragraph' && promptId === customParagraphPromptId)) {
+        this.customDraftLoadFailed = true
+      }
       this.error = `Unable to load your English draft from your Pod: ${error instanceof Error ? error.message : String(error)}`
     } finally {
       if (generation === this.draftLoadGeneration) this.loadingDraft = false
@@ -351,7 +451,8 @@ export default class EnglishPractice extends WebComponent {
     this.resetReading()
     this.selectedPromptId = promptId
     this.draftStatus = ''
-    if (this.practiceType === 'essay' && promptId === customEssayPromptId) {
+    if ((this.practiceType === 'essay' && promptId === customEssayPromptId) ||
+        (this.practiceType === 'paragraph' && promptId === customParagraphPromptId)) {
       await this.loadCurrentDraft()
     } else {
       this.loadingDraft = false
@@ -396,7 +497,9 @@ export default class EnglishPractice extends WebComponent {
   }
 
   private async saveForLater (): Promise<void> {
-    if (!this.responseText.trim() && !(this.practiceType === 'essay' && this.customEssayPrompt.trim())) return
+    if (!this.responseText.trim() &&
+        !(this.practiceType === 'essay' && this.customEssayPrompt.trim()) &&
+        !(this.practiceType === 'paragraph' && this.customParagraphPrompt.trim())) return
     this.draftDirty = true
     try {
       await this.flushDraft()
@@ -411,6 +514,7 @@ export default class EnglishPractice extends WebComponent {
     this.practiceType = draft.practiceType
     this.selectedPromptId = draft.promptId
     this.customEssayPrompt = draft.prompt ?? ''
+    this.customParagraphPrompt = draft.prompt ?? ''
     this.responseText = draft.response
     this.feedback = undefined
     this.feedbackAttempt = undefined
@@ -448,6 +552,9 @@ export default class EnglishPractice extends WebComponent {
     if (attempt.practiceType === 'essay' && attempt.promptId === customEssayPromptId) {
       this.customEssayPrompt = attempt.prompt
     }
+    if (attempt.practiceType === 'paragraph' && attempt.promptId === customParagraphPromptId) {
+      this.customParagraphPrompt = attempt.prompt
+    }
     this.responseText = attempt.practiceType === 'paragraph' ? '' : attempt.response
     this.feedbackAttempt = attempt
     this.feedback = attempt.feedback
@@ -460,6 +567,16 @@ export default class EnglishPractice extends WebComponent {
   }
 
   private async chooseDifferentPrompt (): Promise<void> {
+    if (this.sourceFocus === 'animal-farm') {
+      if (!this.generatedPrompts.length) {
+        await this.generateAnimalFarmPrompts()
+        return
+      }
+      const currentIndex = this.generatedPrompts.findIndex(prompt => prompt.id === this.selectedPromptId)
+      const nextPrompt = this.generatedPrompts[(currentIndex + 1) % this.generatedPrompts.length]
+      if (nextPrompt) await this.changePrompt(nextPrompt.id)
+      return
+    }
     const currentIndex = this.prompts.findIndex(prompt => prompt.id === this.selectedPromptId)
     const nextPrompt = this.prompts[(currentIndex + 1) % this.prompts.length]
     if (nextPrompt) await this.changePrompt(nextPrompt.id)
@@ -507,6 +624,7 @@ export default class EnglishPractice extends WebComponent {
         assignment: [
           `Grade/Year level: ${this.grade}`,
           `Writing format: ${this.practiceType}`,
+          `Source focus: ${this.sourceFocus === 'animal-farm' ? 'Animal Farm (Grade 10)' : 'Generic'}`,
           `Expected length: ${this.selectedPrompt.suggestedWordRange}`,
           `Task: ${this.selectedPrompt.prompt}`,
           ...(sourceText && this.selectedReading
@@ -734,7 +852,19 @@ export default class EnglishPractice extends WebComponent {
       <main class="english-paragraph-practice">
         <aside class="english-paragraph-sidebar" aria-label="Paragraph practice instructions">
           <span class="english-practice-eyebrow">Paragraph practice</span>
-          <h1>${this.selectedPrompt.prompt}</h1>
+          ${this.selectedPromptId === customParagraphPromptId ? html`
+            <h1>Your own question</h1>
+            <label class="english-custom-prompt">
+              <span>Paragraph question</span>
+              <textarea rows="3" placeholder="Enter your paragraph question" .value=${this.customParagraphPrompt}
+                ?disabled=${this.loading || this.loadingDraft || this.customDraftLoadFailed}
+                @input=${(event: Event) => {
+                  this.customParagraphPrompt = (event.target as HTMLTextAreaElement).value
+                  this.scheduleDraftSave()
+                }}></textarea>
+            </label>
+            <p>Your question and paragraph share one custom draft, saved to your Pod.</p>
+          ` : html`<h1>${this.selectedPrompt.prompt}</h1>`}
           <p>Write a clear, well-structured paragraph responding to the question below.</p>
           <div class="english-paragraph-tags">
             <span>${this.selectedPromptCategory}</span>
@@ -745,6 +875,12 @@ export default class EnglishPractice extends WebComponent {
               ${[7, 8, 9, 10, 11, 12].map(grade => html`
                 <option value=${String(grade)}>Grade ${grade}</option>
               `)}
+            </select>
+            <select class="english-paragraph-grade-select" aria-label="Question source" .value=${this.sourceFocus}
+              ?disabled=${this.loading || this.loadingDraft || this.loadingGeneratedPrompts}
+              @change=${(event: Event) => { void this.setSourceFocus((event.target as HTMLSelectElement).value) }}>
+              <option value="generic">Generic</option>
+              ${this.grade === 10 ? html`<option value="animal-farm">Animal Farm</option>` : nothing}
             </select>
           </div>
           <div class="english-paragraph-stats">
@@ -765,6 +901,10 @@ export default class EnglishPractice extends WebComponent {
           </ul>
           <button type="button" class="english-paragraph-prompt-button" ?disabled=${this.loading || this.loadingDraft}
             @click=${this.chooseDifferentPrompt}>↻ <span>Generate a different prompt</span></button>
+          ${this.selectedPromptId === customParagraphPromptId ? nothing : html`
+            <button type="button" class="english-paragraph-prompt-button" ?disabled=${this.loading || this.loadingDraft}
+              @click=${() => { void this.changePrompt(customParagraphPromptId) }}>✎ <span>Use your own question</span></button>
+          `}
           <button type="button" class="english-practice-history-button english-paragraph-history-button"
             ?disabled=${this.loadingAttempts} @click=${this.showAttempts}>
             ${this.loadingAttempts ? 'Loading attempts…' : `My English attempts${this.attempts.length ? ` (${this.attempts.length})` : ''}`}
@@ -994,6 +1134,12 @@ export default class EnglishPractice extends WebComponent {
               @change=${(event: Event) => this.setGrade((event.target as HTMLSelectElement).value)}>
               ${[7, 8, 9, 10, 11, 12].map(grade => html`<option value=${String(grade)}>Grade ${grade}</option>`)}
             </select>
+            <select class="english-paragraph-grade-select" aria-label="Question source" .value=${this.sourceFocus}
+              ?disabled=${this.loading || this.loadingDraft || this.loadingGeneratedPrompts}
+              @change=${(event: Event) => { void this.setSourceFocus((event.target as HTMLSelectElement).value) }}>
+              <option value="generic">Generic</option>
+              ${this.grade === 10 ? html`<option value="animal-farm">Animal Farm</option>` : nothing}
+            </select>
           </div>
           <div class="english-paragraph-stats">
             <div><strong>◷</strong><span><b>${this.selectedPrompt.suggestedMinutes}</b><small>Practice time</small></span></div>
@@ -1077,7 +1223,8 @@ export default class EnglishPractice extends WebComponent {
           </footer>
           <p class="english-practice-save-status" role="status">${this.draftStatus}</p>
           ${this.error ? html`<p class="english-practice-error" role="alert">${this.error}</p>` : nothing}
-          ${this.selectedPromptId === customEssayPromptId && this.customDraftLoadFailed
+          ${((this.selectedPromptId === customEssayPromptId || this.selectedPromptId === customParagraphPromptId) &&
+            this.customDraftLoadFailed)
             ? html`<button type="button" ?disabled=${this.loadingDraft} @click=${this.loadCurrentDraft}>Retry loading your custom draft</button>`
             : nothing}
         </section>

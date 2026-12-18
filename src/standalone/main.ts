@@ -30,7 +30,6 @@ import { showPokemonLevelUp } from '../components/standalone/pokemon-level-up/Po
 import '../components/standalone/study-session-setup/StudySessionSetup'
 import { LiveQuizClient, type LiveQuizChatMessage } from '../service/liveQuizClient'
 import { getAppServicesEndpoint } from './quizSidecarConfig'
-import { appServicesFetch } from '../service/appServicesFetch'
 import '../components/provider/QuestionaireProvider'
 import '../components/create/main-view/MainView'
 import '../components/take/main-view/MainView'
@@ -66,7 +65,6 @@ import {
   questionnaireAccessContainerUri,
   questionnaireClass,
   questionnairesInWorkspace,
-  sendQuestionnaireAccessRequestNotification,
   storeSharedQuestionnaire,
   storeSharedStudyDeck,
   type SharedStudyDeckEntry,
@@ -94,11 +92,6 @@ import QuestionnaireAccessControlModal from '../components/standalone/questionna
 import QuestionnaireAccessSelectionDialog from '../components/standalone/questionnaire-access/QuestionnaireAccessSelectionDialog'
 import { loadChatInboxNotifications, sendChatInboxNotifications, type ChatInboxNotification } from '../service/chatNotifications'
 import { markInboxNotificationRead } from '../service/inboxNotifications'
-
-const ACCESS_REQUEST_ADMIN_WEBID = typeof import.meta.env?.VITE_ACCESS_REQUEST_ADMIN_WEBID === 'string' &&
-  import.meta.env.VITE_ACCESS_REQUEST_ADMIN_WEBID.trim()
-  ? import.meta.env.VITE_ACCESS_REQUEST_ADMIN_WEBID.trim()
-  : 'https://sharonsolidosplayground.com/sharon/profile/card#me'
 
 declare global {
   interface Window {
@@ -979,6 +972,8 @@ async function renderLibrary (me: NamedNode): Promise<void> {
     entries: ReturnType<typeof entriesFromSubjects>
     publishedEntries: Awaited<ReturnType<typeof ownPublishedQuestionnaires>>
     publishedAccessReady: boolean
+    loadingCreatedQuizzes: boolean
+    loadingInbox: boolean
     savedEntries: ReturnType<typeof entriesFromSubjects>
     sharedEntries: Awaited<ReturnType<typeof discoverSharedQuestionnaires>>
     section: 'mine' | 'shared'
@@ -1002,11 +997,13 @@ async function renderLibrary (me: NamedNode): Promise<void> {
     chatInboxUnread: number
     chatInboxStatus: string
     accessRequestNotifications: QuestionnaireAccessRequestNotification[]
-    accessRequestState: 'idle' | 'sending' | 'sent' | 'error'
-    accessRequestMessage: string
     addingShared: boolean
+    resultsUser: NamedNode
+    store: LiveStore
   }
   app.appendChild(home)
+  home.store = store
+  home.resultsUser = me
   home.liveGameEndpoint = getQuizGameEndpoint()
   home.friendCount = 0
   home.friends = []
@@ -1020,10 +1017,10 @@ async function renderLibrary (me: NamedNode): Promise<void> {
   home.chatConversations = []
   home.chatSenderNames = {}
   home.chatInboxUnread = 0
-  home.accessRequestState = 'idle'
-  home.accessRequestMessage = ''
   home.addingShared = false
   home.publishedAccessReady = false
+  home.loadingCreatedQuizzes = true
+  home.loadingInbox = false
   const cachedHome = readHomeMetadataCache(me)
   if (cachedHome) {
     home.publishedEntries = cachedHome.publishedEntries.map(entry => ({
@@ -1062,6 +1059,7 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       return
     }
     inboxRefreshInFlight = true
+    home.loadingInbox = true
     const startedAt = performance.now()
     home.chatInboxStatus = 'Refreshing inbox…'
     void (async () => {
@@ -1151,6 +1149,7 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       home.chatInboxStatus = error instanceof Error ? error.message : 'Unable to refresh your inbox.'
     }).finally(() => {
       inboxRefreshInFlight = false
+      home.loadingInbox = false
       logPerformance('inbox refresh', startedAt)
       if (inboxRefreshQueued) {
         inboxRefreshQueued = false
@@ -1523,50 +1522,6 @@ async function renderLibrary (me: NamedNode): Promise<void> {
   }
   home.addEventListener('questionaire-home-open-chat', () => openFriendChat())
   home.addEventListener('questionaire-home-refresh-inbox', refreshInbox)
-  home.addEventListener('questionaire-home-request-access', () => {
-    if (home.accessRequestState === 'sending' || home.accessRequestState === 'sent') return
-    const endpoint = getQuizAppServicesEndpoint()
-    if (!endpoint) {
-      home.accessRequestState = 'error'
-      home.accessRequestMessage = 'Access requests are not configured yet.'
-      return
-    }
-    home.accessRequestState = 'sending'
-    home.accessRequestMessage = ''
-    void (async () => {
-      const request = appServicesFetch(endpoint)
-      const response = await request(`${endpoint.replace(/\/+$/, '')}/api/access-requests/questionnaires`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          resourceKey: 'grade-9-chemistry',
-          resourceLabel: 'Grade 9 Chemistry Quizzes'
-        })
-      })
-      const payload = await response.json().catch(() => ({})) as { message?: string }
-      if (!response.ok) throw new Error(payload.message || 'Unable to send the access request.')
-      home.accessRequestState = 'sent'
-      home.accessRequestMessage = payload.message || 'Your request was sent.'
-      try {
-        await sendQuestionnaireAccessRequestNotification(
-          store,
-          me,
-          sym(ACCESS_REQUEST_ADMIN_WEBID),
-          'grade-9-chemistry',
-          'Grade 9 Chemistry Quizzes'
-        )
-        home.accessRequestMessage = `${home.accessRequestMessage} The administrator was also notified in their Solid inbox.`
-        refreshInbox()
-      } catch (inboxError) {
-        const detail = inboxError instanceof Error ? inboxError.message : 'Solid inbox notification failed.'
-        home.accessRequestMessage = `${home.accessRequestMessage} Email was sent, but the Solid inbox notification could not be delivered: ${detail}`
-      }
-    })().catch(error => {
-      home.accessRequestState = 'error'
-      home.accessRequestMessage = error instanceof Error ? error.message : 'Unable to send the access request.'
-    })
-  })
-  refreshInbox()
   home.addEventListener('questionaire-home-mark-notification-read', event => {
     const uri = (event as CustomEvent<string>).detail
     if (!uri) return
@@ -2066,6 +2021,7 @@ async function renderLibrary (me: NamedNode): Promise<void> {
     ? await ownPublishedQuestionnaires(store, subjects, reportUnavailablePublishedVersions)
     : fastPublishedEntries
   home.publishedAccessReady = true
+  home.loadingCreatedQuizzes = false
   writeHomeMetadataCache(me, home.publishedEntries, home.studyDecks)
   logPerformance('published quizzes loaded', publishedStartedAt)
   let storedUris = new Set<string>()

@@ -5,7 +5,7 @@ import type { LiveStore, NamedNode } from 'rdflib'
 import styles from './FinalScreen.styles.css'
 import { questionairePredicates } from '../../../service/predicates'
 import { formatReviewAnswerLines } from '../../../service/answerFormatting'
-import { readQuestionValue, readQuestionValues } from '../../../service/questionAccessors'
+import { readQuestionCorrectAnswers, readQuestionValue } from '../../../service/questionAccessors'
 import type { QuestionaireQuestionSummary } from '../../../service/questionQueries'
 import type { QuestionaireQuestionScore } from '../../../service/questionScoring'
 
@@ -62,26 +62,7 @@ export default class QuestionairePaneTakeFinalScreen extends WebComponent {
   private accessor activeReviewIndex = 0
 
   private getCorrectAnswers (question: NamedNode, score: QuestionaireQuestionScore): string[] {
-    if (!this.store) return []
-
-    if (score.questionTypeUri === questionairePredicates.question.questionType.ordering.value) {
-      return readQuestionValues(this.store, question, 'item')
-    }
-
-    if (score.questionTypeUri === questionairePredicates.question.questionType.match.value) {
-      const left = readQuestionValues(this.store, question, 'leftItem')
-      const right = readQuestionValues(this.store, question, 'rightItem')
-      return left.map((item, index) => `${item} → ${right[index] ?? ''}`)
-    }
-
-    if (
-      score.questionTypeUri === questionairePredicates.question.questionType.shortAnswer.value ||
-      score.questionTypeUri === questionairePredicates.question.questionType.fillInBlank.value
-    ) {
-      return readQuestionValues(this.store, question, 'answer')
-    }
-
-    return readQuestionValues(this.store, question, 'correctOption')
+    return this.store ? readQuestionCorrectAnswers(this.store, question, score.questionTypeUri) : []
   }
 
   private toggleExplanation (questionUri: string) {
@@ -118,6 +99,12 @@ export default class QuestionairePaneTakeFinalScreen extends WebComponent {
       .filter((score): score is QuestionaireQuestionScore => Boolean(score))
   }
 
+  private get percentage (): number {
+    const availablePoints = this.availablePoints || this.questionScores.reduce((total, score) => total + score.availablePoints, 0)
+    const earnedPoints = this.availablePoints ? this.earnedPoints : this.questionScores.reduce((total, score) => total + score.earnedPoints, 0)
+    return availablePoints > 0 ? Math.round((earnedPoints / availablePoints) * 100) : 0
+  }
+
   private renderAnswerLines (answers: string[]) {
     return html`
       <ul class="questionaire-pane-take-final-screen-answer-lines">
@@ -136,9 +123,7 @@ export default class QuestionairePaneTakeFinalScreen extends WebComponent {
     const explanation = summary && this.store
       ? readQuestionValue(this.store, summary.question, 'explanation').trim()
       : ''
-    const percentage = this.availablePoints > 0
-      ? Math.round((this.earnedPoints / this.availablePoints) * 100)
-      : 0
+    const percentage = this.percentage
     const reviewCount = allScores.filter(item => this.needsReview(item)).length
     const correctCount = allScores.length - reviewCount
     const reviewIndexByUri = new Map(reviewScores.map((item, index) => [item.questionUri, index]))
@@ -320,9 +305,7 @@ export default class QuestionairePaneTakeFinalScreen extends WebComponent {
       return this.renderReviewDeck()
     }
 
-    const percentage = this.availablePoints > 0
-      ? Math.round((this.earnedPoints / this.availablePoints) * 100)
-      : 0
+    const percentage = this.percentage
     const missed = this.questionScores.filter((score) =>
       !score.correct || Boolean(score.evaluation?.needsReview) || (
         score.evaluation?.method === 'sidecar' &&

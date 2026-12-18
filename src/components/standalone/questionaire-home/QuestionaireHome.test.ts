@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { sym } from 'rdflib'
+import { Fetcher, graph, sym, UpdateManager } from 'rdflib'
 import QuestionaireHome from './QuestionaireHome'
+import QuestionaireResultsPage from './QuestionaireResultsPage'
 
 const styleText = readFileSync(resolve(process.cwd(), 'src/components/standalone/questionaire-home/QuestionaireHome.styles.css'), 'utf8')
 
@@ -41,6 +42,34 @@ async function renderedInbox (element: QuestionaireHome): Promise<InboxPageEleme
   ))
   return inbox
 }
+
+describe('questionnaire results loading', () => {
+  it('shows a spinner and status until the saved attempt list is ready', async () => {
+    const store = graph()
+    const fetcher = new Fetcher(store)
+    let finishLoading!: (response: Response) => void
+    const pending = new Promise<Response>(resolve => { finishLoading = resolve })
+    const load = vi.spyOn(fetcher, 'load').mockImplementation(() => pending)
+    const results = new QuestionaireResultsPage()
+    results.user = sym('https://pod.example/profile#me')
+    results.store = Object.assign(store, { fetcher, updater: new UpdateManager(store) })
+    document.body.append(results)
+    await results.updateComplete
+
+    const status = results.shadowRoot!.querySelector('[role="status"]')
+    expect(status?.textContent).toContain('Loading saved quiz results')
+    expect(status?.querySelector('solid-ui-spinner')).not.toBeNull()
+    expect(results.shadowRoot!.querySelector('[aria-busy="true"]')).not.toBeNull()
+
+    finishLoading(new Response())
+    await vi.waitFor(() => {
+      expect(results.shadowRoot!.textContent).toContain('No saved quiz results yet.')
+      expect(results.shadowRoot!.querySelector('solid-ui-spinner')).toBeNull()
+      expect(results.shadowRoot!.querySelector('[aria-busy="true"]')).toBeNull()
+    })
+    load.mockRestore()
+  })
+})
 
 describe('questionnaire home quiz list', () => {
   it('uses ghost Solid UI buttons for mobile header icon actions', async () => {
@@ -239,20 +268,13 @@ describe('questionnaire home quiz list', () => {
     expect(element.shadowRoot!.textContent).not.toContain('Create Survey')
   })
 
-  it('shows the Grade 9 access request when no quizzes are available', async () => {
+  it('does not show the obsolete Grade 9 access request banner', async () => {
     const element = new QuestionaireHome()
     document.body.append(element)
     await element.updateComplete
 
-    expect(element.shadowRoot!.textContent).toContain('Need access to Grade 9 Chemistry quizzes?')
-    expect(element.shadowRoot!.querySelector('icon-lucide-user-round-check')).toBeTruthy()
-    expect(element.shadowRoot!.querySelector('.questionaire-home-access-request button')?.textContent?.trim()).toBe('Request access')
-
-    Array.from(element.shadowRoot!.querySelectorAll<HTMLButtonElement>('.questionaire-home-sidebar-item'))
-      .find(button => button.textContent?.includes('My quizzes'))?.click()
-    await element.updateComplete
-
     expect(element.shadowRoot!.textContent).not.toContain('Need access to Grade 9 Chemistry quizzes?')
+    expect(element.shadowRoot!.querySelector('.questionaire-home-access-request')).toBeNull()
   })
 
   it('uses row actions to open chats and save quiz or study-card shares', async () => {

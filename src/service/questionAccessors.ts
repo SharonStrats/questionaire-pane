@@ -155,6 +155,20 @@ export function readQuestionValues (
     })
 }
 
+export function readQuestionCorrectAnswers (store: LiveStore, question: NamedNode, typeUri: string): string[] {
+  const types = questionairePredicates.question.questionType
+  if (typeUri === types.ordering.value) return readQuestionValues(store, question, 'item')
+
+  if (typeUri === types.match.value) {
+    const left = readQuestionValues(store, question, 'leftItem')
+    const right = readQuestionValues(store, question, 'rightItem')
+    return left.map((item, index) => `${item} → ${right[index] ?? ''}`)
+  }
+
+  return readQuestionValues(store, question,
+    typeUri === types.shortAnswer.value || typeUri === types.fillInBlank.value ? 'answer' : 'correctOption')
+}
+
 export function readQuestionResponseKinds (store: LiveStore, question: NamedNode): Array<'short-text' | 'long-text'> {
   const parts = store.statementsMatching(
     question,
