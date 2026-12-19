@@ -1,7 +1,7 @@
 import { html, nothing } from 'lit'
 import { state } from 'lit/decorators.js'
 import { property } from 'lit/decorators.js'
-import { customElement, WebComponent } from 'solid-ui'
+import { customElement, showDialog, WebComponent } from 'solid-ui'
 import type { LiveStore, NamedNode } from 'rdflib'
 import type { QuestionnaireAccessRequestNotification, QuestionnaireEntry, SharedQuestionnaireEntry, SharedStudyDeckEntry } from '../../../standalone/library'
 import styles from './QuestionaireHome.styles.css'
@@ -20,6 +20,8 @@ import './QuestionaireInboxPanel'
 import './QuestionaireQuizRow'
 import './QuestionaireLearningSpaceHeader'
 import './QuestionaireResultsPage'
+import '../questionaire-tracker/QuestionaireTracker'
+import QuestionaireTrackerAddDialog from '../questionaire-tracker/QuestionaireTrackerAddDialog'
 import type { InboxItem } from './inboxTypes'
 import { buildInboxItems } from './buildInboxItems'
 import { getInboxCounts } from './inboxCounts'
@@ -141,7 +143,7 @@ export default class QuestionaireHome extends WebComponent {
   private accessor friendsOpen = false
 
   @state()
-  private accessor activeNav: 'home' | 'friends' | 'inbox' | 'quizzes' | 'study-cards' | 'questionnaires' | 'surveys' | 'results' = 'home'
+  private accessor activeNav: 'home' | 'friends' | 'inbox' | 'quizzes' | 'study-cards' | 'questionnaires' | 'surveys' | 'results' | 'tracker' = 'home'
 
   @state()
   private accessor inboxOpen = false
@@ -242,6 +244,9 @@ export default class QuestionaireHome extends WebComponent {
     } else if (nav === 'results') {
       this.activeNav = 'results'
       this.section = 'mine'
+    } else if (nav === 'tracker') {
+      this.activeNav = 'tracker'
+      this.section = 'mine'
     } else if (activity) {
       this.dispatchAction('questionaire-home-open-english', activity)
     }
@@ -279,10 +284,24 @@ export default class QuestionaireHome extends WebComponent {
           .publishedEntries=${this.publishedEntries}
           .quizAverages=${this.quizAverages}
           .liveGameEndpoint=${this.liveGameEndpoint}
+          .showTrackerAction=${true}
           .showAll=${true}
+          @questionaire-home-add-to-tracker=${(event: CustomEvent<QuestionnaireEntry>) => this.openTrackerDialog(event.detail)}
         ></questionaire-take-section>
       </section>
     `
+  }
+
+  private openTrackerDialog (entry: QuestionnaireEntry): void {
+    if (!this.store || !this.resultsUser) return
+    showDialog<QuestionaireTrackerAddDialog>(QuestionaireTrackerAddDialog, {
+      props: {
+        entry,
+        store: this.store,
+        user: this.resultsUser,
+        onSaved: () => this.dispatchAction('questionaire-home-tracker-updated')
+      }
+    })
   }
 
   private renderMyStudyCardsView () {
@@ -409,6 +428,7 @@ export default class QuestionaireHome extends WebComponent {
     const showingMyQuestionnaires = !showingShared && this.activeNav === 'questionnaires'
     const showingMySurveys = !showingShared && this.activeNav === 'surveys'
     const showingResults = !showingShared && this.activeNav === 'results'
+    const showingTracker = !showingShared && this.activeNav === 'tracker'
     const entries = showingShared ? this.sharedEntries : this.filteredEntries
     const hasQuizzesToTake = !showingShared && this.quizzesToTake.length > 0
     const showEmptyHome = !showingShared && !showingMyQuizzes && entries.length === 0 && !hasQuizzesToTake
@@ -441,7 +461,7 @@ export default class QuestionaireHome extends WebComponent {
                 .addingShared=${this.addingShared}
               ></questionaire-home-access-actions>
             ` : nothing}
-            ${showingResults ? html`<questionaire-results-page .user=${this.resultsUser} .store=${this.store}></questionaire-results-page>` : showingMyQuizzes ? this.renderMyQuizzesView() : showingMyStudyCards ? this.renderMyStudyCardsView() : showingMyQuestionnaires ? this.renderMyQuestionnairesView() : showingMySurveys ? this.renderMySurveysView() : html`
+            ${showingResults ? html`<questionaire-results-page .user=${this.resultsUser} .store=${this.store}></questionaire-results-page>` : showingTracker ? html`<questionaire-tracker .user=${this.resultsUser} .store=${this.store}></questionaire-tracker>` : showingMyQuizzes ? this.renderMyQuizzesView() : showingMyStudyCards ? this.renderMyStudyCardsView() : showingMyQuestionnaires ? this.renderMyQuestionnairesView() : showingMySurveys ? this.renderMySurveysView() : html`
             ${!showingShared ? html`
               <questionaire-learning-space-header
                 .workspaceReady=${this.workspaceReady}
@@ -458,7 +478,12 @@ export default class QuestionaireHome extends WebComponent {
               </div>
             ` : nothing}
             ${!showingShared && entries.length === 0 && !hasQuizzesToTake
-              ? html`<questionaire-home-empty-state
+              ? this.loadingCreatedQuizzes
+                ? html`<p role="status" class="questionaire-home-status questionaire-home-loading">
+                    <solid-ui-spinner label="Preparing your Questionnaires workspace"></solid-ui-spinner>
+                    <span>Preparing your Questionnaires workspace…</span>
+                  </p>`
+                : html`<questionaire-home-empty-state
                   variant="home"
                   .workspaceReady=${this.workspaceReady}
                   .workspaceCreated=${this.workspaceCreated}

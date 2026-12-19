@@ -72,6 +72,18 @@ describe('questionnaire results loading', () => {
 })
 
 describe('questionnaire home quiz list', () => {
+  it('shows preparation status while takeable quizzes are loading', async () => {
+    const element = new QuestionaireHome()
+    element.loadingCreatedQuizzes = true
+    document.body.append(element)
+    await element.updateComplete
+
+    const status = element.shadowRoot!.querySelector('[role="status"]')
+    expect(status?.textContent).toContain('Preparing your Questionnaires workspace')
+    expect(status?.querySelector('solid-ui-spinner')).not.toBeNull()
+    expect(element.shadowRoot!.querySelector('questionaire-home-empty-state')).toBeNull()
+  })
+
   it('uses ghost Solid UI buttons for mobile header icon actions', async () => {
     const element = new QuestionaireHome()
     document.body.append(element)

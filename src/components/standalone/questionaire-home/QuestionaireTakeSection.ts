@@ -6,6 +6,7 @@ import type { QuestionnaireEntry } from '../../../standalone/library'
 import '~icons/lucide/play'
 import '~icons/lucide/users'
 import '~icons/lucide/share-2'
+import '~icons/lucide/calendar-plus'
 
 @customElement('questionaire-take-section')
 export default class QuestionaireTakeSection extends WebComponent {
@@ -23,6 +24,9 @@ export default class QuestionaireTakeSection extends WebComponent {
 
   @property({ type: Boolean })
   accessor showAll = false
+
+  @property({ type: Boolean })
+  accessor showTrackerAction = false
 
   @property({ type: String })
   accessor sectionTitle = 'Quizzes to take'
@@ -82,6 +86,12 @@ export default class QuestionaireTakeSection extends WebComponent {
                 <button type="button" aria-label=${`Share ${entry.title}`}
                   @click=${() => this.dispatchAction('questionaire-home-share-quiz', entry.subject.uri)}>
                   <icon-lucide-share-2 aria-hidden="true"></icon-lucide-share-2>
+                </button>
+              ` : nothing}
+              ${this.showTrackerAction && entry.kind === 'quiz' ? html`
+                <button type="button" aria-label=${`Add ${entry.title} to tracker`}
+                  @click=${() => this.dispatchAction('questionaire-home-add-to-tracker', entry)}>
+                  <icon-lucide-calendar-plus aria-hidden="true"></icon-lucide-calendar-plus>
                 </button>
               ` : nothing}
             </div>
