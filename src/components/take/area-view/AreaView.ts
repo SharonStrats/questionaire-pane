@@ -230,6 +230,7 @@ export default class QuestionairePaneTakeQuestionAreaView extends WebComponent {
       if (saved.pokemonProgressError) {
         this.shareError = `Your quiz result was saved, but Pokemon progress is unavailable right now: ${saved.pokemonProgressError}`
       }
+      if (saved.catalogError) this.shareError = [this.shareError, saved.catalogError].filter(Boolean).join(' ')
     } catch (error) {
       this.shareStatus = 'error'
       this.shareError = error instanceof Error ? error.message : String(error)

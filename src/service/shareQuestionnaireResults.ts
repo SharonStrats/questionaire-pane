@@ -4,6 +4,7 @@ import { questionairePredicates } from './predicates'
 import type { QuestionaireAcl } from '../context'
 import { createContainerIfMissing, createDocumentIfMissing, ensureTrailingSlash } from './types'
 import { updatePokemonProgress, type PokemonProgress } from './pokemonProgress'
+import { recordWorkspaceCatalogChange } from './workspaceCatalog'
 
 const HTTP_SCHEMES = new Set(['http:', 'https:'])
 const dct = Namespace('http://purl.org/dc/terms/')
@@ -28,6 +29,7 @@ export interface SharedQuestionnaireResults {
   resultContainer: NamedNode
   pokemonProgress?: PokemonProgress
   pokemonProgressError?: string
+  catalogError?: string
 }
 
 function resultId (questionnaireTitle = 'quiz'): string {
@@ -50,11 +52,10 @@ interface ResultDocument {
   data: string
 }
 
-function resultDocuments (container: NamedNode, user: NamedNode, questionnaire: NamedNode, options: ShareQuestionnaireResultsOptions): ResultDocument[] {
+function resultDocuments (container: NamedNode, user: NamedNode, questionnaire: NamedNode, options: ShareQuestionnaireResultsOptions, now: string): ResultDocument[] {
   const index = sym(`${container.uri}index.ttl#this`)
   const result = sym(`${container.uri}result.ttl#this`)
   const responses = sym(`${container.uri}responses/`)
-  const now = new Date().toISOString()
   const store = graph()
   store.add(index, rdf('type'), quiz('Attempt'), index.doc())
   store.add(index, dct('creator'), user, index.doc())
@@ -162,9 +163,16 @@ export async function persistQuestionnaireResults (
   await createContainerIfMissing(store, `${ensureTrailingSlash(storage.uri)}questionnaire-results/`)
   await createContainerIfMissing(store, resultContainer.uri)
   await createContainerIfMissing(store, `${resultContainer.uri}responses/`)
-  for (const document of resultDocuments(resultContainer, user, questionnaire, options)) {
+  const createdAt = new Date().toISOString()
+  for (const document of resultDocuments(resultContainer, user, questionnaire, options, createdAt)) {
     await createDocumentIfMissing(store, document.document, document.data)
   }
+  const catalogError = await recordWorkspaceCatalogChange(store, user, {
+    result: {
+      container: resultContainer, questionnaire, title: options.questionnaireTitle?.trim() || 'Quiz',
+      createdAt, earnedPoints: options.earnedPoints, availablePoints: options.availablePoints
+    }
+  })
   let pokemonProgress: PokemonProgress | undefined
   let pokemonProgressError: string | undefined
   try {
@@ -187,7 +195,7 @@ export async function persistQuestionnaireResults (
     }
     await grantQuestionnaireCreatorReadAccess(acl, creator, resultContainer)
   }
-  return { resultContainer, pokemonProgress, pokemonProgressError }
+  return { resultContainer, pokemonProgress, pokemonProgressError, ...(catalogError ? { catalogError } : {}) }
 }
 
 export async function sharePersistedQuestionnaireResults (

@@ -6,7 +6,7 @@ import QuestionairePaneCreateHeader from './Header'
 afterEach(() => { document.body.replaceChildren() })
 
 describe('questionnaire create header', () => {
-  it('does not show Share for an unpublished questionnaire draft', async () => {
+  it('shows Share for an unpublished questionnaire draft', async () => {
     if (!('attachInternals' in HTMLElement.prototype)) {
       Object.defineProperty(HTMLElement.prototype, 'attachInternals', {
         configurable: true,
@@ -27,7 +27,7 @@ describe('questionnaire create header', () => {
     document.body.append(element)
     await element.updateComplete
 
-    expect(element.shadowRoot!.querySelector('.questionaire-pane-create-header-share-menu')).toBeFalsy()
+    expect(element.shadowRoot!.querySelector('.questionaire-pane-create-header-share-menu')).toBeTruthy()
   })
 
   it('shows Share for a published questionnaire', async () => {

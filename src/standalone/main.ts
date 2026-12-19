@@ -24,6 +24,9 @@ import {
 } from '../service/studyCardReview'
 import { serializeStudyDeck } from '../service/studyCardRdf'
 import { saveAcceptedStudyDeck } from '../service/studyDeckPersistence'
+import { readWorkspaceCatalog, recordWorkspaceCatalogChange, writeWorkspaceCatalog } from '../service/workspaceCatalog'
+import { loadQuestionnaireResults } from '../service/questionnaireResults'
+import { loadEnglishPracticeAttempts, loadEnglishPracticeDrafts } from '../service/englishPracticePersistence'
 import { updatePokemonProgress } from '../service/pokemonProgress'
 import { loadStudyLearningProgress, recordStudyCardOutcome, studyDeckMetrics } from '../service/studyLearningProgress'
 import { showPokemonLevelUp } from '../components/standalone/pokemon-level-up/PokemonLevelUpDialog'
@@ -277,7 +280,7 @@ async function checkUserWithoutBlockingStartup (): Promise<void> {
   }
 }
 
-function renderQuestionnaire (subject: NamedNode): void {
+function renderQuestionnaire (subject: NamedNode): HTMLElement {
   ensurePageHeaderProvider()
   document.querySelector<HTMLElement>('#PageHeader')?.removeAttribute('hidden')
   app.classList.remove('app-home', 'app-loading', 'app-welcome')
@@ -290,6 +293,7 @@ function renderQuestionnaire (subject: NamedNode): void {
   provider.appendChild(document.createElement(isPublishedQuestionnaire(store, subject)
     ? 'questionaire-pane-take-main-view'
     : 'questionaire-pane-create-main-view'))
+  return provider
 }
 
 interface PodContainer {
@@ -883,7 +887,16 @@ async function createQuestionnaire (
   })
   if (!created?.newInstance) throw new Error('Unable to create the questionnaire.')
   await loadResource(store, created.newInstance)
-  renderQuestionnaire(created.newInstance)
+  const questionnaire = renderQuestionnaire(created.newInstance)
+  const [entry] = entriesFromSubjects(store, [created.newInstance], new Map())
+  const catalogError = await recordWorkspaceCatalogChange(store, me, { entry })
+  if (catalogError && questionnaire.isConnected) {
+    const warning = document.createElement('p')
+    warning.className = 'error'
+    warning.setAttribute('role', 'alert')
+    warning.textContent = catalogError
+    questionnaire.before(warning)
+  }
 }
 
 function renderLiveQuiz (
@@ -1050,6 +1063,7 @@ async function renderLibrary (me: NamedNode): Promise<void> {
   let inboxRefreshQueued = false
   const logPerformance = (label: string, startedAt: number): void => {
     if (import.meta.env.DEV) {
+      performance.measure(`questionaire: ${label}`, { start: startedAt })
       console.info(`[questionaire-performance] ${label}: ${Math.round(performance.now() - startedAt)}ms`)
     }
   }
@@ -1945,6 +1959,8 @@ async function renderLibrary (me: NamedNode): Promise<void> {
     })
   })
   setStatus('Preparing your Questionnaires workspace…')
+  let workspaceCatalog: Awaited<ReturnType<typeof readWorkspaceCatalog>> | undefined
+  let catalogDiscoveryComplete = true
   try {
     const foundWorkspace = await findQuestionnaireWorkspace(store, me)
     workspaceUrl ||= foundWorkspace ?? ''
@@ -1956,6 +1972,19 @@ async function renderLibrary (me: NamedNode): Promise<void> {
     }
   }
   if (workspaceUrl) {
+    const catalogStartedAt = performance.now()
+    try {
+      const catalog = await readWorkspaceCatalog(store, me, workspaceUrl)
+      if (catalog.lists) {
+        home.entries = catalog.lists.entries
+        home.publishedEntries = catalog.lists.publishedEntries
+      }
+      workspaceCatalog = catalog
+    } catch (error) {
+      setStatus(`Unable to read the workspace catalog: ${error instanceof Error ? error.message : String(error)}`, 'error')
+    } finally {
+      logPerformance('workspace catalog', catalogStartedAt)
+    }
     void (async () => {
       const storageUrl = await findStorageContainer(me)
       if (storageUrl) {
@@ -1970,6 +1999,7 @@ async function renderLibrary (me: NamedNode): Promise<void> {
   }
   let fastPublishedPromise: Promise<QuestionnaireEntry[]> | undefined
   let fastPublishedSubjectUris = new Set<string>()
+  const publishedDocuments = new Map<string, Promise<void>>()
   const reportUnavailablePublishedVersions = () => {
     setStatus('Some published quiz versions could not be verified or ordered, so their latest versions are not shown. Check their access and try again.', 'error')
   }
@@ -1977,30 +2007,62 @@ async function renderLibrary (me: NamedNode): Promise<void> {
     statuses = await loadTypeIndexes(store, me)
     subjects = [...statuses.keys()].map(uri => sym(uri))
     fastPublishedSubjectUris = new Set(subjects.map(subject => subject.uri))
-    fastPublishedPromise = ownPublishedQuestionnaires(store, subjects, reportUnavailablePublishedVersions)
+    const indexedPublishedStartedAt = performance.now()
+    fastPublishedPromise = ownPublishedQuestionnaires(store, subjects, reportUnavailablePublishedVersions, publishedDocuments)
     void fastPublishedPromise.then(entries => {
-      home.publishedEntries = entries
-      writeHomeMetadataCache(me, entries, home.studyDecks)
-      renderEntries()
+      logPerformance('indexed published quizzes', indexedPublishedStartedAt)
+      if (!workspaceCatalog?.lists) {
+        home.publishedEntries = entries
+        writeHomeMetadataCache(me, entries, home.studyDecks)
+        renderEntries()
+      }
     })
-    // Show the home from the type-index results immediately. Individual
-    // documents can hydrate their titles and metrics after the first paint.
-    renderEntries()
+    if (!workspaceCatalog?.lists) renderEntries()
   } catch (error) {
+    catalogDiscoveryComplete = false
     setStatus(`Could not load all type indexes: ${error instanceof Error ? error.message : 'unknown error'}`, 'error')
   }
   if (workspaceUrl) {
+    const workspaceScanStartedAt = performance.now()
     try {
       const workspaceSubjects = await questionnairesInWorkspace(store, workspaceUrl)
       subjects = [...new Map([...subjects, ...workspaceSubjects].map(subject => [subject.uri, subject])).values()]
       if (home.statusKind !== 'error') setStatus('')
     } catch (error) {
+      catalogDiscoveryComplete = false
       setStatus(error instanceof Error ? error.message : 'Unable to load your Questionnaires workspace.', 'error')
+    } finally {
+      logPerformance('workspace scan', workspaceScanStartedAt)
     }
   }
+  const publishedStartedAt = performance.now()
+  const discoveredUris = new Set(subjects.map(subject => subject.uri))
+  const catalogOnlySubjects = workspaceCatalog?.lists?.entries
+    .filter(entry => !discoveredUris.has(entry.subject.uri))
+    .map(entry => entry.subject) ?? []
+  subjects.push(...catalogOnlySubjects)
+  const hasWorkspaceOnlySubjects = subjects.some(subject => !fastPublishedSubjectUris.has(subject.uri))
+  const fastPublishedEntries = await fastPublishedPromise
+  home.publishedEntries = hasWorkspaceOnlySubjects || !fastPublishedEntries
+    ? await ownPublishedQuestionnaires(store, subjects, reportUnavailablePublishedVersions, publishedDocuments)
+    : fastPublishedEntries
+  const unavailable = new Set((await Promise.all(catalogOnlySubjects.map(async subject => {
+    try {
+      await publishedDocuments.get(subject.doc().uri)
+      return null
+    } catch {
+      // Version verification already reported the failed read.
+      return subject.uri
+    }
+  }))).filter(uri => uri !== null))
+  subjects = subjects.filter(subject => !unavailable.has(subject.uri))
   renderEntries()
+  home.publishedAccessReady = true
+  home.loadingCreatedQuizzes = false
+  writeHomeMetadataCache(me, home.publishedEntries, home.studyDecks)
+  logPerformance('published quizzes loaded', publishedStartedAt)
   const metricsStartedAt = performance.now()
-  void Promise.all(home.entries.map(async entry => {
+  const metricsLoaded = Promise.all(home.entries.map(async entry => {
     try {
       const metrics = await loadQuestionnaireMetrics(store, entry.subject)
       const current = home.entries.find(candidate => candidate.subject.uri === entry.subject.uri)
@@ -2012,18 +2074,31 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       // Keep the initially discovered entry visible when metric documents are unavailable.
     }
   })).then(() => logPerformance('questionnaire counts loaded', metricsStartedAt))
-  const publishedStartedAt = performance.now()
-  const fastPublishedEntries = await (typeof fastPublishedPromise === 'undefined'
-    ? ownPublishedQuestionnaires(store, subjects, reportUnavailablePublishedVersions)
-    : fastPublishedPromise)
-  const hasWorkspaceOnlySubjects = subjects.some(subject => !fastPublishedSubjectUris.has(subject.uri))
-  home.publishedEntries = hasWorkspaceOnlySubjects
-    ? await ownPublishedQuestionnaires(store, subjects, reportUnavailablePublishedVersions)
-    : fastPublishedEntries
-  home.publishedAccessReady = true
-  home.loadingCreatedQuizzes = false
-  writeHomeMetadataCache(me, home.publishedEntries, home.studyDecks)
-  logPerformance('published quizzes loaded', publishedStartedAt)
+  if (workspaceUrl && workspaceCatalog && catalogDiscoveryComplete) {
+    const catalog = workspaceCatalog
+    const catalogWorkspace = workspaceUrl
+    const publishedEntries = home.publishedEntries
+    void Promise.allSettled([
+      metricsLoaded,
+      loadQuestionnaireResults(store, me),
+      loadEnglishPracticeAttempts(store, me, catalogWorkspace),
+      loadEnglishPracticeDrafts(store, me, catalogWorkspace)
+    ]).then(async ([, results, attempts, drafts]) => {
+      if (!authn.currentUser()?.equals(me)) return
+      await writeWorkspaceCatalog(store, me, catalogWorkspace, catalog, {
+        entries: home.entries,
+        publishedEntries
+      }, {
+        results: results.status === 'fulfilled' ? results.value : undefined,
+        attempts: attempts.status === 'fulfilled' ? attempts.value : undefined,
+        drafts: drafts.status === 'fulfilled' ? drafts.value : undefined
+      }, solidLogicSingleton.acl)
+      const failed = [results, attempts, drafts].find(result => result.status === 'rejected')
+      if (failed?.status === 'rejected') throw failed.reason
+    }).catch(error => {
+      setStatus(`Unable to refresh the workspace catalog: ${error instanceof Error ? error.message : String(error)}`, 'error')
+    })
+  }
   let storedUris = new Set<string>()
   if (workspaceUrl) {
     try {

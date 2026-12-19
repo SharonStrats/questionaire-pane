@@ -35,6 +35,7 @@ vi.mock('../../../service/shareQuestionnaireResults', () => ({
 vi.mock('../../../service/questionAccessors', () => ({
   readQuestionValue: mocks.readQuestionValue,
   readQuestionValues: mocks.readQuestionValues,
+  readQuestionCorrectAnswers: () => [],
   readQuestionTypeUri: mocks.readQuestionTypeUri
 }))
 

@@ -241,7 +241,7 @@ describe('questionnaire Pod crawling', () => {
     })
   })
 
-  it('continues crawling nested folders when the workspace root has a questionnaire', async () => {
+  it('finds nested questionnaires without crawling internal folders of a known questionnaire', async () => {
     const store = graph() as any
     const workspace = sym('https://pod.example/Questionnaires/')
     const rootQuestionnaire = sym('https://pod.example/Questionnaires/index.ttl#this')
@@ -252,12 +252,17 @@ describe('questionnaire Pod crawling', () => {
     store.add(st(workspace, ldp('contains'), sym('https://pod.example/Questionnaires/index.ttl'), workspace.doc()))
     store.add(st(rootQuestionnaire, rdf('type'), disco('Questionnaire'), rootQuestionnaire.doc()))
     store.add(st(nestedQuestionnaire, rdf('type'), disco('Questionnaire'), nestedQuestionnaire.doc()))
+    const internalFolders = ['draft/', 'images/', 'published/'].map(path => sym(workspace.uri + path))
+    for (const folder of internalFolders) store.add(st(workspace, ldp('contains'), folder, workspace.doc()))
     store.fetcher = { load: vi.fn().mockResolvedValue(undefined) }
 
     await expect(questionnairesInWorkspace(store, workspace.uri)).resolves.toEqual([
       rootQuestionnaire,
       nestedQuestionnaire
     ])
+    for (const folder of internalFolders) {
+      expect(store.fetcher.load).not.toHaveBeenCalledWith(folder)
+    }
   })
 
   describe('saved questionnaire registry', () => {
@@ -547,6 +552,28 @@ describe('questionnaire Pod crawling', () => {
     })
   })
 
+  it('uses the available workers for subfolders discovered from a single root', async () => {
+    const root = 'https://pod.example/quizzes/'
+    const children = ['a/', 'b/', 'c/'].map(path => root + path)
+    let release!: () => void
+    const pending = new Promise<void>(resolve => { release = resolve })
+    const read = vi.fn(async (url: string) => {
+      if (url === root) return { children }
+      await pending
+      return { children: [] }
+    })
+    const scan = crawlQuestionnaireContainers([root], read, () => {}, { concurrency: 2 })
+    try {
+      await vi.waitFor(() => {
+        expect(read.mock.calls.map(([url]) => url)).toEqual([root, ...children.slice(0, 2)])
+      })
+    } finally {
+      release()
+      await scan
+    }
+    expect(read).toHaveBeenLastCalledWith(children[2])
+  })
+
   it('avoids cycles and stops at the container limit while reporting discoveries', async () => {
     const discovered: string[] = []
     const result = await crawlQuestionnaireContainers(
@@ -660,9 +687,14 @@ describe('questionnaire Pod crawling', () => {
       }
       store.fetcher = { load: vi.fn().mockResolvedValue(undefined) }
 
-      const entries = await ownPublishedQuestionnaires(store, [questionnaire, draft, latestVersion])
+      const documents = new Map<string, Promise<void>>()
+      const indexed = await ownPublishedQuestionnaires(store, [questionnaire, latestVersion], undefined, documents)
+      expect(indexed.map(entry => entry.subject.uri)).toEqual([latestVersion.uri])
+      const entries = await ownPublishedQuestionnaires(store, [questionnaire, draft, latestVersion], undefined, documents)
 
       expect(entries.map(entry => entry.subject.uri)).toEqual([latestVersion.uri])
+      expect(store.fetcher.load.mock.calls.map(([document]: [typeof questionnaire]) => document.uri).sort())
+        .toEqual([questionnaire, draft, oldVersion, latestVersion].map(document => document.doc().uri).sort())
       await expect(publishedQuestionnaireForTake(store, entries[0].subject)).resolves.toEqual(latestVersion)
     })
 

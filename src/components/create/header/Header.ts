@@ -6,7 +6,7 @@ import 'solid-ui/components/combobox-option'
 import 'solid-ui/components/menu'
 import 'solid-ui/components/menu-item'
 import { literal, sym, type NamedNode } from 'rdflib'
-import { solidLogicSingleton } from 'solid-logic'
+import { authn, solidLogicSingleton } from 'solid-logic'
 import { state } from 'lit/decorators.js'
 import styles from './Header.styles.css'
 import { QuestionaireContext, questionaireContext } from '../../../context'
@@ -14,7 +14,8 @@ import { createQuestionaireLogic } from '../../../service/questionaireLogic'
 import { getQuestionnaireFormat } from '../../../service/questionQueries'
 import { readQuestionValue } from '../../../service/questionAccessors'
 import { questionairePredicates } from '../../../service/predicates'
-import { isPublishedQuestionnaire } from '../../../standalone/library'
+import { entriesFromSubjects, isPublishedQuestionnaire, loadResource } from '../../../standalone/library'
+import { recordWorkspaceCatalogChange } from '../../../service/workspaceCatalog'
 
 import '~icons/lucide/square-pen'
 import '~icons/lucide/check'
@@ -277,6 +278,17 @@ export default class QuestionairePaneCreateHeader extends WebComponent {
         composed: true,
         detail: result
       }))
+      const user = authn.currentUser()
+      if (user && store === solidLogicSingleton.store) {
+        try {
+          await loadResource(store, result.snapshot)
+          const [entry] = entriesFromSubjects(store, [result.snapshot], new Map())
+          const warning = await recordWorkspaceCatalogChange(store, user, { entry, publishedFrom: subject })
+          if (warning) this.publishError = warning
+        } catch (error) {
+          this.publishError = `Published, but the workspace catalog could not be updated: ${error instanceof Error ? error.message : String(error)}`
+        }
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       this.publishError = `Unable to publish questionnaire: ${message}`
@@ -318,11 +330,13 @@ export default class QuestionairePaneCreateHeader extends WebComponent {
       .sort((left, right) => left.doc().uri.localeCompare(right.doc().uri))
     const title = readQuestionValue(store, subject, 'title').trim() || 'Questionnaire'
     const publishedVersions = versions.filter(version => isPublishedQuestionnaire(store, version))
-    const currentPublishedVersion = isPublishedQuestionnaire(store, subject)
-      ? [{ label: title, uri: containerUri(subject.doc().uri), notificationUri: subject.uri }]
-      : []
+    const questionnaireResource = [{
+      label: title,
+      uri: containerUri(subject.doc().uri),
+      notificationUri: subject.uri
+    }]
     return [
-      ...currentPublishedVersion,
+      ...questionnaireResource,
       ...publishedVersions.map((version, index) => ({
         label: `${title} · Version ${index + 1}`,
         uri: containerUri(version.doc().uri),

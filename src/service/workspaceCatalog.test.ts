@@ -1,0 +1,91 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { graph, LiveStore, Namespace, parse, sym } from 'rdflib'
+import { readWorkspaceCatalog, writeWorkspaceCatalog } from './workspaceCatalog'
+
+const workspace = 'https://pod.example/Questionnaires/'
+const catalog = `${workspace}catalog.ttl`
+const setACLUserPublic = vi.fn(async () => sym(`${catalog}.acl`))
+const user = sym('https://pod.example/profile/card#me')
+const schema = Namespace('https://schema.org/')
+const source = sym('https://pod.example/older-quiz/index.ttl#this')
+const published = sym('https://pod.example/older-quiz/published/v2/index.ttl#this')
+const result = sym('https://pod.example/questionnaire-results/example/')
+const entry = {
+  subject: source, title: 'Example', description: 'Description', kind: 'quiz' as const,
+  questionCount: 7, indexes: { private: true, public: false }
+}
+const lists = { entries: [entry], publishedEntries: [{ ...entry, subject: published, indexes: { private: false, public: false } }] }
+
+function setup () {
+  const store = new LiveStore(undefined)
+  const fetcher = store.fetcher
+  const load = vi.fn<typeof fetcher.webOperation>()
+  const create = vi.fn<typeof fetcher.webOperation>().mockResolvedValue(new Response(null, { status: 201 }))
+  const put = vi.fn<typeof fetcher.webOperation>().mockResolvedValue(new Response(null, { status: 200 }))
+  vi.spyOn(fetcher, 'webOperation').mockImplementation((method, uri, options) =>
+    method === 'GET' ? load(method, uri, options)
+      : options?.data === ' ' ? create(method, uri, options) : put(method, uri, options))
+  return { store, load, create, put }
+}
+
+function catalogResponse (responseText = ' ', etag = '"empty"') {
+  return Object.assign(new Response(null, { headers: { ETag: etag } }), { responseText })
+}
+
+describe('workspace catalog', () => {
+  beforeEach(() => { setACLUserPublic.mockClear() })
+
+  it('loads a single catalog document and does not treat access denied as missing', async () => {
+    const { store, load } = setup()
+    load.mockRejectedValueOnce({ response: { status: 404 } })
+      .mockRejectedValueOnce(Object.assign(new Error('HTTP 403'), { response: { status: 403 } }))
+    await expect(readWorkspaceCatalog(store, user, workspace)).resolves.toEqual({ exists: false })
+    await expect(readWorkspaceCatalog(store, user, workspace)).rejects.toThrow('HTTP 403')
+    expect(load).toHaveBeenCalledWith('GET', catalog, { headers: { Accept: 'text/turtle' }, cache: 'no-cache' })
+  })
+
+  it('sets an owner-only ACL before writing and round-trips summaries and links without the full records', async () => {
+    const { store, load, create, put } = setup()
+    load.mockResolvedValue(catalogResponse())
+    const fullDraft = { practiceType: 'paragraph' as const, promptId: 'practice-one', response: 'private writing', updatedAt: '2026-01-01' }
+    await writeWorkspaceCatalog(store, user, workspace, { exists: false }, lists, {
+      results: [{ container: result, questionnaire: published, title: 'Result', createdAt: '2026-01-01', earnedPoints: 5 }],
+      attempts: [{ id: 'essay-one', practiceType: 'essay', createdAt: '2026-01-02' }],
+      drafts: [fullDraft]
+    }, { setACLUserPublic })
+    expect(create).toHaveBeenCalledWith('PUT', catalog, expect.objectContaining({ data: ' ' }))
+    expect(setACLUserPublic).toHaveBeenCalledWith(catalog, user, {})
+    expect(setACLUserPublic.mock.invocationCallOrder[0]).toBeLessThan(put.mock.invocationCallOrder[0])
+    const request = put.mock.calls[0][2]
+    expect(request?.headers).toMatchObject({ 'If-Match': '"empty"' })
+    expect(request?.data).not.toContain('private writing')
+    load.mockResolvedValue(catalogResponse(String(request?.data), '"saved"'))
+    await expect(readWorkspaceCatalog(store, user, workspace)).resolves.toMatchObject({ lists })
+    expect(store.statementsMatching(undefined, undefined, undefined, sym(catalog))).toEqual([])
+    const saved = graph()
+    parse(String(request?.data), saved, catalog, 'text/turtle')
+    expect(saved.holds(sym(`${catalog}#results`), schema('itemListElement'), sym(`${result.uri}index.ttl#this`), sym(catalog))).toBe(true)
+    expect(saved.holds(sym(`${catalog}#paragraphs`), schema('itemListElement'), sym(`${workspace}english-practice/drafts/paragraph-practice-one.ttl#this`), sym(catalog))).toBe(true)
+    expect(saved.holds(sym(`${catalog}#essays`), schema('itemListElement'), sym(`${workspace}english-practice/attempts.ttl#attempt-essay-one`), sym(catalog))).toBe(true)
+    await expect(readWorkspaceCatalog(store, sym('https://other.example/profile#me'), workspace)).rejects.toThrow('belongs to another user')
+
+    const previous = await readWorkspaceCatalog(store, user, workspace)
+    const survey = { ...entry, subject: sym(`${workspace}new-survey/index.ttl#this`), kind: 'survey' as const }
+    const updated = { ...lists, entries: [entry, survey] }
+    await writeWorkspaceCatalog(store, user, workspace, previous, updated, {}, { setACLUserPublic }, { entry: survey })
+    const merged = put.mock.calls[1][2]
+    expect(merged?.headers).toMatchObject({ 'If-Match': '"saved"' })
+    load.mockResolvedValue(catalogResponse(String(merged?.data), '"merged"'))
+    await expect(readWorkspaceCatalog(store, user, workspace)).resolves.toMatchObject({ lists: updated })
+    expect(String(merged?.data)).toContain('attempt-essay-one')
+    expect(String(merged?.data)).toContain('questionnaire-results/example/index.ttl')
+  })
+
+  it('never writes summaries when the private ACL could not be set', async () => {
+    const { store, load, put } = setup()
+    load.mockResolvedValue(catalogResponse())
+    setACLUserPublic.mockRejectedValueOnce(new Error('ACL denied'))
+    await expect(writeWorkspaceCatalog(store, user, workspace, { exists: false }, lists, {}, { setACLUserPublic })).rejects.toThrow('ACL denied')
+    expect(put).not.toHaveBeenCalled()
+  })
+})

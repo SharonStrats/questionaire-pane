@@ -689,13 +689,12 @@ async function resolvePublishedQuestionnaire (
   store: LiveStore,
   subject: NamedNode,
   requireAllVersions: boolean,
-  onVersionLoadFailure?: (error: unknown) => void
+  onVersionLoadFailure?: (error: unknown) => void,
+  loadVersion = (version: NamedNode) => requireAllVersions ? loadFresh(store, version) : load(store, version)
 ): Promise<NamedNode> {
   const versions = namedNodes(store.each(subject, dct('hasVersion'), undefined, subject.doc()))
   if (!versions.length && isPublishedQuestionnaire(store, subject)) return subject
-  const results = await Promise.allSettled(versions.map(version =>
-    requireAllVersions ? loadFresh(store, version) : load(store, version)
-  ))
+  const results = await Promise.allSettled(versions.map(loadVersion))
   const failure = results.find(result => result.status === 'rejected')
   if (requireAllVersions && failure?.status === 'rejected') {
     onVersionLoadFailure?.(failure.reason)
@@ -727,14 +726,25 @@ async function resolvePublishedQuestionnaire (
 export async function ownPublishedQuestionnaires (
   store: LiveStore,
   subjects: Iterable<NamedNode>,
-  onVersionLoadFailure?: (subject: NamedNode, error: unknown) => void
+  onVersionLoadFailure?: (subject: NamedNode, error: unknown) => void,
+  // Share only across passes of one refresh, never across refreshes or users.
+  documents = new Map<string, Promise<void>>()
 ): Promise<QuestionnaireEntry[]> {
   const published = new Map<string, NamedNode>()
   const unavailableParents = new Set<string>()
   const unavailableParentDocuments = new Set<string>()
   const candidates = [...subjects]
-  const loads = await Promise.allSettled(candidates.map(subject => loadFresh(store, subject)))
-  for (const [index, subject] of candidates.entries()) {
+  const loadOnce = (subject: NamedNode) => {
+    const uri = subject.doc().uri
+    let pending = documents.get(uri)
+    if (!pending) {
+      pending = loadFresh(store, subject)
+      documents.set(uri, pending)
+    }
+    return pending
+  }
+  const loads = await Promise.allSettled(candidates.map(loadOnce))
+  const verifyCandidate = async (subject: NamedNode, index: number) => {
     let root = subject
     let reported = false
     const snapshotParent = subject.doc().uri.match(/^(.*\/)published\/[^/]+\/index\.ttl$/)
@@ -748,13 +758,13 @@ export async function ownPublishedQuestionnaires (
         if (parentDocument) unavailableParentDocuments.add(parentDocument.uri)
         if (onVersionLoadFailure) onVersionLoadFailure(subject, loadResult.reason)
         else console.error('Unable to load questionnaire', subject.uri, loadResult.reason)
-        continue
+        return
       }
       let parent = namedNodes(store.each(undefined, dct('hasVersion'), subject))
         .find(candidate => store.holds(candidate, dct('hasVersion'), subject, candidate.doc()))
       if (!parent && parentDocument) {
         try {
-          await loadFresh(store, parentDocument)
+          await loadOnce(parentDocument)
           parent = namedNodes(store.each(undefined, dct('hasVersion'), subject))
             .find(candidate => store.holds(candidate, dct('hasVersion'), subject, candidate.doc()))
           if (!parent) throw new Error('The published version is not linked from its questionnaire.')
@@ -762,18 +772,18 @@ export async function ownPublishedQuestionnaires (
           unavailableParentDocuments.add(parentDocument.uri)
           if (onVersionLoadFailure) onVersionLoadFailure(subject, error)
           else console.error('Unable to verify the parent questionnaire', subject.uri, error)
-          continue
+          return
         }
       }
       root = parent ?? subject
-      if (parent && !candidates.some(candidate => candidate.equals(parent))) {
+      if (parent) {
         try {
-          await loadFresh(store, parent)
+          await loadOnce(parent)
         } catch (error) {
           unavailableParents.add(parent.uri)
           if (onVersionLoadFailure) onVersionLoadFailure(parent, error)
           else console.error('Unable to load questionnaire', parent.uri, error)
-          continue
+          return
         }
       }
       const version = await resolvePublishedQuestionnaire(store, root, true, error => {
@@ -781,7 +791,7 @@ export async function ownPublishedQuestionnaires (
         unavailableParents.add(root.uri)
         if (onVersionLoadFailure) onVersionLoadFailure(root, error)
         else console.error('Unable to verify the latest published questionnaire', root.uri, error)
-      })
+      }, loadOnce)
       const versionParent = (store.each(undefined, dct('hasVersion'), version) as NamedNode[])
         .find(candidate => candidate.termType === 'NamedNode' &&
           store.holds(candidate, dct('hasVersion'), version, candidate.doc()))
@@ -797,6 +807,9 @@ export async function ownPublishedQuestionnaires (
         else console.error('Unable to verify the latest published questionnaire', root.uri, error)
       }
     }
+  }
+  for (let offset = 0; offset < candidates.length; offset += 6) {
+    await Promise.all(candidates.slice(offset, offset + 6).map((subject, index) => verifyCandidate(subject, offset + index)))
   }
   return entriesFromSubjects(store, [...published.entries()]
     .filter(([parent]) => !unavailableParents.has(parent) && !unavailableParentDocuments.has(sym(parent).doc().uri))
@@ -916,9 +929,11 @@ export async function questionnairesInWorkspace (store: LiveStore, workspaceUrl:
       const subject = sym(`${nestedContainer.uri}index.ttl#this`)
       try {
         await load(store, subject)
+        const isQuestionnaire = store.holds(subject, rdf('type'), questionnaireClass, subject.doc())
+        const packageFolders = ['draft/', 'images/', 'published/'].map(path => nestedContainer.uri + path)
         return {
-          children: nestedChildren,
-          questionnaire: store.holds(subject, rdf('type'), questionnaireClass, subject.doc()) ? subject : undefined
+          children: isQuestionnaire ? nestedChildren.filter(child => !packageFolders.includes(child)) : nestedChildren,
+          questionnaire: isQuestionnaire ? subject : undefined
         }
       } catch {
         return { children: nestedChildren }
@@ -995,39 +1010,43 @@ export async function crawlQuestionnaireContainers (
   const found = new Map<string, NamedNode>()
   const warnings: string[] = []
 
-  const withTimeout = async <T>(work: Promise<T>): Promise<T> => await Promise.race([
-    work,
-    new Promise<T>((_, reject) => setTimeout(() => reject(new Error('Timed out')), timeoutMs))
-  ])
-
-  const worker = async (): Promise<void> => {
-    while (true) {
-      const url = queue.shift()
-      if (!url) return
-      if (visited.has(url)) continue
-      if (visited.size >= maxContainers) {
-        warnings.push(`Stopped after ${maxContainers} containers; results may be incomplete.`)
-        return
+  const visit = async (url: string): Promise<void> => {
+    visited.add(url)
+    let timeout: ReturnType<typeof setTimeout> | undefined
+    try {
+      const result = await Promise.race([
+        readContainer(url),
+        new Promise<never>((_, reject) => {
+          timeout = setTimeout(() => reject(new Error('Timed out')), timeoutMs)
+        })
+      ])
+      if (result.questionnaire && !found.has(result.questionnaire.uri)) {
+        found.set(result.questionnaire.uri, result.questionnaire)
+        onFound(result.questionnaire)
       }
-      visited.add(url)
-      try {
-        const result = await withTimeout(readContainer(url))
-        if (result.questionnaire && !found.has(result.questionnaire.uri)) {
-          found.set(result.questionnaire.uri, result.questionnaire)
-          onFound(result.questionnaire)
+      for (const child of result.children) {
+        const normalized = trailingSlash(child)
+        if (!queued.has(normalized)) {
+          queued.add(normalized)
+          queue.push(normalized)
         }
-        for (const child of result.children) {
-          const normalized = trailingSlash(child)
-          if (!visited.has(normalized) && !queued.has(normalized)) {
-            queued.add(normalized)
-            queue.push(normalized)
-          }
-        }
-      } catch (error) {
-        warnings.push(`${url}: ${error instanceof Error ? error.message : 'could not be read'}`)
       }
+    } catch (error) {
+      warnings.push(`${url}: ${error instanceof Error ? error.message : 'could not be read'}`)
+    } finally {
+      clearTimeout(timeout)
     }
   }
-  await Promise.all(Array.from({ length: concurrency }, () => worker()))
+  const active = new Set<Promise<void>>()
+  while (active.size || (queue.length && visited.size < maxContainers && concurrency > 0)) {
+    while (queue.length && active.size < concurrency && visited.size < maxContainers) {
+      const task = visit(queue.shift()!).finally(() => active.delete(task))
+      active.add(task)
+    }
+    await Promise.race(active)
+  }
+  if (queue.length && visited.size >= maxContainers) {
+    warnings.push(`Stopped after ${maxContainers} containers; results may be incomplete.`)
+  }
   return { subjects: [...found.values()], warnings, scanned: visited.size }
 }
