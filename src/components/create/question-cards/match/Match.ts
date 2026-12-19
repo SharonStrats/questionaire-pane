@@ -45,7 +45,6 @@ export default class QuestionairePaneCreateQuestionMatch extends QuestionairePan
   @state()
   private accessor loadedQuestionUri: string | null = null
 
-  @state()
   private accessor pendingPairFocusIndex: number | null = null
 
   protected updated (changedProperties: Map<PropertyKey, unknown>) {
@@ -64,7 +63,8 @@ export default class QuestionairePaneCreateQuestionMatch extends QuestionairePan
     }
   }
 
-  protected willUpdate () {
+  protected willUpdate (changedProperties: Map<PropertyKey, unknown>) {
+    super.willUpdate(changedProperties)
     const question = this.question
     if (!question || this.loadedQuestionUri === question.uri) {
       return
@@ -227,6 +227,7 @@ export default class QuestionairePaneCreateQuestionMatch extends QuestionairePan
     }
 
     this.pendingPairFocusIndex = index + 1
+    this.requestUpdate()
   }
 
   render() {

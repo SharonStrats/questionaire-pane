@@ -56,7 +56,7 @@ export default abstract class QuestionairePaneCreateQuestionCardBase extends Web
     this.draftDirty = false
   }
 
-  protected updated (changedProperties: Map<PropertyKey, unknown>) {
+  protected willUpdate (changedProperties: Map<PropertyKey, unknown>) {
     if (changedProperties.has('question')) {
       this.draftDirty = false
     }
