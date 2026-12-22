@@ -36,6 +36,13 @@ export async function renderSolidModulesExperiment (
   app.appendChild(createHeading)
   const entry = new QuestionnaireEntry()
   entry.questionnaire = questionnaire
+  if (subject) {
+    entry.onSave = async title => {
+      await createQuestionnaireDataApi(store).updateTitleWithLdoSnapshot(subject, title)
+      questionnaire.title = title
+      display.requestUpdate()
+    }
+  }
   app.appendChild(entry)
 
   const takeHeading = document.createElement('h1')
