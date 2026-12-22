@@ -246,7 +246,7 @@ export default class QuestionairePaneCreateHeader extends WebComponent {
       return
     }
 
-    const nextFormat = target.value === 'survey' ? 'survey' : 'quiz'
+    const nextFormat = target.value === 'survey' ? 'survey' : target.value === 'learning-module' ? 'learning-module' : 'quiz'
     const currentFormat = getQuestionnaireFormat(store, subject)
     if (nextFormat === currentFormat) {
       return
@@ -255,6 +255,11 @@ export default class QuestionairePaneCreateHeader extends WebComponent {
     const baseUrl = subject.doc().uri.replace(/index\.ttl$/, '')
     const questionaireLogic = createQuestionaireLogic(store)
     await questionaireLogic.updateQuestionnaireFormat({ baseUrl, format: nextFormat })
+    this.dispatchEvent(new CustomEvent('questionaire-format-changed', {
+      bubbles: true,
+      composed: true,
+      detail: { format: nextFormat }
+    }))
     this.requestUpdate()
   }
 
@@ -515,6 +520,7 @@ export default class QuestionairePaneCreateHeader extends WebComponent {
             >
               <solid-ui-combobox-option value="quiz">Quiz</solid-ui-combobox-option>
               <solid-ui-combobox-option value="survey">Survey</solid-ui-combobox-option>
+              <solid-ui-combobox-option value="learning-module">Learning Module</solid-ui-combobox-option>
             </solid-ui-combobox>
           </div>
           <button

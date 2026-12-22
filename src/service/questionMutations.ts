@@ -87,6 +87,8 @@ const quiz = (fragment: string) => {
       return questionairePredicates.questionnaire.quizType
     case 'Survey':
       return questionairePredicates.questionnaire.surveyType
+    case 'LearningModule':
+      return questionairePredicates.questionnaire.learningModuleType
     case 'PublishedQuiz':
       return questionairePredicates.questionnaire.quizType
     default:
@@ -151,7 +153,10 @@ export interface QuestionaireMutationService {
   createQuestionnaireDocument(doc: NamedNode, turtle: string): Promise<boolean>
   updateQuestionnaireTitle(options: { baseUrl: string, title: string }): Promise<void>
   updateQuestionnaireDescription(options: { baseUrl: string, description: string, references?: QuestionnaireReference[] }): Promise<void>
-  updateQuestionnaireFormat(options: { baseUrl: string, format: 'quiz' | 'survey' }): Promise<void>
+  updateQuestionnaireFormat(options: { baseUrl: string, format: 'quiz' | 'survey' | 'learning-module' }): Promise<void>
+  addLearningSection(options: { baseUrl: string, title?: string, information?: string }): Promise<{ section: NamedNode }>
+  updateLearningSection(options: { section: NamedNode, title: string, information: string }): Promise<void>
+  updateLearningSectionInformation(options: { section: NamedNode, information: string }): Promise<void>
   addQuestionToQuestionnaire(options: QuestionaireQuestionOptions): Promise<QuestionaireQuestionResult>
   createQuestionnaireStructure(options: QuestionaireStructureOptions): Promise<QuestionaireStructureResult>
   publishQuestionnaire(options: { subject: NamedNode }): Promise<{ snapshot: NamedNode, responseContainer: NamedNode, version: string }>
@@ -165,6 +170,7 @@ export interface QuestionaireMutationService {
   updateQuestionAnswers(options: {
     question: NamedNode
     answers: string[]
+    anyAnswer?: boolean
     responseKinds?: Array<'short-text' | 'long-text'>
     responsePartDetails?: Array<ResponsePartDetails | undefined>
   }): Promise<void>
@@ -236,7 +242,7 @@ export function createQuestionaireMutations (store: LiveStore): QuestionaireMuta
     await updater.update(del, ins)
   }
 
-  async function updateQuestionnaireFormat (options: { baseUrl: string, format: 'quiz' | 'survey' }) {
+  async function updateQuestionnaireFormat (options: { baseUrl: string, format: 'quiz' | 'survey' | 'learning-module' }) {
     const fetcher = store.fetcher
     const updater = store.updater
     if (!fetcher || !updater) {
@@ -249,21 +255,144 @@ export function createQuestionaireMutations (store: LiveStore): QuestionaireMuta
 
     await fetcher.load(indexDoc)
 
-    const nextType = options.format === 'survey' ? quiz('Survey') : quiz('Quiz')
+    const nextType = options.format === 'survey' ? quiz('Survey') : options.format === 'learning-module' ? quiz('LearningModule') : quiz('Quiz')
     const draft = sym(`${baseUrl}draft.ttl`)
     const draftDoc = draft.doc()
     await fetcher.load(draftDoc)
-    const del = [
+    const indexDel = [
       ...store.statementsMatching(index, ns.rdf('type'), quiz('Quiz'), indexDoc),
       ...store.statementsMatching(index, ns.rdf('type'), quiz('Survey'), indexDoc),
+      ...store.statementsMatching(index, ns.rdf('type'), quiz('LearningModule'), indexDoc)
+    ]
+    const draftDel = [
       ...store.statementsMatching(draft, ns.rdf('type'), quiz('Quiz'), draftDoc),
       ...store.statementsMatching(draft, ns.rdf('type'), quiz('Survey'), draftDoc)
-    ]
-    const ins = [
-      st(index, ns.rdf('type'), nextType, indexDoc),
-      st(draft, ns.rdf('type'), nextType, draftDoc)
+      ,...store.statementsMatching(draft, ns.rdf('type'), quiz('LearningModule'), draftDoc)
     ]
 
+    await updater.update(indexDel, [st(index, ns.rdf('type'), nextType, indexDoc)])
+    await updater.update(draftDel, [st(draft, ns.rdf('type'), nextType, draftDoc)])
+
+    if (options.format === 'learning-module') {
+      const sections = store.each(draft, questionairePredicates.questionnaire.section, undefined, draftDoc) as NamedNode[]
+      const section = sections[0] ?? (await addLearningSection({ baseUrl })).section
+      const questionStatements = store.statementsMatching(draft, questionairePredicates.questionnaire.question, undefined, draftDoc)
+      const questionsToMove = questionStatements
+        .map(statement => statement.object)
+        .filter((question): question is NamedNode => question.termType === 'NamedNode')
+        .filter(question => store.statementsMatching(
+          question,
+          questionairePredicates.question.isPartOf,
+          draft,
+          question.doc()
+        ).length > 0)
+
+      if (questionsToMove.length > 0) {
+        await updater.update(
+          [],
+          questionsToMove.map(question => st(section, questionairePredicates.questionnaire.question, question, section.doc()))
+        )
+        for (const question of questionsToMove) {
+          const questionDoc = question.doc()
+          const partOfStatements = store.statementsMatching(question, questionairePredicates.question.isPartOf, draft, questionDoc)
+          await updater.update(
+            partOfStatements,
+            [st(question, questionairePredicates.question.isPartOf, section, questionDoc)]
+          )
+        }
+      }
+    }
+  }
+
+  async function addLearningSection (options: { baseUrl: string, title?: string, information?: string }) {
+    const updater = store.updater
+    if (!updater) throw new Error('Missing updater on questionnaire store')
+    const baseUrl = ensureTrailingSlash(options.baseUrl)
+    const draft = sym(`${baseUrl}draft.ttl`)
+    const draftDoc = draft.doc()
+    const sectionsUrl = `${baseUrl}draft/sections/`
+    await createContainerIfMissing(store, sectionsUrl)
+    await store.fetcher?.load(draftDoc)
+    const existing = store.each(draft, questionairePredicates.questionnaire.section, undefined, draftDoc)
+    const section = sym(`${sectionsUrl}s${existing.length + 1}.ttl`)
+    const sectionDoc = section.doc()
+    const turtle = buildTurtleDocument(sectionDoc, scratch => {
+      scratch.add(section, ns.rdf('type'), questionairePredicates.questionnaire.sectionClass, sectionDoc)
+      if (options.title?.trim()) {
+        scratch.add(section, questionairePredicates.questionnaire.title, literal(options.title.trim()), sectionDoc)
+      }
+      scratch.add(section, questionairePredicates.questionnaire.information, literal(options.information ?? ''), sectionDoc)
+      scratch.add(section, dct('isPartOf'), draft, sectionDoc)
+    })
+    await createDocumentIfMissing(store, sectionDoc, turtle)
+    await updater.update([], [st(draft, questionairePredicates.questionnaire.section, section, draftDoc)])
+
+    const directQuestions = store.statementsMatching(
+      draft,
+      questionairePredicates.questionnaire.question,
+      undefined,
+      draftDoc
+    )
+      .map(statement => statement.object)
+      .filter((question): question is NamedNode => question.termType === 'NamedNode')
+      .filter(question => store.statementsMatching(
+        question,
+        questionairePredicates.question.isPartOf,
+        draft,
+        question.doc()
+      ).length > 0)
+
+    if (directQuestions.length > 0) {
+      await updater.update(
+        [],
+        directQuestions.map(question =>
+          st(section, questionairePredicates.questionnaire.question, question, sectionDoc)
+        )
+      )
+      for (const question of directQuestions) {
+        const questionDoc = question.doc()
+        const partOfStatements = store.statementsMatching(
+          question,
+          questionairePredicates.question.isPartOf,
+          draft,
+          questionDoc
+        )
+        await updater.update(
+          partOfStatements,
+          [st(question, questionairePredicates.question.isPartOf, section, questionDoc)]
+        )
+      }
+    }
+
+    return { section }
+  }
+
+  async function updateLearningSectionInformation (options: { section: NamedNode, information: string }) {
+    const updater = store.updater
+    if (!updater) throw new Error('Missing updater on questionnaire store')
+    const doc = options.section.doc()
+    const del = store.statementsMatching(options.section, questionairePredicates.questionnaire.information, undefined, doc)
+    const ins = options.information.trim()
+      ? [st(options.section, questionairePredicates.questionnaire.information, literal(options.information), doc)]
+      : []
+    await updater.update(del, ins)
+  }
+
+  async function updateLearningSection (options: { section: NamedNode, title: string, information: string }) {
+    const updater = store.updater
+    if (!updater) throw new Error('Missing updater on questionnaire store')
+    const doc = options.section.doc()
+    const del = [
+      ...store.statementsMatching(options.section, questionairePredicates.questionnaire.title, undefined, doc),
+      ...store.statementsMatching(options.section, questionairePredicates.questionnaire.information, undefined, doc)
+    ]
+    const ins: Statement[] = []
+    if (options.title.trim()) {
+      ins.push(st(options.section, questionairePredicates.questionnaire.title, literal(options.title.trim()), doc))
+    }
+    if (options.information.trim()) {
+      ins.push(st(options.section, questionairePredicates.questionnaire.information, literal(options.information), doc))
+    }
     await updater.update(del, ins)
   }
 
@@ -286,6 +415,11 @@ export function createQuestionaireMutations (store: LiveStore): QuestionaireMuta
 
     await createContainerIfMissing(store, draftQuestionsUri)
     await fetcher.load(draftDoc)
+    const learningSection = options.sectionUri
+      ? options.sectionUri
+      : store.holds(draft, ns.rdf('type'), questionairePredicates.questionnaire.learningModuleType, draftDoc)
+        ? (store.any(draft, questionairePredicates.questionnaire.section, undefined, draftDoc)?.value ?? undefined)
+        : undefined
 
     const existingQuestionUris = store
       .statementsMatching(draft, questionPredicate, undefined, draftDoc)
@@ -304,7 +438,7 @@ export function createQuestionaireMutations (store: LiveStore): QuestionaireMuta
       }
       scratch.add(question, eduQuestionType, literal(questionTypeLabel(questionType)), questionDoc)
       scratch.add(question, dct('created'), created as any, questionDoc)
-      scratch.add(question, dct('isPartOf'), draft, questionDoc)
+      scratch.add(question, dct('isPartOf'), learningSection ? sym(learningSection) : draft, questionDoc)
       if (options.author) {
         scratch.add(question, dct('creator'), options.author, questionDoc)
       }
@@ -375,6 +509,13 @@ export function createQuestionaireMutations (store: LiveStore): QuestionaireMuta
 
     await createDocumentIfMissing(store, questionDoc, questionTurtle)
     await updater.update([], [st(draft, questionPredicate, question, draftDoc)])
+    if (learningSection) {
+      const section = sym(learningSection)
+      await updater.update(
+        [],
+        [st(section, questionairePredicates.questionnaire.question, question, section.doc())]
+      )
+    }
 
     return { question, questionDoc, questionNumber }
   }
@@ -386,18 +527,21 @@ export function createQuestionaireMutations (store: LiveStore): QuestionaireMuta
     const draft = sym(`${baseUrl}draft.ttl`)
     const draftDoc = draft.doc()
     const draftQuestions = sym(`${baseUrl}draft/questions/`)
+    const format = options.format ?? 'quiz'
 
     await createContainerIfMissing(store, baseUrl)
     await createContainerIfMissing(store, `${baseUrl}draft/`)
     await createContainerIfMissing(store, `${baseUrl}draft/questions/`)
+    if (format === 'learning-module') await createContainerIfMissing(store, `${baseUrl}draft/sections/`)
     await createContainerIfMissing(store, `${baseUrl}images/`)
 
     const created = options.created ?? new Date()
     const author = options.author ?? null
-    const format = options.format ?? 'quiz'
     const questionnaireType = format === 'survey'
       ? questionairePredicates.questionnaire.surveyType
-      : questionairePredicates.questionnaire.quizType
+      : format === 'learning-module'
+        ? questionairePredicates.questionnaire.learningModuleType
+        : questionairePredicates.questionnaire.quizType
     const indexTurtle = buildTurtleDocument(indexDoc, scratch => {
       scratch.add(index, ns.rdf('type'), disco('Questionnaire'), indexDoc)
       scratch.add(index, ns.rdf('type'), questionnaireType, indexDoc)
@@ -422,7 +566,7 @@ export function createQuestionaireMutations (store: LiveStore): QuestionaireMuta
     await createDocumentIfMissing(store, indexDoc, indexTurtle)
     await createDocumentIfMissing(store, draftDoc, draftTurtle)
 
-    return { index, draft, draftQuestions }
+    return { index, draft, draftQuestions, draftSections: format === 'learning-module' ? sym(`${baseUrl}draft/sections/`) : undefined }
   }
 
   async function publishQuestionnaire (options: { subject: NamedNode }) {
@@ -785,6 +929,7 @@ export function createQuestionaireMutations (store: LiveStore): QuestionaireMuta
   async function updateQuestionAnswers (options: {
     question: NamedNode
     answers: string[]
+    anyAnswer?: boolean
     responseKinds?: Array<'short-text' | 'long-text'>
     responsePartDetails?: Array<ResponsePartDetails | undefined>
   }) {
@@ -799,6 +944,7 @@ export function createQuestionaireMutations (store: LiveStore): QuestionaireMuta
       await fetcher.load(questionDoc)
 
       const del: Statement[] = []
+      del.push(...store.statementsMatching(options.question, questionairePredicates.question.anyAnswer, undefined, questionDoc))
       const currentAnswers = store.statementsMatching(options.question, quizAnswer, undefined, questionDoc)
       currentAnswers.forEach((statement) => {
         del.push(statement)
@@ -821,9 +967,7 @@ export function createQuestionaireMutations (store: LiveStore): QuestionaireMuta
               st(answerResourceNode, answerText, literal(answer), questionDoc)
             ]
             : []
-          const details = options.responseKinds?.[index] === 'long-text'
-            ? options.responsePartDetails?.[index]
-            : undefined
+          const details = options.responsePartDetails?.[index]
           const partAnswers = (details?.answers ?? []).map(value => value.trim()).filter(Boolean)
           const partCriteria = (details?.criteria ?? [])
             .map(({ criterion, points }) => ({ criterion: criterion.trim(), points }))
@@ -852,9 +996,11 @@ export function createQuestionaireMutations (store: LiveStore): QuestionaireMuta
           })
           return [
             ...answerStatements,
+            ...(options.anyAnswer ? [st(options.question, questionairePredicates.question.anyAnswer, literal('true'), questionDoc)] : []),
             st(options.question, questionairePredicates.question.responsePart, responsePart, questionDoc),
             st(responsePart, questionairePredicates.question.position, literal(String(index + 1)), questionDoc),
             st(responsePart, questionairePredicates.question.responseKind, responseKind, questionDoc),
+            ...(details?.anyAnswer ? [st(responsePart, questionairePredicates.question.anyAnswer, literal('true'), questionDoc)] : []),
             ...partAnswerStatements,
             ...partCriterionStatements
           ]
@@ -1043,6 +1189,9 @@ export function createQuestionaireMutations (store: LiveStore): QuestionaireMuta
     updateQuestionAnswers,
     updateQuestionItems,
     updateQuestionMatchPairs,
-    deleteQuestionFromQuestionnaire
+    deleteQuestionFromQuestionnaire,
+    addLearningSection,
+    updateLearningSection,
+    updateLearningSectionInformation
   }
 }

@@ -25,7 +25,7 @@ export interface QuestionnaireEntry {
   subject: NamedNode
   title: string
   description: string
-  kind: 'quiz' | 'survey'
+  kind: 'quiz' | 'survey' | 'learning-module'
   questionCount: number
   indexes: QuestionnaireIndexStatus
 }
@@ -342,15 +342,14 @@ export async function discoverInboxQuestionnaireAccessRequests (
   if (inbox?.termType !== 'NamedNode' || !store.fetcher) return []
   await load(store, inbox)
   const notifications = namedNodes(store.each(inbox, ldp('contains'), undefined, inbox.doc()))
-  const requests: QuestionnaireAccessRequestNotification[] = []
-  for (const notification of notifications) {
+  const results = await Promise.allSettled(notifications.map(async notification => {
     try {
       await load(store, notification)
-      if (!store.holds(notification, rdf('type'), quiz('QuestionnaireAccessRequest'), notification.doc())) continue
+      if (!store.holds(notification, rdf('type'), quiz('QuestionnaireAccessRequest'), notification.doc())) return undefined
       const requester = store.any(notification, quiz('requestedBy'), undefined, notification.doc())
-      if (requester?.termType !== 'NamedNode') continue
+      if (requester?.termType !== 'NamedNode') return undefined
       const requesterNode = requester as NamedNode
-      requests.push({
+      return {
         uri: notification.uri,
         requesterWebId: requesterNode.uri,
         resourceKey: store.anyValue(notification, quiz('resourceKey'), undefined, notification.doc()) ?? '',
@@ -358,11 +357,13 @@ export async function discoverInboxQuestionnaireAccessRequests (
         notificationId: store.anyValue(notification, quiz('notificationId'), undefined, notification.doc()) ?? notification.uri,
         created: store.anyValue(notification, dct('created'), undefined, notification.doc()) ?? '',
         read: isInboxNotificationRead(store, notification)
-      })
+      } satisfies QuestionnaireAccessRequestNotification
     } catch {
       // Ignore malformed or unavailable inbox items without hiding valid requests.
+      return undefined
     }
-  }
+  }))
+  const requests = results.flatMap(result => result.status === 'fulfilled' && result.value ? [result.value] : [])
   return requests.sort((a, b) => b.created.localeCompare(a.created))
 }
 
@@ -676,7 +677,8 @@ export async function migrateQuestionnaireShareNotifications (
 export function isPublishedQuestionnaire (store: LiveStore, subject: NamedNode): boolean {
   return Boolean(
     (store.holds(subject, rdf('type'), questionairePredicates.questionnaire.quizType, subject.doc()) ||
-      store.holds(subject, rdf('type'), questionairePredicates.questionnaire.surveyType, subject.doc())) &&
+      store.holds(subject, rdf('type'), questionairePredicates.questionnaire.surveyType, subject.doc()) ||
+      store.holds(subject, rdf('type'), questionairePredicates.questionnaire.learningModuleType, subject.doc())) &&
     store.holds(subject, questionairePredicates.questionnaire.status, literal('Published'), subject.doc())
   )
 }
@@ -964,7 +966,9 @@ export function entriesFromSubjects (
     subject,
     title: labelFor(store, subject),
     description: store.any(subject, dct('description'))?.value ?? '',
-    kind: store.holds(subject, rdf('type'), schema('Quiz'), subject.doc()) ? 'quiz' as const : 'survey' as const,
+    kind: store.holds(subject, rdf('type'), questionairePredicates.questionnaire.learningModuleType, subject.doc())
+      ? 'learning-module' as const
+      : store.holds(subject, rdf('type'), schema('Quiz'), subject.doc()) ? 'quiz' as const : 'survey' as const,
     questionCount: store.each(subject, disco('question')).length,
     indexes: statuses.get(subject.uri) ?? { public: false, private: false }
   })).sort((left, right) => left.title.localeCompare(right.title))

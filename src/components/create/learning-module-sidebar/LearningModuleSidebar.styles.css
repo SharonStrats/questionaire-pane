@@ -1,0 +1,57 @@
+:host {
+  display: block;
+}
+
+.questionaire-pane-create-sidebar-passage {
+  display: block;
+  min-width: 0;
+  position: relative;
+}
+
+.questionaire-pane-create-sidebar-passage-title {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--solid-ui-color-slate-700, #334155);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.questionaire-pane-create-sidebar-passage-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.questionaire-pane-create-sidebar-passage-text--expanded {
+  display: block;
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
+}
+
+.questionaire-pane-create-sidebar-passage-text--overflowing:not(.questionaire-pane-create-sidebar-passage-text--expanded) {
+  padding-right: 34px;
+}
+
+.questionaire-pane-create-sidebar-passage-toggle {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--solid-ui-color-primary, #6C5CE7);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.questionaire-pane-create-sidebar-passage-text:not(.questionaire-pane-create-sidebar-passage-text--expanded) + .questionaire-pane-create-sidebar-passage-toggle {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  background: var(--solid-ui-color-white, #FFF);
+}
+
+.questionaire-pane-create-sidebar-passage-text--expanded + .questionaire-pane-create-sidebar-passage-toggle {
+  display: block;
+  margin-left: auto;
+}

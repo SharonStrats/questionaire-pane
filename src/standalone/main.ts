@@ -52,7 +52,6 @@ import {
   discoverInboxQuestionnaireAccessRequests,
   discoverInboxSharedQuestionnaires,
   discoverInboxSharedStudyDecks,
-  refreshInboxDocuments,
   findQuestionnaireWorkspace,
   ensureQuestionnaireWorkspace,
   entriesFromSubjects,
@@ -806,7 +805,7 @@ function createStudyChatPanel (endpoint: string, roomId: string): {
 async function renderContainerPicker (
   me: NamedNode,
   initialUrl: string | undefined,
-  format: 'quiz' | 'survey' = 'quiz'
+  format: 'quiz' | 'survey' | 'learning-module' = 'quiz'
 ): Promise<void> {
   const storageUrl = initialUrl || await findStorageContainer(me)
   if (!storageUrl) throw new Error('Your Pod profile does not advertise a storage container.')
@@ -815,7 +814,7 @@ async function renderContainerPicker (
   dialog.store = store
   dialog.storageUrl = storageUrl
   dialog.format = format
-  dialog.onCreate = (baseUrl: string, name: string, selectedFormat: 'quiz' | 'survey') =>
+  dialog.onCreate = (baseUrl: string, name: string, selectedFormat: 'quiz' | 'survey' | 'learning-module') =>
     createQuestionnaire(baseUrl, me, name, selectedFormat)
   dialog.onClose = () => dialog.remove()
   document.body.appendChild(dialog)
@@ -872,7 +871,7 @@ async function createQuestionnaire (
   baseUrl: string,
   me: NamedNode,
   name?: string,
-  format: 'quiz' | 'survey' = 'quiz'
+  format: 'quiz' | 'survey' | 'learning-module' = 'quiz'
 ): Promise<void> {
   if (!isHttpUrl(baseUrl)) throw new Error('The base URL must be an HTTP(S) Pod container URL.')
   const containerUrl = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`
@@ -1078,7 +1077,6 @@ async function renderLibrary (me: NamedNode): Promise<void> {
     home.chatInboxStatus = 'Refreshing inbox…'
     void (async () => {
       // Individual loaders report their own failures below.
-      await refreshInboxDocuments(store, me).catch(() => undefined)
       const [chatResult, accessRequestResult, questionnaireResult, deckResult, storedQuestionnaireResult, storedDeckResult] =
         await Promise.allSettled([
           loadChatInboxNotifications(store, me),
@@ -1739,7 +1737,7 @@ async function renderLibrary (me: NamedNode): Promise<void> {
   })
 
   home.addEventListener('questionaire-home-create', event => {
-    const format = (event as CustomEvent<{ format?: 'quiz' | 'survey' }>).detail?.format ?? 'quiz'
+    const format = (event as CustomEvent<{ format?: 'quiz' | 'survey' | 'learning-module' }>).detail?.format ?? 'quiz'
     void (async () => {
       workspaceUrl ||= await ensureQuestionnaireWorkspace(store, me)
       home.workspaceReady = Boolean(workspaceUrl)

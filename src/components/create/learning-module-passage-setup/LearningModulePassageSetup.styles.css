@@ -1,0 +1,93 @@
+:host {
+  display: block;
+  flex: 1;
+  min-width: 0;
+}
+
+.questionaire-pane-create-learning-module-passage-setup {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: calc(100% - 32px);
+  margin: 12px 20px 20px;
+  padding: 36px;
+  border: 1px solid var(--solid-ui-color-slate-200, #E2E8F0);
+  border-radius: 12px;
+  background: var(--solid-ui-color-white, #FFF);
+}
+
+.questionaire-pane-create-learning-module-passage-setup-kicker {
+  margin: 0;
+  color: var(--solid-ui-color-slate-400, #94A3B8);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.questionaire-pane-create-learning-module-passage-setup h2 {
+  margin: 0 0 6px;
+  color: var(--solid-ui-color-slate-900, #1E293B);
+  font-size: 28px;
+  font-weight: 600;
+}
+
+.questionaire-pane-create-learning-module-passage-setup p {
+  margin: 0;
+  color: var(--solid-ui-color-slate-500, #64748B);
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.questionaire-pane-create-learning-module-passage-setup textarea {
+  width: 100%;
+  min-height: 240px;
+  box-sizing: border-box;
+  padding: 16px;
+  border: 1px solid var(--solid-ui-color-slate-200, #E2E8F0);
+  border-radius: 12px;
+  background: white;
+  color: var(--solid-ui-color-slate-700, #334155);
+  font: inherit;
+  font-size: 16px;
+  resize: vertical;
+}
+
+.questionaire-pane-create-learning-module-passage-setup input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 16px;
+  border: 1px solid var(--solid-ui-color-slate-200, #E2E8F0);
+  border-radius: 8px;
+  background: white;
+  color: var(--solid-ui-color-slate-700, #334155);
+  font: inherit;
+  font-size: 16px;
+}
+
+.questionaire-pane-create-learning-module-passage-setup button {
+  align-self: flex-start;
+  min-height: 42px;
+  padding: 10px 18px;
+  border: 1px solid rgba(108, 92, 231, 0.2);
+  border-radius: 10px;
+  background: #6c5ce7;
+  color: white;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.questionaire-pane-create-learning-module-passage-setup button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (max-width: 760px) {
+  .questionaire-pane-create-learning-module-passage-setup {
+    height: auto;
+    margin: 8px 12px 12px;
+    padding: 22px;
+  }
+}

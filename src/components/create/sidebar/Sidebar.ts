@@ -29,7 +29,7 @@ export default class QuestionairePaneCreateSidebar extends WebComponent {
   accessor selectedQuestionUri: string | null = null
 
   @property({ type: String })
-  accessor format: 'quiz' | 'survey' = 'quiz'
+  accessor format: 'quiz' | 'survey' | 'learning-module' = 'quiz'
 
   private selectQuestion (questionUri: string) {
     this.dispatchEvent(new CustomEvent('questionaire-question-selected', {

@@ -64,6 +64,10 @@ export default {
         kb.holds(subject, questionairePredicates.questionnaire.status, literal('Published'))) {
       return 'Survey'
     }
+    if (kb.holds(subject, ns.rdf('type'), questionairePredicates.questionnaire.learningModuleType) &&
+        kb.holds(subject, questionairePredicates.questionnaire.status, literal('Published'))) {
+      return 'Learning Module'
+    }
     return null
   },
 
@@ -81,6 +85,7 @@ export default {
     const isPublished = (
       kb.holds(subject, ns.rdf('type'), questionairePredicates.questionnaire.quizType) ||
       kb.holds(subject, ns.rdf('type'), questionairePredicates.questionnaire.surveyType)
+      || kb.holds(subject, ns.rdf('type'), questionairePredicates.questionnaire.learningModuleType)
     ) &&
       kb.holds(subject, questionairePredicates.questionnaire.status, literal('Published'))
     const mainView = isPublished

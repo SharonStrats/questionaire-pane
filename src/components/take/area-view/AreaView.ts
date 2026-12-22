@@ -110,7 +110,9 @@ export default class QuestionairePaneTakeQuestionAreaView extends WebComponent {
       return
     }
 
-    this.questions = shuffleDifferent(questions)
+    this.questions = getQuestionnaireFormat(store, subject) === 'learning-module'
+      ? questions
+      : shuffleDifferent(questions)
     this.questionsLoading = false
     const isQuiz = getQuestionnaireFormat(store, subject) === 'quiz'
     if (isQuiz && questions.some((question) => question.typeUri === questionairePredicates.question.questionType.shortAnswer.value)) {
@@ -345,6 +347,13 @@ export default class QuestionairePaneTakeQuestionAreaView extends WebComponent {
             <div class="questionaire-pane-take-question-area-view-progress-track" aria-hidden="true">
               <span style="width: ${((this.activeQuestionIndex + 1) / questions.length) * 100}%"></span>
             </div>
+            ${activeQuestion.sectionInformation &&
+              (this.activeQuestionIndex === 0 ||
+                questions[this.activeQuestionIndex - 1]?.sectionUri !== activeQuestion.sectionUri) ? html`
+              <div class="questionaire-pane-take-question-area-view-section-information">
+                ${renderFormattedText(activeQuestion.sectionInformation)}
+              </div>
+            ` : ''}
           </div>
           ${image
             ? html`

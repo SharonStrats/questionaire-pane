@@ -14,6 +14,8 @@ export interface QuestionaireQuestionSummary {
   answers?: string[]
   leftItems?: string[]
   rightItems?: string[]
+  sectionUri?: string
+  sectionInformation?: string
 }
 
 export async function loadQuestionaireQuestionSummaries (store: LiveStore, subject: NamedNode): Promise<QuestionaireQuestionSummary[]> {
@@ -30,9 +32,26 @@ export async function loadQuestionaireQuestionSummaries (store: LiveStore, subje
     await fetcher.load(draftDoc)
   }
 
-  const questionStatements = publishedQuestionStatements.length > 0
+  let questionStatements = publishedQuestionStatements.length > 0
     ? publishedQuestionStatements
     : store.statementsMatching(draft, questionairePredicates.questionnaire.question, undefined, draftDoc)
+  const sectionStatements = store.statementsMatching(
+    publishedQuestionStatements.length > 0 ? subject : draft,
+    questionairePredicates.questionnaire.section,
+    undefined,
+    publishedQuestionStatements.length > 0 ? subject.doc() : draftDoc
+  )
+  if (sectionStatements.length) {
+    await Promise.all(sectionStatements
+      .filter(statement => statement.object.termType === 'NamedNode')
+      .map(statement => fetcher.load((statement.object as NamedNode).doc())))
+    const nested = sectionStatements.flatMap(section =>
+      section.object.termType === 'NamedNode'
+        ? store.statementsMatching(section.object as NamedNode, questionairePredicates.questionnaire.question, undefined, (section.object as NamedNode).doc())
+        : []
+    )
+    questionStatements = nested
+  }
   const questionSummaries = await Promise.all(
     questionStatements.map(async (statement) => {
       const question = statement.object as NamedNode
@@ -54,15 +73,25 @@ export async function loadQuestionaireQuestionSummaries (store: LiveStore, subje
         hint: readQuestionValue(store, question, 'hint'),
         answers: readQuestionValues(store, question, 'answer'),
         leftItems: readQuestionValues(store, question, 'leftItem'),
-        rightItems: readQuestionValues(store, question, 'rightItem')
+        rightItems: readQuestionValues(store, question, 'rightItem'),
+        sectionUri: store.any(question, questionairePredicates.question.isPartOf, undefined, question.doc())?.value,
+        sectionInformation: (() => {
+          const parent = store.any(question, questionairePredicates.question.isPartOf, undefined, question.doc())
+          return parent?.termType === 'NamedNode'
+            ? store.any(parent as NamedNode, questionairePredicates.questionnaire.information, undefined, (parent as NamedNode).doc())?.value
+            : undefined
+        })()
       }
     })
   )
 
-  return questionSummaries.sort((left, right) => left.question.uri.localeCompare(right.question.uri, undefined, { numeric: true, sensitivity: 'base' }))
+  return questionSummaries
 }
 
-export function getQuestionnaireFormat (store: LiveStore, subject: NamedNode): 'quiz' | 'survey' {
+export function getQuestionnaireFormat (store: LiveStore, subject: NamedNode): 'quiz' | 'survey' | 'learning-module' {
+  if (store.holds(subject, questionairePredicates.question.rdfType, questionairePredicates.questionnaire.learningModuleType)) {
+    return 'learning-module'
+  }
   if (store.holds(subject, questionairePredicates.question.rdfType, questionairePredicates.questionnaire.surveyType)) {
     return 'survey'
   }

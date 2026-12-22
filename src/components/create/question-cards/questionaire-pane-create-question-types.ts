@@ -20,7 +20,7 @@ export interface QuestionaireCreateQuestionTypeDefinition {
   accentClass: string
   qtiInteraction: 'choiceInteraction' | 'textEntryInteraction' | 'extendedTextInteraction' | 'gapMatchInteraction' | 'orderInteraction' | 'matchInteraction' | 'associateInteraction' | 'sliderInteraction'
   qtiSelectionMode?: 'single' | 'multiple'
-  availableIn?: Array<'quiz' | 'survey'>
+  availableIn?: Array<'quiz' | 'survey' | 'learning-module'>
 }
 
 export const questionaireCreateQuestionTypes: QuestionaireCreateQuestionTypeDefinition[] = [
@@ -70,7 +70,7 @@ export const questionaireCreateQuestionTypes: QuestionaireCreateQuestionTypeDefi
     questionTypeUri: quiz('FillInTheBlankQuestion').value,
     accentClass: 'question-type-card--pink',
     qtiInteraction: 'textEntryInteraction',
-    availableIn: ['quiz']
+    availableIn: ['quiz', 'learning-module']
   },
   {
     key: 'match',
@@ -119,9 +119,10 @@ export const questionaireCreateQuestionTypes: QuestionaireCreateQuestionTypeDefi
   },
 ]
 
-export function getQuestionaireCreateQuestionTypesForFormat (format: 'quiz' | 'survey') {
+export function getQuestionaireCreateQuestionTypesForFormat (format: 'quiz' | 'survey' | 'learning-module') {
+  const compatibleFormat = format === 'learning-module' ? 'quiz' : format
   return questionaireCreateQuestionTypes.filter((questionType) =>
-    !questionType.availableIn || questionType.availableIn.includes(format)
+    !questionType.availableIn || questionType.availableIn.includes(compatibleFormat)
   )
 }
 

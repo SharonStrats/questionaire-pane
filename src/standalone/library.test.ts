@@ -5,6 +5,7 @@ import {
   crawlQuestionnaireContainers,
   discoverInboxSharedQuestionnaires,
   discoverInboxSharedStudyDecks,
+  discoverInboxQuestionnaireAccessRequests,
   discoverSharedQuestionnaires,
   loadStoredQuestionnaireUris,
   loadStoredStudyDeckUris,
@@ -27,6 +28,7 @@ import { questionairePredicates } from '../service/predicates'
 const solid = (name: string) => sym(`http://www.w3.org/ns/solid/terms#${name}`)
 const rdf = Namespace('http://www.w3.org/1999/02/22-rdf-syntax-ns#')
 const ldp = Namespace('http://www.w3.org/ns/ldp#')
+const dct = Namespace('http://purl.org/dc/terms/')
 const quiz = Namespace('https://sharonstrats.github.io/solidnext-vocab/vocab/quiz#')
 
 describe('questionnaire access targets', () => {
@@ -41,6 +43,45 @@ describe('questionnaire access targets', () => {
 })
 
 describe('type-index questionnaire registrations', () => {
+  it('discovers access requests concurrently and ignores an unavailable notification', async () => {
+    const store = graph() as any
+    const me = sym('https://recipient.example/profile/card#me')
+    const inbox = sym('https://recipient.example/inbox/')
+    const good = sym('https://recipient.example/inbox/access-good')
+    const unavailable = sym('https://recipient.example/inbox/access-unavailable')
+    const requester = sym('https://requester.example/profile/card#me')
+    store.add(me, ldp('inbox'), inbox, me.doc())
+    store.add(inbox, ldp('contains'), good, inbox.doc())
+    store.add(inbox, ldp('contains'), unavailable, inbox.doc())
+    store.add(good, rdf('type'), quiz('QuestionnaireAccessRequest'), good.doc())
+    store.add(good, quiz('requestedBy'), requester, good.doc())
+    store.add(good, quiz('resourceKey'), literal('science'), good.doc())
+    store.add(good, dct('created'), literal('2026-01-02T00:00:00Z'), good.doc())
+    let releaseGood!: () => void
+    const goodLoad = new Promise<void>(resolve => { releaseGood = resolve })
+    const loadedNotifications: string[] = []
+    store.fetcher = {
+      load: vi.fn(async (resource: { uri: string }) => {
+        if (resource.uri === unavailable.doc().uri) throw new Error('unavailable')
+        if (resource.uri === good.doc().uri) {
+          loadedNotifications.push(resource.uri)
+          await goodLoad
+        }
+      })
+    }
+
+    const result = discoverInboxQuestionnaireAccessRequests(store, me)
+    await vi.waitFor(() => expect(loadedNotifications).toContain(good.doc().uri))
+    releaseGood()
+
+    await expect(result).resolves.toEqual([expect.objectContaining({
+      uri: good.uri,
+      requesterWebId: requester.uri,
+      resourceKey: 'science'
+    })])
+    expect(loadedNotifications).toHaveLength(1)
+  })
+
   it('force-refreshes each inbox document once so acknowledgements are current', async () => {
     const store = graph() as any
     const me = sym('https://pod.example/profile/card#me')

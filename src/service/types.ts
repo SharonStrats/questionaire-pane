@@ -5,13 +5,14 @@ export interface QuestionaireStructureOptions {
   title: string
   author?: NamedNode | null
   created?: Date
-  format?: 'quiz' | 'survey'
+  format?: 'quiz' | 'survey' | 'learning-module'
 }
 
 export interface QuestionaireStructureResult {
   index: NamedNode
   draft: NamedNode
   draftQuestions: NamedNode
+  draftSections?: NamedNode
 }
 
 export interface QuestionaireQuestionOptions {
@@ -21,6 +22,7 @@ export interface QuestionaireQuestionOptions {
   created?: Date
   questionPredicateUri?: string
   questionTypeUri?: string
+  sectionUri?: string
   image?: string
   importProvenance?: {
     sourceDocumentUri: string

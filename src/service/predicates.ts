@@ -21,6 +21,10 @@ export const questionairePredicates = {
     // schema:Quiz is the resource type; status distinguishes draft from published.
     quizType: schema('Quiz'),
     surveyType: quiz('Survey'),
+    learningModuleType: quiz('LearningModule'),
+    section: quiz('section'),
+    sectionClass: quiz('LearningSection'),
+    information: quiz('information'),
     status: schema('creativeWorkStatus'),
     // DCMI Terms dct:modified and dct:hasVersion: publication metadata.
     modified: dct('modified'),
@@ -60,6 +64,7 @@ export const questionairePredicates = {
     matchPair: quiz('matchPair'),
     responsePart: quiz('responsePart'),
     responseKind: quiz('responseKind'),
+    anyAnswer: quiz('anyAnswer'),
     shortTextResponse: quiz('ShortTextResponse'),
     longTextResponse: quiz('LongTextResponse'),
     // DCMI Terms: resource creation, identity, composition, and containment.

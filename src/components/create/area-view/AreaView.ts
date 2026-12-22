@@ -6,9 +6,13 @@ import styles from './AreaView.styles.css'
 import { questionaireContext, type QuestionaireContext } from '../../../context'
 import { createQuestionaireLogic } from '../../../service/questionaireLogic'
 import { loadQuestionaireQuestionSummaries, getQuestionnaireFormat, type QuestionaireQuestionSummary } from '../../../service/questionQueries'
+import { questionairePredicates } from '../../../service/predicates'
+import { sym, type NamedNode } from 'rdflib'
 import '../sidebar/Sidebar'
+import '../learning-module-sidebar/LearningModuleSidebar'
+import type { LearningModuleSectionSummary } from '../learning-module-sidebar/LearningModuleSidebar'
+import '../learning-module-passage-setup/LearningModulePassageSetup'
 import '../question-cards/dispatcher/Dispatcher'
-import { questionaireCreateQuestionTypes } from '../question-cards/questionaire-pane-create-question-types'
 import { scrollQuestionEditorToTop } from './questionEditorNavigation'
 
 @customElement('questionaire-pane-create-question-area-view')
@@ -33,11 +37,30 @@ export default class QuestionairePaneCreateQuestionAreaView extends WebComponent
   @state()
   private accessor questionsLoading = false
 
+  @state()
+  private accessor sections: NamedNode[] = []
+
+  @state()
+  private accessor selectedSectionUri: string | null = null
+
+  @state()
+  private accessor newSectionInformation = ''
+  private accessor newSectionTitle = ''
+
+  @state()
+  private accessor addingPassage = false
+
+  @state()
+  private accessor editingPassageUri: string | null = null
+
   private questionsRefreshToken = 0
   private questionsKey = ''
 
   @property({ attribute: false })
   accessor selectedQuestionTypeUri: string | null = null
+
+  @property({ type: Number })
+  accessor questionAreaRefreshToken = 0
 
   private getBaseUrl () {
     const questionaire = this.questionaire ?? { subject: null }
@@ -63,7 +86,7 @@ export default class QuestionairePaneCreateQuestionAreaView extends WebComponent
       return
     }
 
-    const nextKey = subject.doc().uri
+    const nextKey = `${subject.doc().uri}:${getQuestionnaireFormat(store, subject)}:${this.questionAreaRefreshToken}`
     if (nextKey !== this.questionsKey) {
       this.questionsKey = nextKey
       void this.refreshQuestions()
@@ -96,6 +119,14 @@ export default class QuestionairePaneCreateQuestionAreaView extends WebComponent
     }
 
     this.questions = questions
+    const draft = sym(`${this.getBaseUrl() ?? ''}draft.ttl`)
+    const nextSections = getQuestionnaireFormat(store, subject) === 'learning-module'
+      ? store.each(draft, questionairePredicates.questionnaire.section, undefined, draft.doc()) as NamedNode[]
+      : []
+    this.sections = nextSections
+    if (!this.selectedSectionUri || !nextSections.some((section) => section.value === this.selectedSectionUri)) {
+      this.selectedSectionUri = nextSections[0]?.value ?? null
+    }
     this.questionsLoading = false
 
     if (questions.length === 0) {
@@ -134,10 +165,21 @@ export default class QuestionairePaneCreateQuestionAreaView extends WebComponent
     await this.updateComplete
 
     const questionaireLogic = createQuestionaireLogic(store)
+    const subject = questionaire.subject
+    if (!subject) {
+      return
+    }
+    const format = getQuestionnaireFormat(store, subject)
+    if (format === 'learning-module' && !this.selectedSectionUri) {
+      const section = await questionaireLogic.addLearningSection({ baseUrl })
+      this.selectedSectionUri = section.section.value
+      await this.refreshQuestions()
+    }
     const result = await questionaireLogic.addQuestionToQuestionnaire({
       baseUrl,
       title,
-      questionTypeUri
+      questionTypeUri,
+      sectionUri: this.selectedSectionUri ?? undefined
     })
     this.activeQuestionUri = result.question.uri
     this.activeQuestionTypeUri = questionTypeUri
@@ -152,7 +194,7 @@ export default class QuestionairePaneCreateQuestionAreaView extends WebComponent
   }
 
   private async handleSidebarAddQuestion (event: CustomEvent<{ questionTypeUri?: string }>) {
-    const questionTypeUri = event.detail.questionTypeUri ?? questionaireCreateQuestionTypes[0]?.questionTypeUri
+    const questionTypeUri = event.detail.questionTypeUri
     if (!questionTypeUri) {
       return
     }
@@ -194,6 +236,48 @@ export default class QuestionairePaneCreateQuestionAreaView extends WebComponent
     this.editorDismissed = true
   }
 
+  private async addSection (title = '', information = '') {
+    const store = this.questionaire?.store
+    const baseUrl = this.getBaseUrl()
+    if (!store || !baseUrl) return
+    const result = await createQuestionaireLogic(store).addLearningSection({ baseUrl, title, information })
+    this.selectedSectionUri = result.section.value
+    this.newSectionTitle = ''
+    this.newSectionInformation = ''
+    this.addingPassage = false
+    this.editingPassageUri = null
+    await this.refreshQuestions()
+  }
+
+  private startAddingPassage () {
+    this.editingPassageUri = null
+    this.newSectionTitle = ''
+    this.newSectionInformation = ''
+    this.addingPassage = true
+  }
+
+  private editPassage (sectionUri: string) {
+    const store = this.questionaire?.store
+    const section = this.sections.find(candidate => candidate.value === sectionUri)
+    if (!store || !section) return
+    this.selectedSectionUri = sectionUri
+    this.newSectionTitle = store.any(section, questionairePredicates.questionnaire.title, undefined, section.doc())?.value ?? ''
+    this.newSectionInformation = store.any(section, questionairePredicates.questionnaire.information, undefined, section.doc())?.value ?? ''
+    this.editingPassageUri = sectionUri
+    this.addingPassage = false
+  }
+
+  private async updatePassage (title: string, information: string) {
+    const store = this.questionaire?.store
+    const section = this.sections.find(candidate => candidate.value === this.editingPassageUri)
+    if (!store || !section) return
+    await createQuestionaireLogic(store).updateLearningSection({ section, title, information })
+    this.newSectionTitle = ''
+    this.newSectionInformation = ''
+    this.editingPassageUri = null
+    await this.refreshQuestions()
+  }
+
   render() {
     const questions = this.questions
     const activeQuestion = this.editorDismissed
@@ -202,39 +286,96 @@ export default class QuestionairePaneCreateQuestionAreaView extends WebComponent
     const format = this.questionaire?.store && this.questionaire.subject
       ? getQuestionnaireFormat(this.questionaire.store, this.questionaire.subject)
       : 'quiz'
+    const store = this.questionaire?.store
+    const showLearningSetup = format === 'learning-module' &&
+      this.sections.length === 0 &&
+      this.questions.length === 0 &&
+      !this.activeQuestionUri
+    const showLearningPassageEditor = format === 'learning-module' && (showLearningSetup || this.addingPassage || this.editingPassageUri !== null)
+    const learningSections: LearningModuleSectionSummary[] = store && format === 'learning-module'
+      ? this.sections.map(section => ({
+          uri: section.value,
+          title: store.any(section, questionairePredicates.questionnaire.title, undefined, section.doc())?.value ?? '',
+          information: store.any(section, questionairePredicates.questionnaire.information, undefined, section.doc())?.value ?? ''
+        }))
+      : []
+    const learningSidebar = html`
+      <questionaire-pane-create-learning-module-sidebar
+        .questions=${showLearningSetup ? [] : questions}
+        .sections=${learningSections}
+        .selectedQuestionUri=${activeQuestion?.question.uri ?? null}
+        @questionaire-question-selected=${this.handleSidebarSelection}
+        @questionaire-add-question=${(event: CustomEvent<{ questionTypeUri?: string }>) => { void this.handleSidebarAddQuestion(event) }}
+        @questionaire-learning-passage-add=${this.startAddingPassage}
+        @questionaire-learning-passage-selected=${(event: CustomEvent<{ sectionUri: string }>) => {
+          this.editPassage(event.detail.sectionUri)
+        }}
+      ></questionaire-pane-create-learning-module-sidebar>
+    `
 
     return html`
       <div class="questionaire-pane-create-question-area-view">
-        <questionaire-pane-create-sidebar
-          .questions=${questions}
-          .format=${format}
-          .selectedQuestionUri=${activeQuestion?.question.uri ?? null}
-          @questionaire-question-selected=${this.handleSidebarSelection}
-          @questionaire-add-question=${(event: CustomEvent<{ questionTypeUri?: string }>) => { void this.handleSidebarAddQuestion(event) }}
-        ></questionaire-pane-create-sidebar>
-        <div class="questionaire-pane-create-question-area-view-editor">
-          <div class="questionaire-pane-create-question-area-view-editor-card">
-            ${this.questionsLoading && questions.length === 0
-              ? html`
-                  <div class="questionaire-pane-create-question-area-view-loading" role="status">
-                    <span class="questionaire-pane-create-question-area-view-spinner" aria-hidden="true"></span>
-                    <span>Loading questions…</span>
-                  </div>
-                `
-              : activeQuestion
-              ? html`
-                  <questionaire-pane-create-question-dispatcher
-                    .question=${activeQuestion.question}
-                    .questionTypeUri=${this.activeQuestionTypeUri ?? activeQuestion.typeUri ?? null}
-                    @questionaire-question-updated=${this.handleQuestionUpdated}
-                    @questionaire-question-deleted=${this.handleQuestionDeleted}
-                    @questionaire-question-saved=${this.handleQuestionSaved}
-                    @questionaire-question-cancelled=${this.handleQuestionCancelled}
-                  ></questionaire-pane-create-question-dispatcher>
-                `
-              : html``}
+        ${showLearningPassageEditor
+          ? html`
+              ${learningSidebar}
+              <questionaire-pane-create-learning-module-passage-setup
+                .title=${this.newSectionTitle}
+                .information=${this.newSectionInformation}
+                .heading=${showLearningSetup ? 'Start with your first passage' : this.editingPassageUri ? 'Edit passage' : 'Add another passage'}
+                .submitLabel=${showLearningSetup ? 'Create first question set' : this.editingPassageUri ? 'Save changes' : 'Save passage'}
+                @questionaire-learning-passage-title-changed=${(event: CustomEvent<{ title: string }>) => {
+                  this.newSectionTitle = event.detail.title
+                }}
+                @questionaire-learning-passage-changed=${(event: CustomEvent<{ information: string }>) => {
+                  this.newSectionInformation = event.detail.information
+                }}
+                @questionaire-learning-passage-submitted=${(event: CustomEvent<{ title: string, information: string }>) => {
+                  if (this.editingPassageUri) {
+                    void this.updatePassage(event.detail.title, event.detail.information)
+                  } else {
+                    void this.addSection(event.detail.title, event.detail.information)
+                  }
+                }}
+              ></questionaire-pane-create-learning-module-passage-setup>
+            `
+          : format === 'learning-module'
+          ? html`
+              ${learningSidebar}
+            `
+          : html`
+              <questionaire-pane-create-sidebar
+                .questions=${questions}
+                .format=${format}
+                .selectedQuestionUri=${activeQuestion?.question.uri ?? null}
+                @questionaire-question-selected=${this.handleSidebarSelection}
+                @questionaire-add-question=${(event: CustomEvent<{ questionTypeUri?: string }>) => { void this.handleSidebarAddQuestion(event) }}
+              ></questionaire-pane-create-sidebar>
+            `}
+        ${showLearningPassageEditor ? '' : html`
+          <div class="questionaire-pane-create-question-area-view-editor">
+            <div class="questionaire-pane-create-question-area-view-editor-card">
+              ${this.questionsLoading && questions.length === 0
+                ? html`
+                    <div class="questionaire-pane-create-question-area-view-loading" role="status">
+                      <span class="questionaire-pane-create-question-area-view-spinner" aria-hidden="true"></span>
+                      <span>Loading questions…</span>
+                    </div>
+                  `
+                : activeQuestion
+                ? html`
+                    <questionaire-pane-create-question-dispatcher
+                      .question=${activeQuestion.question}
+                      .questionTypeUri=${this.activeQuestionTypeUri ?? activeQuestion.typeUri ?? null}
+                      @questionaire-question-updated=${this.handleQuestionUpdated}
+                      @questionaire-question-deleted=${this.handleQuestionDeleted}
+                      @questionaire-question-saved=${this.handleQuestionSaved}
+                      @questionaire-question-cancelled=${this.handleQuestionCancelled}
+                    ></questionaire-pane-create-question-dispatcher>
+                  `
+                : html``}
+            </div>
           </div>
-        </div>
+        `}
       </div>
     `
   }

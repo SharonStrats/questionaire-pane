@@ -45,6 +45,9 @@ export default class QuestionairePaneCreateMainView extends WebComponent {
   private accessor starterQuestionTypeUri: string | null = null
 
   @state()
+  private accessor questionAreaRefreshToken = 0
+
+  @state()
   private accessor questionListStatus: 'loading' | 'empty' | 'populated' = 'loading'
 
   @state()
@@ -150,6 +153,10 @@ export default class QuestionairePaneCreateMainView extends WebComponent {
     this.starterQuestionTypeUri = event?.detail.questionTypeUri ?? null
     this.showQuestionArea = true
     this.questionListStatus = 'populated'
+  }
+
+  private handleFormatChanged () {
+    this.questionAreaRefreshToken++
   }
 
   private async openPreview (selectedVersion?: NamedNode) {
@@ -446,6 +453,7 @@ export default class QuestionairePaneCreateMainView extends WebComponent {
               <questionaire-pane-create-header
                 @questionaire-preview-requested=${(event: CustomEvent<{ published?: NamedNode }>) => { void this.openPreview(event.detail?.published) }}
                 @questionaire-document-import-requested=${(event: Event) => { void this.openImportDialog(event) }}
+                @questionaire-format-changed=${this.handleFormatChanged}
               ></questionaire-pane-create-header>
               <questionaire-pane-create-content-view>
                 ${showStarter
@@ -458,6 +466,7 @@ export default class QuestionairePaneCreateMainView extends WebComponent {
                   ? html`
                       <questionaire-pane-create-question-area-view
                         .selectedQuestionTypeUri=${this.starterQuestionTypeUri}
+                        .questionAreaRefreshToken=${this.questionAreaRefreshToken}
                       ></questionaire-pane-create-question-area-view>
                     `
                   : html``}
