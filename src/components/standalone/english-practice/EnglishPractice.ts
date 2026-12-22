@@ -1,5 +1,5 @@
 import { html, nothing } from 'lit'
-import { customElement, WebComponent } from 'solid-ui'
+import { customElement, showDialog, WebComponent } from 'solid-ui'
 import 'solid-ui/components/combobox'
 import 'solid-ui/components/combobox-option'
 import { property, state } from 'lit/decorators.js'
@@ -7,11 +7,16 @@ import type { LiveStore, NamedNode } from 'rdflib'
 import styles from './EnglishPractice.styles.css'
 import { englishParagraphPrompts } from '../../../data/englishParagraphPrompts'
 import { englishEssayPrompts } from '../../../data/englishEssayPrompts'
+import {
+  animalFarmParagraphPrompts,
+  animalFarmParagraphStructureCriterion
+} from '../../../data/englishAnimalFarmParagraphPrompts'
 import { englishReadingTexts, loadEnglishReadingText, type EnglishReadingText } from '../../../data/englishReadingTexts'
 import { EssayFeedbackClient, type EssayFeedback } from '../../../service/essayFeedbackClient'
 import { EnglishPromptGenerationClient, type GeneratedEnglishPrompt } from '../../../service/englishPromptGenerationClient'
 import { recordWorkspaceCatalogChange } from '../../../service/workspaceCatalog'
 import {
+  englishPracticeDraftResource,
   loadEnglishPracticeAttempts,
   loadEnglishPracticeDraft,
   loadEnglishPracticeDrafts,
@@ -22,6 +27,7 @@ import {
   type EnglishPracticeDraft,
   type EnglishPracticeType
 } from '../../../service/englishPracticePersistence'
+import QuestionaireTrackerAddDialog from '../questionaire-tracker/QuestionaireTrackerAddDialog'
 
 import '~icons/lucide/book-open'
 import '~icons/lucide/sparkles'
@@ -29,6 +35,7 @@ import '~icons/lucide/star'
 import '~icons/lucide/lightbulb'
 import '~icons/lucide/pen-line'
 import '~icons/lucide/arrow-right'
+import '~icons/lucide/calendar-plus'
 
 const customEssayPromptId = 'custom'
 const customParagraphPromptId = 'custom-paragraph'
@@ -42,6 +49,7 @@ type PracticePrompt = {
   suggestedMinutes: string
   requiresSourceText: boolean
   readingId?: 'the-open-window' | 'the-telltale-heart'
+  theme?: string
 }
 
 @customElement('questionaire-english-practice')
@@ -195,6 +203,9 @@ export default class EnglishPractice extends WebComponent {
   }
 
   private get prompts (): PracticePrompt[] {
+    if (this.sourceFocus === 'animal-farm' && this.practiceType === 'paragraph') {
+      return [...animalFarmParagraphPrompts, ...this.generatedPrompts]
+    }
     if (this.sourceFocus === 'animal-farm' && this.generatedPrompts.length) return this.generatedPrompts
     return this.practiceType === 'paragraph' ? englishParagraphPrompts : englishEssayPrompts
   }
@@ -221,7 +232,16 @@ export default class EnglishPractice extends WebComponent {
         requiresSourceText: false
       }
     }
-    return this.prompts.find(prompt => prompt.id === this.selectedPromptId) ?? this.prompts[0]
+    return this.prompts.find(prompt => prompt.id === this.selectedPromptId) ??
+      (this.practiceType === 'paragraph'
+        ? animalFarmParagraphPrompts.find(prompt => prompt.id === this.selectedPromptId)
+        : undefined) ??
+      this.prompts[0]
+  }
+
+  private get isAnimalFarmParagraph (): boolean {
+    return this.practiceType === 'paragraph' &&
+      (this.sourceFocus === 'animal-farm' || this.selectedPrompt.category === 'Animal Farm')
   }
 
   private get selectedPromptCategory (): string {
@@ -252,6 +272,10 @@ export default class EnglishPractice extends WebComponent {
     if (value === 'animal-farm' && this.grade === 10) {
       this.sourceFocus = 'animal-farm'
       this.generatedPrompts = []
+      if (this.practiceType === 'paragraph') {
+        await this.changePrompt(animalFarmParagraphPrompts[0].id)
+        return
+      }
       await this.generateAnimalFarmPrompts()
     }
   }
@@ -568,6 +592,18 @@ export default class EnglishPractice extends WebComponent {
   }
 
   private async chooseDifferentPrompt (): Promise<void> {
+    if (this.sourceFocus === 'animal-farm' && this.practiceType === 'paragraph') {
+      // Cycle the curated questions first; after the last one, ask the AI for more.
+      const prompts = this.prompts
+      const currentIndex = prompts.findIndex(prompt => prompt.id === this.selectedPromptId)
+      if (currentIndex === prompts.length - 1 && this.endpoint) {
+        await this.generateAnimalFarmPrompts()
+        return
+      }
+      const nextPrompt = prompts[(currentIndex + 1) % prompts.length]
+      if (nextPrompt) await this.changePrompt(nextPrompt.id)
+      return
+    }
     if (this.sourceFocus === 'animal-farm') {
       if (!this.generatedPrompts.length) {
         await this.generateAnimalFarmPrompts()
@@ -613,7 +649,9 @@ export default class EnglishPractice extends WebComponent {
           ]
         : [
             { criterion: 'Ideas and content: relevant, clear and sufficiently developed ideas', points: 5 },
-            { criterion: 'Structure: logical organisation appropriate to the requested writing format', points: 5 },
+            this.isAnimalFarmParagraph
+              ? { criterion: animalFarmParagraphStructureCriterion, points: 5 }
+              : { criterion: 'Structure: logical organisation appropriate to the requested writing format', points: 5 },
             { criterion: 'Evidence and examples: relevant support that is specific and explained', points: 5 },
             { criterion: 'Vocabulary: appropriate, precise and varied language', points: 5 },
             { criterion: 'Sentence construction: clear, effective and appropriately varied sentences', points: 5 },
@@ -625,7 +663,8 @@ export default class EnglishPractice extends WebComponent {
         assignment: [
           `Grade/Year level: ${this.grade}`,
           `Writing format: ${this.practiceType}`,
-          `Source focus: ${this.sourceFocus === 'animal-farm' ? 'Animal Farm (Grade 10)' : 'Generic'}`,
+          `Source focus: ${this.sourceFocus === 'animal-farm' || this.isAnimalFarmParagraph ? 'Animal Farm (Grade 10)' : 'Generic'}`,
+          ...(this.selectedPrompt.theme ? [`Theme: ${this.selectedPrompt.theme}`] : []),
           `Expected length: ${this.selectedPrompt.suggestedWordRange}`,
           `Task: ${this.selectedPrompt.prompt}`,
           ...(sourceText && this.selectedReading
@@ -798,8 +837,30 @@ export default class EnglishPractice extends WebComponent {
   }
 
   private promptForDraft (draft: EnglishPracticeDraft): string {
-    const prompts = draft.practiceType === 'paragraph' ? englishParagraphPrompts : englishEssayPrompts
+    const prompts: PracticePrompt[] = draft.practiceType === 'paragraph'
+      ? [...englishParagraphPrompts, ...animalFarmParagraphPrompts]
+      : englishEssayPrompts
     return prompts.find(prompt => prompt.id === draft.promptId)?.prompt ?? 'Saved writing draft'
+  }
+
+  private assignToTracker (): void {
+    if (!this.store || !this.user || !this.workspaceUrl) {
+      this.error = 'Sign in to assign English practice to your study tracker.'
+      return
+    }
+    const prompt = this.selectedPrompt.prompt.trim()
+    const label = this.practiceType === 'essay' ? 'essay' : 'paragraph'
+    showDialog(QuestionaireTrackerAddDialog, {
+      props: {
+        store: this.store,
+        user: this.user,
+        activityLabel: `English ${label}`,
+        activityTitle: prompt,
+        activityResource: englishPracticeDraftResource(
+          this.workspaceUrl, this.practiceType, this.selectedPromptId
+        )
+      }
+    })
   }
 
   private renderReadingPromptCard () {
@@ -913,6 +974,11 @@ export default class EnglishPractice extends WebComponent {
           <button type="button" class="english-practice-history-button english-paragraph-history-button"
             ?disabled=${this.loadingDrafts} @click=${this.showSavedDrafts}>
             ${this.loadingDrafts ? 'Loading drafts…' : `Saved drafts${this.drafts.length ? ` (${this.drafts.length})` : ''}`}
+          </button>
+          <button type="button" class="english-practice-history-button english-paragraph-history-button"
+            ?disabled=${this.loading || this.loadingDraft} @click=${this.assignToTracker}>
+            <icon-lucide-calendar-plus aria-hidden="true"></icon-lucide-calendar-plus>
+            Assign to study tracker
           </button>
         </aside>
 

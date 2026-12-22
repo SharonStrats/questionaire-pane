@@ -25,7 +25,8 @@ vi.mock('../../../service/englishPracticePersistence', () => ({
   loadEnglishPracticeAttempts: mocks.loadAttempts,
   saveEnglishPracticeDraft: mocks.saveDraft,
   deleteEnglishPracticeDraft: mocks.deleteDraft,
-  saveEnglishPracticeAttempt: mocks.saveAttempt
+  saveEnglishPracticeAttempt: mocks.saveAttempt,
+  englishPracticeDraftResource: vi.fn(() => sym('https://pod.example/workspace/english-practice/drafts/paragraph-persuasion-1.ttl'))
 }))
 
 vi.mock('../../../service/essayFeedbackClient', () => ({
@@ -51,6 +52,8 @@ describe('English practice submission', () => {
     document.body.append(element)
 
     await vi.waitFor(() => expect(element.shadowRoot?.querySelector('textarea')?.disabled).toBe(false))
+    expect(Array.from(element.shadowRoot!.querySelectorAll('button'))
+      .find(button => button.textContent?.includes('Assign to study tracker'))).not.toBeUndefined()
     const ownQuestionButton = Array.from(element.shadowRoot!.querySelectorAll<HTMLButtonElement>('.english-paragraph-prompt-button'))
       .find(button => button.textContent?.includes('Use your own question'))!
     ownQuestionButton.click()
@@ -255,6 +258,45 @@ describe('English practice submission', () => {
     await vi.waitFor(() => expect(element.shadowRoot?.querySelector('.paragraph-feedback-rubric')).not.toBeNull())
     expect(element.shadowRoot!.querySelector('#paragraph-feedback-heading')?.textContent).toBe('Your essay feedback')
     expect(element.shadowRoot!.textContent).toContain('Ideas and content')
+  })
+
+  it('offers curated Animal Farm paragraph questions and evaluates them with the strong-paragraph structure', async () => {
+    mocks.saveDraft.mockResolvedValue(undefined)
+    mocks.saveAttempt.mockImplementation(async (_store, _user, _workspace, attempt) => attempt)
+    mocks.assess.mockResolvedValue({
+      overallFeedback: 'Clear point.', strengths: [], areasToImprove: [], paragraphFeedback: [], needsReview: false
+    })
+
+    const element = document.createElement('questionaire-english-practice') as EnglishPractice
+    element.endpoint = 'https://service.example'
+    element.store = {} as LiveStore
+    element.user = sym('https://pod.example/profile#me')
+    element.workspaceUrl = 'https://pod.example/workspace/'
+    document.body.append(element)
+    await vi.waitFor(() => expect(element.shadowRoot?.querySelector('textarea')?.disabled).toBe(false))
+
+    const root = element.shadowRoot!
+    const grade = root.querySelector<HTMLSelectElement>('select[aria-label="Grade"]')!
+    grade.value = '10'
+    grade.dispatchEvent(new Event('change'))
+    await element.updateComplete
+    const source = root.querySelector<HTMLSelectElement>('select[aria-label="Question source"]')!
+    source.value = 'animal-farm'
+    source.dispatchEvent(new Event('change'))
+    await vi.waitFor(() => expect(root.querySelector('h1')?.textContent)
+      .toBe('How does Orwell show that a lack of education makes the animals vulnerable to manipulation?'))
+
+    const textarea = root.querySelector<HTMLTextAreaElement>('.english-paragraph-response-field textarea')!
+    textarea.value = 'Orwell shows the animals cannot read the commandments.'
+    textarea.dispatchEvent(new Event('input'))
+    await element.updateComplete
+    root.querySelector<HTMLButtonElement>('.english-paragraph-submit')!.click()
+
+    await vi.waitFor(() => expect(mocks.assess).toHaveBeenCalled())
+    const request = mocks.assess.mock.calls[0][0]
+    expect(request.assignment).toContain('Theme: Failure of intellect')
+    expect(request.rubric.map((item: { criterion: string }) => item.criterion))
+      .toContainEqual(expect.stringMatching(/^Paragraph structure \(Point, Evidence, Explanation, Analysis, Link\):/))
   })
 
   it.each(['paragraph', 'essay'] as const)('shows the submitted %s in feedback and saved history', async practiceType => {

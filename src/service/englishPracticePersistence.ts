@@ -151,6 +151,13 @@ function practicePaths (workspaceUrl: string, practiceType: EnglishPracticeType,
   }
 }
 
+/** Stable Pod resource used as the tracker relation for a prompt or its draft. */
+export function englishPracticeDraftResource (
+  workspaceUrl: string, practiceType: EnglishPracticeType, promptId: string
+): NamedNode {
+  return practicePaths(workspaceUrl, practiceType, promptId).draft
+}
+
 export async function loadEnglishPracticeDraft (
   store: LiveStore,
   user: NamedNode,

@@ -87,6 +87,10 @@ paragraph** to read the submitted response alongside its question. This also
 works when reviewing a saved attempt.
 Both editors also save drafts automatically and provide **Save for later**.
 Open **Saved drafts** to retrieve a paragraph or essay and continue writing it.
+Use **Assign to study tracker** to add the current English prompt to your own
+study list with a due day. The task links to its English draft resource and
+uses the same Pod-backed tracker as quiz tasks. Assignment to another person
+is not supported by the current tracker architecture.
 
 ## Personal study sessions
 
