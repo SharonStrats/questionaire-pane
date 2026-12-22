@@ -1,6 +1,5 @@
 import { sym, type LiveStore, type NamedNode } from 'rdflib'
-import { QuestionnaireDisplay } from 'solid-modules'
-import { createQuestionnaireDataApi } from 'solid-modules'
+import { QuestionnaireDisplay, QuestionnaireEntry, createQuestionnaireDataApi } from 'solid-modules'
 
 const sampleQuestionnaire = {
   uri: sym('https://example.test/questionnaire#this'),
@@ -28,9 +27,21 @@ export async function renderSolidModulesExperiment (
   heading.textContent = 'solid-modules integration experiment'
   app.appendChild(heading)
 
-  const display = new QuestionnaireDisplay()
-  display.questionnaire = subject
+  const questionnaire = subject
     ? await createQuestionnaireDataApi(store).read(subject)
     : sampleQuestionnaire
+
+  const createHeading = document.createElement('h1')
+  createHeading.textContent = 'Create with solid-modules'
+  app.appendChild(createHeading)
+  const entry = new QuestionnaireEntry()
+  entry.questionnaire = questionnaire
+  app.appendChild(entry)
+
+  const takeHeading = document.createElement('h1')
+  takeHeading.textContent = 'Take with solid-modules'
+  app.appendChild(takeHeading)
+  const display = new QuestionnaireDisplay()
+  display.questionnaire = questionnaire
   app.appendChild(display)
 }
