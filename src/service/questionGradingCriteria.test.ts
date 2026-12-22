@@ -69,13 +69,14 @@ describe('weighted grading criteria persistence', () => {
     expect(update).not.toHaveBeenCalled()
   })
 
-  it('stores accepted answers and criteria per Fill in the Blank explanation and clears them when switched back', async () => {
+  it('stores accepted answers and criteria for each Fill in the Blank response kind', async () => {
     const store = graph() as LiveStore
     const update = vi.fn(async (deleted: Statement[], inserted: Statement[]) => {
       store.removeStatements(deleted)
       inserted.forEach(statement => {
         store.add(statement.subject, statement.predicate, statement.object, statement.why)
       })
+
     })
     Object.defineProperty(store, 'fetcher', { value: { load: vi.fn().mockResolvedValue(undefined) } })
     Object.defineProperty(store, 'updater', { value: { update } })
@@ -87,7 +88,7 @@ describe('weighted grading criteria persistence', () => {
       answers: ['Paris', 'Light energy'],
       responseKinds: ['short-text', 'long-text'],
       responsePartDetails: [
-        { answers: ['ignored'], criteria: [] },
+        { answers: ['Paris', 'City of light'], criteria: [] },
         {
           answers: ['Light energy', 'Energy from the sun'],
           criteria: [{ criterion: 'mentions chlorophyll', points: 2 }]
@@ -97,7 +98,7 @@ describe('weighted grading criteria persistence', () => {
 
     expect(readQuestionResponseKinds(store, question)).toEqual(['short-text', 'long-text'])
     expect(readQuestionResponsePartDetails(store, question)).toEqual([
-      { answers: [], criteria: [] },
+      { answers: ['Paris', 'City of light'], criteria: [] },
       {
         answers: ['Light energy', 'Energy from the sun'],
         criteria: [{ criterion: 'mentions chlorophyll', points: 2 }]
@@ -116,5 +117,23 @@ describe('weighted grading criteria persistence', () => {
     ])
     expect(store.statementsMatching(undefined, questionairePredicates.question.criterionText, undefined, question.doc()))
       .toHaveLength(0)
+  })
+
+  it('persists and clears the explicit any-answer setting', async () => {
+    const store = graph() as LiveStore
+    const update = vi.fn(async (deleted: Statement[], inserted: Statement[]) => {
+      store.removeStatements(deleted)
+      inserted.forEach(statement => store.add(statement.subject, statement.predicate, statement.object, statement.why))
+    })
+    Object.defineProperty(store, 'fetcher', { value: { load: vi.fn().mockResolvedValue(undefined) } })
+    Object.defineProperty(store, 'updater', { value: { update } })
+    const question = sym('https://pod.example/questions/q-any.ttl#this')
+    const mutations = createQuestionaireMutations(store)
+
+    await mutations.updateQuestionAnswers({ question, answers: ['ignored'], anyAnswer: true })
+    expect(store.any(question, questionairePredicates.question.anyAnswer, undefined, question.doc())?.value).toBe('true')
+
+    await mutations.updateQuestionAnswers({ question, answers: ['ignored'], anyAnswer: false })
+    expect(store.any(question, questionairePredicates.question.anyAnswer, undefined, question.doc())).toBeNull()
   })
 })

@@ -76,7 +76,8 @@ export default class QuestionairePaneTakeFinalScreen extends WebComponent {
   }
 
   private needsReview (score: QuestionaireQuestionScore): boolean {
-    return !score.correct || Boolean(score.evaluation?.needsReview) || (
+    const alwaysReviewShortAnswer = score.questionTypeUri === questionairePredicates.question.questionType.shortAnswer.value
+    return alwaysReviewShortAnswer || !score.correct || Boolean(score.evaluation?.needsReview) || (
       score.evaluation?.method === 'sidecar' &&
       score.evaluation.score < score.evaluation.maxScore
     )
@@ -109,6 +110,42 @@ export default class QuestionairePaneTakeFinalScreen extends WebComponent {
     return html`
       <ul class="questionaire-pane-take-final-screen-answer-lines">
         ${answers.map(answer => html`<li>${answer}</li>`)}
+      </ul>
+    `
+  }
+
+  private renderFeedbackAnswerLines (
+    answer: string | string[] | null,
+    score: QuestionaireQuestionScore,
+    summary?: QuestionaireQuestionSummary,
+    correctAnswers: string[] = []
+  ) {
+    const lines = formatReviewAnswerLines(answer, score.questionTypeUri)
+    const feedbackTypes = [
+      questionairePredicates.question.questionType.selection.value,
+      questionairePredicates.question.questionType.match.value,
+      questionairePredicates.question.questionType.ordering.value
+    ]
+    if (!summary || !feedbackTypes.includes(score.questionTypeUri)) return this.renderAnswerLines(lines)
+
+    const normalize = (value: string) => value.trim().replace(/\s+/g, ' ').toLowerCase()
+    const expected = score.questionTypeUri === questionairePredicates.question.questionType.selection.value
+      ? new Set(summary.correctOptions.map(normalize))
+      : score.questionTypeUri === questionairePredicates.question.questionType.match.value
+        ? new Set(correctAnswers.map(value => normalize(value).replace(' → ', '|||')))
+        : null
+
+    return html`
+      <ul class="questionaire-pane-take-final-screen-answer-lines">
+        ${lines.map((line, index) => {
+          const raw = Array.isArray(answer) ? answer[index] ?? '' : line
+          const isCorrect = score.questionTypeUri === questionairePredicates.question.questionType.ordering.value
+            ? normalize(raw) === normalize(summary.items?.[index] ?? '')
+            : score.questionTypeUri === questionairePredicates.question.questionType.match.value
+              ? expected?.has(normalize(raw).replace(' → ', '|||')) === true
+              : expected?.has(normalize(raw)) === true
+          return html`<li class=${isCorrect ? 'is-correct' : 'is-incorrect'} aria-label=${`${line}: ${isCorrect ? 'correct' : 'incorrect'}`}>${line}</li>`
+        })}
       </ul>
     `
   }
@@ -252,7 +289,7 @@ export default class QuestionairePaneTakeFinalScreen extends WebComponent {
               <div class="questionaire-pane-take-final-screen-answer-comparison">
                 <div>
                   <span>Your answer</span>
-                  ${this.renderAnswerLines(formatReviewAnswerLines(this.answers[score.questionUri] ?? null, score.questionTypeUri))}
+                  ${this.renderFeedbackAnswerLines(this.answers[score.questionUri] ?? null, score, summary, correctAnswers)}
                 </div>
                 <div class="questionaire-pane-take-final-screen-correct-answer">
                   <span>Correct answer</span>
@@ -348,7 +385,7 @@ export default class QuestionairePaneTakeFinalScreen extends WebComponent {
                           <strong>${summary?.title || 'Question'}</strong>
                         </div>
                         <p><span>Your answer:</span></p>
-                        ${this.renderAnswerLines(formatReviewAnswerLines(this.answers[score.questionUri] ?? null, score.questionTypeUri))}
+                        ${this.renderFeedbackAnswerLines(this.answers[score.questionUri] ?? null, score, summary, correctAnswers)}
                         ${score.evaluation?.feedback
                           ? html`<p class="questionaire-pane-take-final-screen-feedback"><span>Grading feedback:</span> ${score.evaluation.feedback}</p>`
                           : nothing}

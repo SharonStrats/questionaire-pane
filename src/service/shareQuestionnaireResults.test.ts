@@ -76,6 +76,19 @@ describe('shareQuestionnaireResults', () => {
     expect(responseWrite?.[2].data).toContain('Answer')
   })
 
+  it('retains unrestricted submitted text in the saved response', async () => {
+    const { store, options } = fixture()
+    const submitted = 'Anything the learner writes'
+    const result = await persistQuestionnaireResults(store, null, questionnaire, {
+      ...options,
+      answers: { [options.questionUris[0]]: submitted }
+    })
+    const responseWrite = store.fetcher.webOperation.mock.calls.find(([method, uri]) =>
+      method === 'PUT' && uri === `${result.resultContainer.uri}responses/r1.ttl`
+    )
+    expect(responseWrite?.[2].data).toContain(submitted)
+  })
+
   it('grants the published results folder and its contents to the questionnaire creator', async () => {
     const { store, acl, plan, options } = fixture()
 

@@ -5,9 +5,10 @@ import { customElement, WebComponent } from 'solid-ui'
 import { type NamedNode } from 'rdflib'
 import styles from './TextResponse.styles.css'
 import { questionaireContext, type QuestionaireContext } from '../../../context'
-import { readQuestionAnswerValuesByPosition, readQuestionGradingCriteria, readQuestionResponseKinds, readQuestionResponsePartDetails, readQuestionValue, readQuestionValues } from '../../../service/questionAccessors'
+import { readQuestionAllowsAnyAnswer, readQuestionAnswerValuesByPosition, readQuestionGradingCriteria, readQuestionResponseKinds, readQuestionResponsePartDetails, readQuestionValue, readQuestionValues } from '../../../service/questionAccessors'
 import { loadQuizAiService } from '../../../service/quizAiService'
 import { getQuestionnaireFormat } from '../../../service/questionQueries'
+import { questionairePredicates } from '../../../service/predicates'
 import { renderFormattedText } from '../../shared/formatting'
 import '../../shared/FormattingToolbar'
 import '../../shared/FormattedTextEditor'
@@ -53,12 +54,33 @@ export default class QuestionairePaneTakeQuestionTextResponse extends WebCompone
     return readQuestionValue(store, question, 'title')
   }
 
+  private getLearningPassage () {
+    const store = this.questionaire?.store
+    const question = this.question
+    if (!store || !question) {
+      return ''
+    }
+
+    const parent = store.any(question, questionairePredicates.question.isPartOf, undefined, question.doc())
+    if (parent?.termType !== 'NamedNode') {
+      return ''
+    }
+    const parentNode = parent as NamedNode
+
+    return store.any(
+      parentNode,
+      questionairePredicates.questionnaire.information,
+      undefined,
+      parentNode.doc()
+    )?.value ?? ''
+  }
+
   private async checkLongAnswers () {
     const store = this.questionaire?.store
     const subject = this.questionaire?.subject
     const question = this.question
     if (!question || !store || !subject || !this.isFillInTheBlank() ||
-        getQuestionnaireFormat(store, subject) !== 'quiz') {
+        !['quiz', 'learning-module'].includes(getQuestionnaireFormat(store, subject))) {
       return
     }
 
@@ -67,7 +89,7 @@ export default class QuestionairePaneTakeQuestionTextResponse extends WebCompone
     const partDetails = readQuestionResponsePartDetails(store, question)
     const questionCriteria = readQuestionGradingCriteria(store, question)
     const longAnswerIndexes = responseKinds
-      .map((kind, index) => kind === 'long-text' && this.draftBlankAnswers[index]?.trim() ? index : -1)
+      .map((kind, index) => kind === 'long-text' && !partDetails[index]?.anyAnswer && this.draftBlankAnswers[index]?.trim() ? index : -1)
       .filter(index => index >= 0)
     if (longAnswerIndexes.length === 0) return
 
@@ -78,6 +100,7 @@ export default class QuestionairePaneTakeQuestionTextResponse extends WebCompone
         const acceptedAnswers = details?.answers.length ? details.answers : guidance[index] ? [guidance[index]] : []
         return service.evaluateShortAnswer(this.draftBlankAnswers[index], acceptedAnswers, {
           question: this.getTitle(),
+          passage: this.getLearningPassage(),
           gradingCriteria: details?.criteria.length ? details.criteria : questionCriteria
         })
       }))
@@ -237,9 +260,10 @@ export default class QuestionairePaneTakeQuestionTextResponse extends WebCompone
     const store = this.questionaire?.store
     const subject = this.questionaire?.subject
     if (this.questionTypeLabel !== 'Short Answer' || !this.question || !this.draftAnswer.trim() || !store || !subject ||
-        getQuestionnaireFormat(store, subject) !== 'quiz') {
+        !['quiz', 'learning-module'].includes(getQuestionnaireFormat(store, subject))) {
       return
     }
+    if (readQuestionAllowsAnyAnswer(store, this.question)) return
 
     const expectedAnswers = readQuestionValues(store, this.question, 'answer')
     if (expectedAnswers.length === 0) {
@@ -250,6 +274,7 @@ export default class QuestionairePaneTakeQuestionTextResponse extends WebCompone
       const service = await loadQuizAiService()
       const evaluation = await service.evaluateShortAnswer(this.draftAnswer, expectedAnswers, {
         question: this.getTitle(),
+        passage: this.getLearningPassage(),
         gradingCriteria: readQuestionGradingCriteria(store, this.question)
       })
       this.dispatchEvent(new CustomEvent('questionaire-answer-evaluated', {

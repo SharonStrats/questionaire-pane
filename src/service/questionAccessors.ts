@@ -162,7 +162,12 @@ export function readQuestionCorrectAnswers (store: LiveStore, question: NamedNod
   if (typeUri === types.match.value) {
     const left = readQuestionValues(store, question, 'leftItem')
     const right = readQuestionValues(store, question, 'rightItem')
-    return left.map((item, index) => `${item} → ${right[index] ?? ''}`)
+    if (left.length > 0) return left.map((item, index) => `${item} → ${right[index] ?? ''}`)
+    return store.statementsMatching(question, questionairePredicates.question.matchPair, undefined, question.doc())
+      .map(statement => statement.object as NamedNode)
+      .sort((a, b) => Number(store.any(a, questionairePredicates.question.position, undefined, question.doc())?.value ?? 0) -
+        Number(store.any(b, questionairePredicates.question.position, undefined, question.doc())?.value ?? 0))
+      .map(pair => `${store.any(pair, questionairePredicates.question.sourceItem, undefined, question.doc())?.value ?? ''} → ${store.any(pair, questionairePredicates.question.targetItem, undefined, question.doc())?.value ?? ''}`)
   }
 
   return readQuestionValues(store, question,
@@ -189,9 +194,14 @@ export function readQuestionResponseKinds (store: LiveStore, question: NamedNode
   return parts.map((part) => part.kind)
 }
 
+export function readQuestionAllowsAnyAnswer (store: LiveStore, question: NamedNode): boolean {
+  return store.any(question, questionairePredicates.question.anyAnswer, undefined, question.doc())?.value === 'true'
+}
+
 export type ResponsePartDetails = {
   answers: string[]
   criteria: GradingCriterion[]
+  anyAnswer?: boolean
 }
 
 function positionOf (store: LiveStore, resource: NamedNode, document: NamedNode) {
@@ -214,7 +224,10 @@ export function readQuestionResponsePartDetails (store: LiveStore, question: Nam
         criterion: store.any(resource, questionairePredicates.question.criterionText, undefined, document)?.value ?? '',
         points: Number(store.any(resource, questionairePredicates.question.criterionPoints, undefined, document)?.value ?? 1)
       }))
-      .filter(({ criterion, points }) => criterion.trim() && Number.isInteger(points) && points > 0)
+      .filter(({ criterion, points }) => criterion.trim() && Number.isInteger(points) && points > 0),
+    ...(store.any(part, questionairePredicates.question.anyAnswer, undefined, document)?.value === 'true'
+      ? { anyAnswer: true }
+      : {})
   }))
 }
 

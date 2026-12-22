@@ -4,7 +4,9 @@ import {
   readQuestionTypeUri as readQuestionTypeUriFromStore,
   readQuestionValues,
   readQuestionResponseKinds,
-  readQuestionAnswerValuesByPosition
+  readQuestionAnswerValuesByPosition,
+  readQuestionAllowsAnyAnswer,
+  readQuestionResponsePartDetails
 } from './questionAccessors'
 import { getQuestionnaireFormat } from './questionQueries'
 import type { ShortAnswerEvaluation } from './quizAiService'
@@ -34,7 +36,12 @@ export interface QuestionaireScoreSummary {
 }
 
 function normalizeTextAnswer (value: string) {
-  return value.trim().replace(/\s+/g, ' ').toLowerCase()
+  return value
+    .normalize('NFKC')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .replace(/[.,!?;:]+$/g, '')
+    .toLowerCase()
 }
 
 function getQuestionPointsFromStore (store: LiveStore, question: any) {
@@ -149,6 +156,7 @@ export function evaluateQuestionAnswer (
   // rather than as direct schema:item triples on the question.
   const itemValues = readQuestionValues(store, question, 'item')
   const expected = answerValues.length > 0 ? answerValues : correctOptionValues
+  let earnedPoints = 0
 
   if (questionTypeUri === questionairePredicates.question.questionType.multipleChoice.value || questionTypeUri === questionairePredicates.question.questionType.trueFalse.value) {
     correct = normalizedAnswer.length === 1 && correctOptionValues.some((value) => normalizeTextAnswer(value) === normalizeTextAnswer(normalizedAnswer[0]))
@@ -156,27 +164,45 @@ export function evaluateQuestionAnswer (
     const expected = correctOptionValues.map(normalizeTextAnswer)
     const actual = normalizedAnswer.map(normalizeTextAnswer)
     correct = expected.length > 0 && sameStringSet(expected, actual)
+    const correctSelectionCount = actual.filter(value => expected.includes(value)).length
+    earnedPoints = expected.length > 0
+      ? availablePoints * Math.min(correctSelectionCount, expected.length) / expected.length
+      : 0
   } else if (questionTypeUri === questionairePredicates.question.questionType.fillInBlank.value) {
     const title = store.any(question, questionairePredicates.question.title, undefined, question.doc())?.value ?? ''
     const slotCount = Math.max(countFillInBlankSlots(title), expected.length)
     const responseKinds = readQuestionResponseKinds(store, question)
+    const responsePartDetails = readQuestionResponsePartDetails(store, question)
+    const acceptedAnswers = Array.from({ length: slotCount }, (_, index) => {
+      const alternatives = responsePartDetails[index]?.answers ?? []
+      return alternatives.length > 0 ? alternatives : (expected[index] ? [expected[index]] : [])
+    })
     const rawAnswers = Array.isArray(answer) ? answer : answer ? [answer] : []
-    const automaticallyScoredSlots = Array.from({ length: slotCount }, (_, index) => responseKinds[index] !== 'long-text')
+    const anyAnswerSlots = Array.from({ length: slotCount }, (_, index) => responsePartDetails[index]?.anyAnswer === true)
+    const automaticallyScoredSlots = Array.from({ length: slotCount }, (_, index) =>
+      responseKinds[index] !== 'long-text' || anyAnswerSlots[index])
     const correctAnswerCount = automaticallyScoredSlots.filter((isAutomatic, index) =>
       isAutomatic &&
-      normalizeTextAnswer(expected[index] ?? '') === normalizeTextAnswer(rawAnswers[index] ?? '') &&
-      normalizeTextAnswer(expected[index] ?? '').length > 0
+      (anyAnswerSlots[index]
+        ? normalizeTextAnswer(rawAnswers[index] ?? '').length > 0
+        : acceptedAnswers[index].some(value =>
+          normalizeTextAnswer(value) === normalizeTextAnswer(rawAnswers[index] ?? '') &&
+          normalizeTextAnswer(value).length > 0))
     ).length
     const hasUnreviewedExplanation = responseKinds
       .slice(0, slotCount)
       .some((kind, index) => kind === 'long-text' &&
+        !anyAnswerSlots[index] &&
         normalizeTextAnswer(rawAnswers[index] ?? '').length > 0 &&
         (!answerEvaluation || answerEvaluation.needsReview))
     const automaticSlotCount = automaticallyScoredSlots.filter(Boolean).length
+    const requiresExplanationEvaluation = responseKinds
+      .slice(0, slotCount)
+      .some((kind, index) => kind === 'long-text' && !anyAnswerSlots[index])
     const aiScore = responseEvaluationForFillInTheBlank(answerEvaluation, slotCount - automaticSlotCount)
     correct = slotCount > 0 && !hasUnreviewedExplanation &&
       correctAnswerCount === automaticSlotCount &&
-      (!answerEvaluation || (answerEvaluation.correct && !answerEvaluation.needsReview))
+      (!requiresExplanationEvaluation || !answerEvaluation || (answerEvaluation.correct && !answerEvaluation.needsReview))
     return {
       questionUri: question.uri,
       questionTypeUri,
@@ -186,7 +212,9 @@ export function evaluateQuestionAnswer (
       correct
     }
   } else if (questionTypeUri === questionairePredicates.question.questionType.shortAnswer.value) {
-    correct = answerEvaluation
+    correct = readQuestionAllowsAnyAnswer(store, question)
+      ? normalizedAnswer.length > 0
+      : answerEvaluation
       ? answerEvaluation.correct && !answerEvaluation.needsReview
       : question.uri in semanticAnswerResults
         ? semanticAnswerResults[question.uri]
@@ -194,11 +222,16 @@ export function evaluateQuestionAnswer (
             normalizeTextAnswer(value) === normalizeTextAnswer(normalizedAnswer[0] ?? ''))
   } else if (questionTypeUri === questionairePredicates.question.questionType.ordering.value) {
     correct = itemValues.length > 0 && normalizedAnswer.length === itemValues.length && normalizedAnswer.every((value, index) => normalizeTextAnswer(value) === normalizeTextAnswer(itemValues[index] ?? ''))
+    const correctlyPlacedCount = normalizedAnswer.filter((value, index) => normalizeTextAnswer(value) === normalizeTextAnswer(itemValues[index] ?? '')).length
+    earnedPoints = itemValues.length > 0 ? availablePoints * correctlyPlacedCount / itemValues.length : 0
   } else if (questionTypeUri === questionairePredicates.question.questionType.match.value) {
     const expectedPairs = readMatchPairs(store, question)
       .map(([left, right]) => `${normalizeTextAnswer(left)}|||${normalizeTextAnswer(right)}`)
     const actualPairs = normalizedAnswer.map(normalizeTextAnswer)
     correct = expectedPairs.length > 0 && sameStringSet(expectedPairs, actualPairs)
+    const expectedPairSet = new Set(expectedPairs)
+    const correctlyMatchedCount = actualPairs.filter(pair => expectedPairSet.has(pair)).length
+    earnedPoints = expectedPairs.length > 0 ? availablePoints * Math.min(correctlyMatchedCount, expectedPairs.length) / expectedPairs.length : 0
   } else {
     correct = false
   }
@@ -207,7 +240,9 @@ export function evaluateQuestionAnswer (
     questionUri: question.uri,
     questionTypeUri,
     availablePoints,
-    earnedPoints: answerEvaluation && answerEvaluation.maxScore > 0
+    earnedPoints: earnedPoints > 0
+      ? earnedPoints
+      : answerEvaluation && answerEvaluation.maxScore > 0
       ? answerEvaluation.needsReview
         ? 0
         : availablePoints * Math.max(0, Math.min(1, answerEvaluation.score / answerEvaluation.maxScore))

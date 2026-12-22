@@ -76,7 +76,7 @@ describe('calculateQuestionnaireScore', () => {
 
     expect(score.questionScores[0]).toEqual(expect.objectContaining({
       correct: false,
-      earnedPoints: 0
+      earnedPoints: 1 / 3
     }))
   })
 
@@ -146,6 +146,7 @@ describe('calculateQuestionnaireScore', () => {
     const partial = calculateQuestionnaireScore(store, questionnaire, {
       [question.uri]: ['sky', 'green']
     })
+
     expect(partial.questionScores[0]).toEqual(expect.objectContaining({
       availablePoints: 2,
       earnedPoints: 1,
@@ -155,11 +156,133 @@ describe('calculateQuestionnaireScore', () => {
     const complete = calculateQuestionnaireScore(store, questionnaire, {
       [question.uri]: ['sky', 'blue']
     })
+
     expect(complete.questionScores[0]).toEqual(expect.objectContaining({
       availablePoints: 2,
       earnedPoints: 2,
       correct: true
     }))
+  })
+
+  it('awards partial credit for correct selections', () => {
+    const store = graph() as LiveStore
+    const questionnaire = sym('https://pod.example/selection/index.ttl#this')
+    const question = sym('https://pod.example/selection/draft/questions/q1.ttl')
+    store.add(st(questionnaire, questionairePredicates.question.rdfType, questionairePredicates.questionnaire.quizType, questionnaire.doc()))
+    store.add(st(questionnaire, questionairePredicates.questionnaire.question, question, questionnaire.doc()))
+    store.add(st(question, questionairePredicates.question.isPartOf, sym('https://pod.example/selection/draft.ttl'), question.doc()))
+    store.add(st(question, questionairePredicates.question.eduQuestionType, literal('Selection'), question.doc()))
+    store.add(st(question, questionairePredicates.question.points, literal('3'), question.doc()))
+    store.add(st(question, questionairePredicates.question.correctOption, literal('Red'), question.doc()))
+    store.add(st(question, questionairePredicates.question.correctOption, literal('Blue'), question.doc()))
+    expect(evaluateQuestionAnswer(store, question, ['red'])).toMatchObject({ correct: false, earnedPoints: 1.5 })
+  })
+
+  it('awards partial credit for matching pairs and ordered positions', () => {
+    const store = graph() as LiveStore
+    const questionnaire = sym('https://pod.example/partial/index.ttl#this')
+    const match = sym('https://pod.example/partial/draft/questions/match.ttl')
+    const order = sym('https://pod.example/partial/draft/questions/order.ttl')
+    store.add(st(questionnaire, questionairePredicates.question.rdfType, questionairePredicates.questionnaire.quizType, questionnaire.doc()))
+    store.add(st(questionnaire, questionairePredicates.questionnaire.question, match, questionnaire.doc()))
+    store.add(st(questionnaire, questionairePredicates.questionnaire.question, order, questionnaire.doc()))
+    for (const question of [match, order]) store.add(st(question, questionairePredicates.question.isPartOf, sym('https://pod.example/partial/draft.ttl'), question.doc()))
+    store.add(st(match, questionairePredicates.question.eduQuestionType, literal('Match'), match.doc()))
+    store.add(st(match, questionairePredicates.question.points, literal('2'), match.doc()))
+    addMatchPair(store, match, 1, 'A', '1')
+    addMatchPair(store, match, 2, 'B', '2')
+    store.add(st(order, questionairePredicates.question.eduQuestionType, literal('Ordering'), order.doc()))
+    store.add(st(order, questionairePredicates.question.points, literal('2'), order.doc()))
+    const list = sym(`${order.doc().uri}#list`)
+    store.add(st(order, questionairePredicates.question.orderedItems, list, order.doc()))
+    ;['One', 'Two'].forEach((value, index) => {
+      const item = sym(`${order.doc().uri}#item-${index}`)
+      const text = sym(`${order.doc().uri}#text-${index}`)
+      store.add(st(list, questionairePredicates.question.itemListElement, item, order.doc()))
+      store.add(st(item, questionairePredicates.question.position, literal(String(index + 1)), order.doc()))
+      store.add(st(item, questionairePredicates.question.item, text, order.doc()))
+      store.add(st(text, questionairePredicates.question.answerText, literal(value), order.doc()))
+    })
+    expect(evaluateQuestionAnswer(store, match, ['A|||1'])).toMatchObject({ correct: false, earnedPoints: 1 })
+    expect(evaluateQuestionAnswer(store, order, ['One', 'Wrong'])).toMatchObject({ correct: false, earnedPoints: 1 })
+  })
+
+  it('accepts any non-empty short answer without automatic evaluation', () => {
+    const store = graph() as LiveStore
+    const questionnaire = sym('https://pod.example/any-answer/index.ttl#this')
+    const question = sym('https://pod.example/any-answer/questions/q1.ttl#this')
+    store.add(questionnaire, questionairePredicates.question.rdfType, questionairePredicates.questionnaire.quizType, questionnaire.doc())
+    store.add(questionnaire, questionairePredicates.questionnaire.question, question, questionnaire.doc())
+    store.add(question, questionairePredicates.question.eduQuestionType, literal('Short Answer'), question.doc())
+    store.add(question, questionairePredicates.question.points, literal('2'), question.doc())
+    store.add(question, questionairePredicates.question.anyAnswer, literal('true'), question.doc())
+
+    expect(calculateQuestionnaireScore(store, questionnaire, {
+      [question.uri]: 'A learner-authored response'
+    }).questionScores[0]).toMatchObject({ correct: true, earnedPoints: 2 })
+    expect(calculateQuestionnaireScore(store, questionnaire, {
+      [question.uri]: ''
+    }).questionScores[0]).toMatchObject({ correct: false, earnedPoints: 0 })
+  })
+
+  it('matches accepted short answers after normalizing punctuation and Unicode width', () => {
+    const store = graph() as LiveStore
+    const questionnaire = sym('https://pod.example/normalized/index.ttl#this')
+    const question = sym('https://pod.example/normalized/questions/q1.ttl#this')
+    store.add(st(questionnaire, questionairePredicates.question.rdfType, questionairePredicates.questionnaire.quizType, questionnaire.doc()))
+    store.add(st(questionnaire, questionairePredicates.questionnaire.question, question, questionnaire.doc()))
+    store.add(st(question, questionairePredicates.question.isPartOf, sym('https://pod.example/normalized/draft.ttl'), question.doc()))
+    store.add(st(question, questionairePredicates.question.eduQuestionType, literal('Short Answer'), question.doc()))
+    store.add(st(question, questionairePredicates.question.answer, literal('Paris'), question.doc()))
+
+    expect(evaluateQuestionAnswer(store, question, ' ＰＡＲＩＳ！ ')).toMatchObject({
+      correct: true,
+      earnedPoints: 1
+    })
+
+  })
+
+  it('matches any persisted fill-in-the-blank alternative after normalizing text', () => {
+    const store = graph() as LiveStore
+    const questionnaire = sym('https://pod.example/alternatives/index.ttl#this')
+    const question = sym('https://pod.example/alternatives/questions/q1.ttl')
+    const part = sym(`${question.doc().uri}#response-part-1`)
+    store.add(questionnaire, questionairePredicates.question.rdfType, questionairePredicates.questionnaire.quizType, questionnaire.doc())
+    store.add(questionnaire, questionairePredicates.questionnaire.question, question, questionnaire.doc())
+    store.add(question, questionairePredicates.question.eduQuestionType, literal('Fill in the blank'), question.doc())
+    store.add(question, questionairePredicates.question.title, literal('The [____] is blue.'), question.doc())
+    store.add(question, questionairePredicates.question.responsePart, part, question.doc())
+    store.add(part, questionairePredicates.question.position, literal('1'), question.doc())
+    store.add(part, questionairePredicates.question.responseKind, questionairePredicates.question.shortTextResponse, question.doc())
+    for (const [index, value] of ['sky', 'heaven'].entries()) {
+      const answer = sym(`${part.uri}-answer-${index + 1}`)
+      store.add(part, questionairePredicates.question.answer, answer, question.doc())
+      store.add(answer, questionairePredicates.question.answerText, literal(value), question.doc())
+      store.add(answer, questionairePredicates.question.position, literal(String(index + 1)), question.doc())
+    }
+
+    expect(evaluateQuestionAnswer(store, question, [' HEAVEN! '])).toMatchObject({ correct: true, earnedPoints: 1 })
+    expect(evaluateQuestionAnswer(store, question, ['cloud'])).toMatchObject({ correct: false, earnedPoints: 0 })
+  })
+
+  it('accepts any non-empty fill-in explanation without AI review', () => {
+    const store = graph() as LiveStore
+    const questionnaire = sym('https://pod.example/any-explanation/index.ttl#this')
+    const question = sym('https://pod.example/any-explanation/questions/q1.ttl#this')
+    const part = sym(`${question.doc().uri}#response-part-1`)
+    store.add(questionnaire, questionairePredicates.question.rdfType, questionairePredicates.questionnaire.quizType, questionnaire.doc())
+    store.add(questionnaire, questionairePredicates.questionnaire.question, question, questionnaire.doc())
+    store.add(question, questionairePredicates.question.eduQuestionType, literal('Fill in the blank'), question.doc())
+    store.add(question, questionairePredicates.question.title, literal('Explain [____].'), question.doc())
+    store.add(question, questionairePredicates.question.points, literal('1'), question.doc())
+    store.add(question, questionairePredicates.question.responsePart, part, question.doc())
+    store.add(part, questionairePredicates.question.position, literal('1'), question.doc())
+    store.add(part, questionairePredicates.question.responseKind, questionairePredicates.question.longTextResponse, question.doc())
+    store.add(part, questionairePredicates.question.anyAnswer, literal('true'), question.doc())
+
+    expect(calculateQuestionnaireScore(store, questionnaire, {
+      [question.uri]: ['Any explanation']
+    }).questionScores[0]).toMatchObject({ correct: true, earnedPoints: 1 })
   })
 
   it('applies weighted partial scores and withholds provisional needs-review scores', () => {

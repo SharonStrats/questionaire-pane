@@ -4,6 +4,7 @@ export interface GradingRequest {
   question: string
   studentAnswer: string
   expectedAnswer?: string
+  passage?: string
   rubric: GradingCriterion[]
   maxScore: number
 }
@@ -30,6 +31,7 @@ export interface ShortAnswerSidecarInput {
   question: string
   studentAnswer: string
   expectedAnswer?: string
+  passage?: string
   rubric: GradingCriterion[]
   maxScore: number
 }
@@ -57,6 +59,7 @@ export function toGradingRequest (input: ShortAnswerSidecarInput): GradingReques
     question: input.question.trim(),
     studentAnswer: input.studentAnswer.trim(),
     ...(input.expectedAnswer === undefined ? {} : { expectedAnswer: input.expectedAnswer.trim() }),
+    ...(input.passage?.trim() ? { passage: input.passage.trim() } : {}),
     rubric: input.rubric.map(({ criterion, points }) => ({
       criterion: criterion.trim(),
       points

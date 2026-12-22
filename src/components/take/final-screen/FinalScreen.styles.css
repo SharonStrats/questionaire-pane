@@ -853,3 +853,19 @@
     flex: 1;
   }
 }
+
+.questionaire-pane-take-final-screen-answer-lines li.is-correct,
+.questionaire-pane-take-final-screen-answer-lines li.is-incorrect {
+  border-radius: 0.35rem;
+  padding: 0.25rem 0.5rem;
+}
+
+.questionaire-pane-take-final-screen-answer-lines li.is-correct {
+  color: var(--questionaire-success, #166534);
+  background: color-mix(in srgb, var(--questionaire-success, #22c55e) 12%, transparent);
+}
+
+.questionaire-pane-take-final-screen-answer-lines li.is-incorrect {
+  color: var(--questionaire-error, #b91c1c);
+  background: color-mix(in srgb, var(--questionaire-error, #ef4444) 12%, transparent);
+}

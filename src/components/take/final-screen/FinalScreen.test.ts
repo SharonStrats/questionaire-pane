@@ -91,6 +91,39 @@ describe('formatReviewAnswer', () => {
     document.body.removeChild(screen)
   })
 
+  it('always includes short answers in the review deck', async () => {
+    const question = sym('https://example.test/questions/short-answer')
+    const screen = document.createElement('questionaire-pane-take-final-screen') as FinalScreenElement
+    screen.questionSummaries = [{
+      question,
+      title: 'Explain photosynthesis',
+      typeUri: questionairePredicates.question.questionType.shortAnswer.value,
+      options: [],
+      correctOptions: []
+    }]
+    screen.questionScores = [{
+      questionUri: question.uri,
+      questionTypeUri: questionairePredicates.question.questionType.shortAnswer.value,
+      availablePoints: 1,
+      earnedPoints: 1,
+      correct: true
+    }]
+    screen.answers = { [question.uri]: 'Plants use sunlight to make food.' }
+    screen.availablePoints = 1
+    screen.earnedPoints = 1
+    document.body.append(screen)
+    await screen.updateComplete
+
+    expect(screen.shadowRoot?.querySelector('.questionaire-pane-take-final-screen-review-card h2')?.textContent)
+      .toBe('Explain photosynthesis')
+    expect(screen.shadowRoot?.querySelector('.questionaire-pane-take-final-screen-deck-item')?.textContent)
+      .toBe('1')
+    expect(screen.shadowRoot?.querySelector('.questionaire-pane-take-final-screen-deck-item')?.classList.contains('is-review'))
+      .toBe(true)
+
+    document.body.removeChild(screen)
+  })
+
   it('offers retry and exit actions from the review screen', async () => {
     const question = sym('https://example.test/questions/1#this')
     const screen = document.createElement('questionaire-pane-take-final-screen') as FinalScreenElement
@@ -112,6 +145,33 @@ describe('formatReviewAnswer', () => {
     screen.shadowRoot?.querySelector<HTMLButtonElement>('.questionaire-pane-take-final-screen-exit')?.click()
 
     expect(events).toEqual(['retry', 'exit'])
+    document.body.removeChild(screen)
+  })
+
+  it('marks correct and incorrect selection feedback accessibly', async () => {
+    const question = sym('https://example.test/questions/selection#this')
+    const screen = document.createElement('questionaire-pane-take-final-screen') as FinalScreenElement
+    screen.questionSummaries = [{
+      question,
+      title: 'Choose the colors',
+      typeUri: questionairePredicates.question.questionType.selection.value,
+      options: ['A', 'B', 'Wrong'],
+      correctOptions: ['A', 'B']
+    }]
+    screen.questionScores = [{
+      questionUri: question.uri,
+      questionTypeUri: questionairePredicates.question.questionType.selection.value,
+      availablePoints: 2,
+      earnedPoints: 1,
+      correct: false
+    }]
+    screen.answers = { [question.uri]: ['A', 'Wrong'] }
+    document.body.append(screen)
+    await screen.updateComplete
+
+    const lines = Array.from(screen.shadowRoot?.querySelectorAll('.questionaire-pane-take-final-screen-answer-comparison > div:first-child li') ?? [])
+    expect(lines.map(line => line.className)).toEqual(['is-correct', 'is-incorrect'])
+    expect(lines[1].getAttribute('aria-label')).toBe('Wrong: incorrect')
     document.body.removeChild(screen)
   })
 })

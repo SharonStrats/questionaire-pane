@@ -608,6 +608,25 @@ describe('quiz short-answer sidecar opt-in', () => {
     expect(request.maxScore).toBe(3)
   })
 
+  it('does not treat a partial rubric decision as fully correct', async () => {
+    const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      ...sidecarResponse,
+      decision: 'partial',
+      score: 1,
+      maxScore: 1,
+      confidence: 0.99
+    }), { status: 200 }))
+    configureQuizAiService({ sidecarClient: new ShortAnswerSidecarClient({ endpoint: 'http://localhost:5001', fetch }) })
+
+    const result = await (await loadQuizAiService()).evaluateShortAnswer(
+      'A partially matching answer',
+      ['The accepted answer'],
+      { question: 'What is the answer?' }
+    )
+
+    expect(result).toMatchObject({ correct: false, score: 1, maxScore: 1, needsReview: false })
+  })
+
   it('falls back to local semantic grading when the sidecar fails', async () => {
     const fetch = vi.fn().mockRejectedValue(new Error('sidecar unavailable'))
     const warning = vi.spyOn(console, 'warn').mockImplementation(() => {})

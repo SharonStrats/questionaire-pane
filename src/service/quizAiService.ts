@@ -52,7 +52,7 @@ export interface QuestionProvenance {
 }
 
 export type ImportedQuizQuestionType = ImportedQuestionType
-export type DocumentImportFormat = 'quiz' | 'survey'
+export type DocumentImportFormat = 'quiz' | 'survey' | 'learning-module'
 
 export type NormalizedSourceBlockKind = 'heading' | 'paragraph' | 'list' | 'table' | 'notes'
 export type TextExtractionCapability = 'text' | 'partial' | 'none'
@@ -445,6 +445,7 @@ export interface QuizAiService {
   ensureSemanticModel(): Promise<void>
   evaluateShortAnswer(answer: string, expectedAnswers: string[], options?: {
     question?: string
+    passage?: string
     gradingCriteria?: GradingCriterion[]
   }): Promise<ShortAnswerEvaluation>
   evaluateDiagramDrawing(input: DiagramDrawingEvaluationInput): Promise<DrawingEvaluation>
@@ -553,6 +554,7 @@ export function configureQuizAiService (configuration: QuizAiServiceConfiguratio
 
 function normalizeAnswer (value: string) {
   return value
+    .normalize('NFKC')
     .trim()
     .replace(/\s+/g, ' ')
     .replace(/[.,!?;:]+$/g, '')
@@ -968,16 +970,16 @@ async function createService (
   async function evaluateShortAnswer (
     answer: string,
     expectedAnswers: string[],
-    options: { question?: string, gradingCriteria?: GradingCriterion[] } = {}
+    options: { question?: string, passage?: string, gradingCriteria?: GradingCriterion[] } = {}
   ) {
     const normalizedAnswer = normalizeAnswer(answer)
     const normalizedExpected = expectedAnswers.map(normalizeAnswer).filter(Boolean)
-    if (normalizedExpected.includes(normalizedAnswer)) {
-      return { correct: true, score: 1, maxScore: 1, feedback: '', confidence: 1, needsReview: false, method: 'exact' as const }
-    }
-
     if (!normalizedAnswer || normalizedExpected.length === 0) {
       return { correct: false, score: 0, maxScore: 1, feedback: '', confidence: 0, needsReview: false, method: 'exact' as const }
+    }
+
+    if (!options.gradingCriteria?.length && normalizedExpected.includes(normalizedAnswer)) {
+      return { correct: true, score: 1, maxScore: 1, feedback: '', confidence: 1, needsReview: false, method: 'exact' as const }
     }
 
     if (sidecarClient && options.question?.trim()) {
@@ -985,6 +987,7 @@ async function createService (
         question: options.question,
         studentAnswer: answer,
         expectedAnswer: expectedAnswers[0],
+        passage: options.passage,
         rubric: options.gradingCriteria?.length
           ? options.gradingCriteria
           : expectedAnswers.map((expectedAnswer) => ({
@@ -999,7 +1002,7 @@ async function createService (
         const result = await sidecarClient.grade(sidecarInput)
         const needsReview = result.needsReview || result.decision === 'needs-review' || result.confidence < 0.8
         return {
-          correct: result.score >= result.maxScore && !needsReview,
+          correct: result.decision === 'correct' && result.score >= result.maxScore && !needsReview,
           score: result.score,
           maxScore: result.maxScore,
           feedback: result.feedback,
@@ -1023,13 +1026,14 @@ async function createService (
       vector.reduce((sum, value, index) => sum + value * (answerVector[index] ?? 0), 0)
     )), 0)
     const rubricRequiresReview = Boolean(options.gradingCriteria?.length)
+    const needsReview = rubricRequiresReview || confidence < semanticMatchThreshold
 
     return {
-      correct: !rubricRequiresReview && confidence >= semanticMatchThreshold,
+      correct: !needsReview && confidence >= semanticMatchThreshold,
       score: rubricRequiresReview ? 0 : confidence >= semanticMatchThreshold ? 1 : 0,
       maxScore: options.gradingCriteria?.reduce((sum, criterion) => sum + criterion.points, 0) || 1,
       feedback: '',
-      needsReview: rubricRequiresReview,
+      needsReview,
       confidence,
       method: 'semantic' as const
     }

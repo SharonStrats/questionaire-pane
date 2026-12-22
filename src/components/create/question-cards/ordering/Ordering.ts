@@ -144,10 +144,12 @@ export default class QuestionairePaneCreateQuestionOrdering extends Questionaire
   }
 
   private updateQuestionItems (items: string[]) {
+    this.draftDirty = true
     this.draftItems = items
   }
 
   private addItem () {
+    this.draftDirty = true
     const items = this.draftItems.length > 0 ? this.draftItems.slice() : this.getQuestionItems().slice()
     items.push('')
     this.draftItems = items
@@ -155,6 +157,7 @@ export default class QuestionairePaneCreateQuestionOrdering extends Questionaire
   }
 
   private deleteItem (index: number) {
+    this.draftDirty = true
     const items = this.draftItems.slice()
     items.splice(index, 1)
     this.draftItems = items
@@ -166,6 +169,7 @@ export default class QuestionairePaneCreateQuestionOrdering extends Questionaire
     }
 
     event.preventDefault()
+    this.draftDirty = true
     const items = this.draftItems.length > 0 ? this.draftItems.slice() : this.getQuestionItems().slice()
     if (index === items.length - 1) {
       items.push('')
@@ -252,6 +256,7 @@ export default class QuestionairePaneCreateQuestionOrdering extends Questionaire
             placeholder="Type your question here..."
             .value=${title}
             @questionaire-formatted-text-input=${(event: CustomEvent<{ value: string }>) => {
+              this.draftDirty = true
               this.draftTitle = event.detail.value
             }}
           ></questionaire-pane-formatted-text-editor>
@@ -295,12 +300,14 @@ export default class QuestionairePaneCreateQuestionOrdering extends Questionaire
                       event.preventDefault()
                       const next = items.slice()
                       ;[next[index - 1], next[index]] = [next[index], next[index - 1]]
+                      this.draftDirty = true
                       this.draftItems = next
                       void this.updateQuestionItems(next)
                     } else if (event.key === 'ArrowDown' && index < items.length - 1) {
                       event.preventDefault()
                       const next = items.slice()
                       ;[next[index], next[index + 1]] = [next[index + 1], next[index]]
+                      this.draftDirty = true
                       this.draftItems = next
                       void this.updateQuestionItems(next)
                     }
@@ -348,6 +355,7 @@ export default class QuestionairePaneCreateQuestionOrdering extends Questionaire
           .cancelDisabled=${!this.draftDirty}
           .saveLabel=${'Save question'}
           @questionaire-question-footer-points-changed=${(event: CustomEvent<{ points: string }>) => {
+            this.draftDirty = true
             this.draftPoints = event.detail.points
           }}
           @questionaire-question-footer-save=${() => {

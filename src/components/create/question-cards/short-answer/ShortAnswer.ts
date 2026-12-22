@@ -3,7 +3,7 @@ import { state } from 'lit/decorators.js'
 import { customElement } from 'solid-ui'
 import styles from './ShortAnswer.styles.css'
 import QuestionairePaneCreateQuestionCardBase from '../card-base/CardBase'
-import { readQuestionGradingCriteria, readQuestionValue, readQuestionValues } from '../../../../service/questionAccessors'
+import { readQuestionAllowsAnyAnswer, readQuestionGradingCriteria, readQuestionValue, readQuestionValues } from '../../../../service/questionAccessors'
 import type { GradingCriterion } from '../../../../service/shortAnswerSidecarClient'
 import { getQuestionnaireFormat } from '../../../../service/questionQueries'
 import '../header/Header'
@@ -41,6 +41,9 @@ export default class QuestionairePaneCreateQuestionShortAnswer extends Questiona
   private accessor draftCriteria: GradingCriterion[] = []
 
   @state()
+  private accessor draftAnyAnswer = false
+
+  @state()
   private accessor saveError = ''
 
   @state()
@@ -59,6 +62,7 @@ export default class QuestionairePaneCreateQuestionShortAnswer extends Questiona
     this.draftPoints = String(this.getQuestionPoints())
     this.draftAnswers = readQuestionValues(this.getStore()!, question, 'answer')
     this.draftCriteria = readQuestionGradingCriteria(this.getStore()!, question)
+    this.draftAnyAnswer = readQuestionAllowsAnyAnswer(this.getStore()!, question)
     this.loadedQuestionUri = question.uri
   }
 
@@ -125,7 +129,7 @@ export default class QuestionairePaneCreateQuestionShortAnswer extends Questiona
       await logic.updateQuestionExplanation({ question, explanation })
       await logic.updateQuestionImage({ question, image })
       await logic.updateQuestionPoints({ question, points: Number.isFinite(points) ? points : 0 })
-      await logic.updateQuestionAnswers({ question, answers: this.draftAnswers })
+      await logic.updateQuestionAnswers({ question, answers: this.draftAnswers, anyAnswer: this.draftAnyAnswer })
       await logic.updateQuestionGradingCriteria({ question, criteria })
       this.saveError = ''
       this.emitQuestionChanged()
@@ -171,9 +175,10 @@ export default class QuestionairePaneCreateQuestionShortAnswer extends Questiona
     const hint = this.draftHint || this.getQuestionHint()
     const explanation = this.draftExplanation
     const points = this.draftPoints || String(this.getQuestionPoints())
+    const answerRows = this.draftAnswers.length > 0 ? this.draftAnswers : ['']
     const questionNumber = this.getQuestionNumber()
-    const isQuiz = this.questionaire?.subject
-      ? getQuestionnaireFormat(store, this.questionaire.subject) === 'quiz'
+    const usesQuizAuthoring = this.questionaire?.subject
+      ? getQuestionnaireFormat(store, this.questionaire.subject) !== 'survey'
       : true
 
     return html`
@@ -248,7 +253,18 @@ export default class QuestionairePaneCreateQuestionShortAnswer extends Questiona
           />
         </div>
 
-        ${isQuiz ? html`
+        ${usesQuizAuthoring ? html`
+          <div class="questionaire-pane-create-question-short-answer-field">
+            <label>
+              <input
+                type="checkbox"
+                aria-label="Any answer is fine"
+                .checked=${this.draftAnyAnswer}
+                @change=${(event: Event) => { this.draftAnyAnswer = (event.currentTarget as HTMLInputElement).checked }}
+              />
+              Any answer is fine
+            </label>
+          </div>
           <div class="questionaire-pane-create-question-short-answer-field">
             <div class="questionaire-pane-create-question-short-answer-field-header">
               <label>Accepted answers</label>
@@ -258,8 +274,7 @@ export default class QuestionairePaneCreateQuestionShortAnswer extends Questiona
                 @click=${() => { this.draftAnswers = [...this.draftAnswers, ''] }}
               >Add answer</button>
             </div>
-            ${this.draftAnswers.length > 0
-              ? this.draftAnswers.map((answer, index) => html`
+            ${answerRows.map((answer, index) => html`
                 <div class="questionaire-pane-create-question-short-answer-answer">
                   <input
                     class="questionaire-pane-create-question-short-answer-input"
@@ -290,8 +305,7 @@ export default class QuestionairePaneCreateQuestionShortAnswer extends Questiona
                     >Remove</button>
                   ` : ''}
                 </div>
-              `)
-              : html`<div class="questionaire-pane-create-question-short-answer-criteria-note">Add at least one accepted answer.</div>`}
+              `)}
           </div>
           <div class="questionaire-pane-create-question-short-answer-field">
             <div class="questionaire-pane-create-question-short-answer-field-header">

@@ -48,6 +48,9 @@ export default class QuestionairePaneCreateQuestionFillInTheBlank extends Questi
   private accessor draftPartCriteria: GradingCriterion[][] = []
 
   @state()
+  private accessor draftPartAnyAnswers: boolean[] = []
+
+  @state()
   private accessor saveError = ''
 
   @state()
@@ -68,14 +71,18 @@ export default class QuestionairePaneCreateQuestionFillInTheBlank extends Questi
     this.draftPoints = String(storedPoints)
     this.pointsCustomized = storedPoints !== this.getBlankCount(title)
     this.draftAnswers = this.getQuestionAnswers()
-    this.draftResponseKinds = readQuestionResponseKinds(this.getStore()!, question)
+    const responseKinds = readQuestionResponseKinds(this.getStore()!, question)
+    this.draftResponseKinds = responseKinds.length > 0
+      ? responseKinds
+      : Array.from({ length: this.getBlankCount(title) }, () => 'short-text' as const)
     const partDetails = readQuestionResponsePartDetails(this.getStore()!, question)
     this.draftPartAnswers = this.draftResponseKinds.map((kind, index) => {
       const saved = partDetails[index]?.answers ?? []
       if (saved.length > 0) return saved
-      return kind === 'long-text' ? [this.draftAnswers[index] ?? ''] : []
+      return [this.draftAnswers[index] ?? '']
     })
     this.draftPartCriteria = this.draftResponseKinds.map((_, index) => partDetails[index]?.criteria ?? [])
+    this.draftPartAnyAnswers = this.draftResponseKinds.map((_, index) => partDetails[index]?.anyAnswer === true)
     this.loadedQuestionUri = question.uri
   }
 
@@ -148,13 +155,14 @@ export default class QuestionairePaneCreateQuestionFillInTheBlank extends Questi
     const kinds = Array.from({ length: blankCount }, (_, index) => this.draftResponseKinds[index] ?? 'short-text')
     const answers = Array.from({ length: blankCount }, (_, index) => kinds[index] === 'long-text'
       ? (this.draftPartAnswers[index] ?? []).map(answer => answer.trim()).find(Boolean) ?? ''
-      : (this.draftAnswers[index] ?? '').trim())
-    const responsePartDetails = kinds.map((kind, index) => kind === 'long-text'
-      ? {
-          answers: this.draftPartAnswers[index] ?? [],
-          criteria: (this.draftPartCriteria[index] ?? []).filter(({ criterion }) => criterion.trim())
-        }
-      : undefined)
+      : (this.draftPartAnswers[index] ?? []).map(answer => answer.trim()).find(Boolean) ?? (this.draftAnswers[index] ?? '').trim())
+    const responsePartDetails = kinds.map((kind, index) => ({
+      answers: this.draftPartAnswers[index] ?? [],
+      criteria: kind === 'long-text'
+        ? (this.draftPartCriteria[index] ?? []).filter(({ criterion }) => criterion.trim())
+        : [],
+      anyAnswer: this.draftPartAnyAnswers[index] === true
+    }))
 
     if (responsePartDetails.some(details => details?.criteria.some(({ points }) => !Number.isInteger(points) || points < 1))) {
       this.saveError = 'Each grading criterion needs a positive whole-number weight.'
@@ -189,6 +197,7 @@ export default class QuestionairePaneCreateQuestionFillInTheBlank extends Questi
   }
 
   private updateAnswer (index: number, value: string) {
+    this.draftDirty = true
     const answers = this.draftAnswers.slice()
     while (answers.length <= index) {
       answers.push('')
@@ -199,6 +208,7 @@ export default class QuestionairePaneCreateQuestionFillInTheBlank extends Questi
   }
 
   private updateResponseKind (index: number, kind: 'short-text' | 'long-text') {
+    this.draftDirty = true
     const kinds = this.draftResponseKinds.slice()
     while (kinds.length <= index) kinds.push('short-text')
     kinds[index] = kind
@@ -214,6 +224,7 @@ export default class QuestionairePaneCreateQuestionFillInTheBlank extends Questi
   }
 
   private updatePartAnswers (index: number, answers: string[]) {
+    this.draftDirty = true
     const all = this.draftPartAnswers.slice()
     while (all.length <= index) all.push([])
     all[index] = answers
@@ -221,6 +232,7 @@ export default class QuestionairePaneCreateQuestionFillInTheBlank extends Questi
   }
 
   private updatePartCriteria (index: number, criteria: GradingCriterion[]) {
+    this.draftDirty = true
     const all = this.draftPartCriteria.slice()
     while (all.length <= index) all.push([])
     all[index] = criteria
@@ -251,7 +263,7 @@ export default class QuestionairePaneCreateQuestionFillInTheBlank extends Questi
     this.focusInput(blank, '.questionaire-pane-create-question-fill-in-the-blank-criterion input[type="text"]', index + 1)
   }
 
-  private renderExplanationFields (blank: number) {
+  private renderExplanationFields (blank: number, includeCriteria = true) {
     const answers = this.partAnswers(blank)
     const criteria = this.draftPartCriteria[blank] ?? []
     return html`
@@ -264,6 +276,20 @@ export default class QuestionairePaneCreateQuestionFillInTheBlank extends Questi
             @click=${() => this.addPartAnswerAfter(blank, answers.length - 1)}
           >Add answer</button>
         </div>
+        <label>
+          <input
+            type="checkbox"
+            aria-label=${`Blank ${blank + 1} any answer is fine`}
+            .checked=${this.draftPartAnyAnswers[blank] === true}
+            @change=${(event: Event) => {
+              this.draftDirty = true
+              const next = this.draftPartAnyAnswers.slice()
+              next[blank] = (event.currentTarget as HTMLInputElement).checked
+              this.draftPartAnyAnswers = next
+            }}
+          />
+          Any answer is fine
+        </label>
         ${answers.map((answer, index) => html`
           <div class="questionaire-pane-create-question-fill-in-the-blank-accepted-answer">
             <input
@@ -295,7 +321,7 @@ export default class QuestionairePaneCreateQuestionFillInTheBlank extends Questi
           </div>
         `)}
 
-        <div class="questionaire-pane-create-question-fill-in-the-blank-field-header">
+        ${includeCriteria ? html`<div class="questionaire-pane-create-question-fill-in-the-blank-field-header">
           <label>Grading criteria <span>(optional)</span></label>
           <button
             class="questionaire-pane-create-question-fill-in-the-blank-link-button"
@@ -352,11 +378,13 @@ export default class QuestionairePaneCreateQuestionFillInTheBlank extends Questi
             </div>
           `)
           : html`<div class="questionaire-pane-create-question-fill-in-the-blank-criteria-note">Accepted answers remain the fallback when no criteria are added. Give each criterion a point weight to control its share of this blank's score.</div>`}
+        ` : ''}
       </div>
     `
   }
 
   private updateQuestionDraftTitle (value: string) {
+    this.draftDirty = true
     this.draftTitle = value
     if (!this.pointsCustomized) {
       this.draftPoints = String(this.getBlankCount(value))
@@ -476,18 +504,7 @@ export default class QuestionairePaneCreateQuestionFillInTheBlank extends Questi
             ${responseKinds[index] === 'long-text'
               ? this.renderExplanationFields(index)
               : html`
-                <div class="questionaire-pane-create-question-fill-in-the-blank-answer-editor">
-                  <questionaire-pane-formatted-text-editor
-                    class="questionaire-pane-create-question-fill-in-the-blank-answer-input"
-                    single-line
-                    placeholder="Answer"
-                    .value=${answer}
-                    @questionaire-formatted-text-input=${(event: CustomEvent<{ value: string }>) => {
-                      this.updateAnswer(index, event.detail.value)
-                    }}
-                  ></questionaire-pane-formatted-text-editor>
-                  <questionaire-pane-formatting-toolbar></questionaire-pane-formatting-toolbar>
-                </div>
+                ${this.renderExplanationFields(index, false)}
               `}
             </div>
           `)}
