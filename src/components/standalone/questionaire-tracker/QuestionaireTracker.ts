@@ -14,6 +14,7 @@ type TrackerTask = {
   id: string
   text: string
   completed: boolean
+  resource?: NamedNode
 }
 
 type TrackerDay = {
@@ -36,6 +37,15 @@ const shiftDate = (date: string, offset: number): string => {
   const shifted = new Date(`${date}T12:00:00`)
   shifted.setDate(shifted.getDate() + offset)
   return localDate(shifted)
+}
+
+const isValidDate = (date: string): boolean => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false
+  const [year, month, day] = date.split('-').map(Number)
+  const parsed = new Date(Date.UTC(year, month - 1, day))
+  return parsed.getUTCFullYear() === year &&
+    parsed.getUTCMonth() === month - 1 &&
+    parsed.getUTCDate() === day
 }
 
 @customElement('questionaire-tracker')
@@ -74,6 +84,20 @@ export default class QuestionaireTracker extends WebComponent {
 
   @state()
   private accessor error = ''
+
+  @state()
+  private accessor editingTask: string | null = null
+
+  @state()
+  private accessor editingText = ''
+
+  @state()
+  private accessor editingDate = ''
+
+  @state()
+  private accessor dropTargetDate = ''
+
+  private draggedTask: { date: string, id: string } | null = null
 
   protected willUpdate (changed: PropertyValues<this>): void {
     if (changed.has('user') || changed.has('store')) void this.load()
@@ -127,7 +151,12 @@ export default class QuestionaireTracker extends WebComponent {
     const days = new Map<string, TrackerDay>()
     tasks.forEach(task => {
       const day = days.get(task.date) ?? { date: task.date, tasks: [] }
-      day.tasks.push({ id: task.id, text: task.text, completed: task.completed })
+      day.tasks.push({
+        id: task.id,
+        text: task.text,
+        completed: task.completed,
+        ...(task.resource ? { resource: task.resource } : {})
+      })
       days.set(task.date, day)
     })
     return [...days.values()]
@@ -137,17 +166,22 @@ export default class QuestionaireTracker extends WebComponent {
     return days.flatMap(day => day.tasks.map(task => ({ ...task, date: day.date })))
   }
 
-  private async save (days: TrackerDay[]): Promise<void> {
+  private async save (days: TrackerDay[]): Promise<boolean> {
+    const previousDays = this.days
     this.days = days
     if (!this.store || !this.user || !this.trackerData) {
       this.error = 'Your study tracker is unavailable until you are signed in.'
-      return
+      this.days = previousDays
+      return false
     }
     try {
       this.trackerData = await saveStudyTracker(this.store, this.user, this.trackerData, this.tasksFromDays(days))
       this.error = ''
+      return true
     } catch (error) {
+      this.days = previousDays
       this.error = error instanceof Error ? error.message : 'Your study tracker could not be saved.'
+      return false
     }
   }
 
@@ -181,6 +215,94 @@ export default class QuestionaireTracker extends WebComponent {
       : this.days.filter(day => day.date !== current.date))
   }
 
+  private taskKey (date: string, id: string): string {
+    return `${date}:${id}`
+  }
+
+  private beginEditing (task: TrackerTask, date: string): void {
+    this.editingTask = this.taskKey(date, task.id)
+    this.editingText = task.text
+    this.editingDate = date
+    this.error = ''
+  }
+
+  private cancelEditing (): void {
+    this.editingTask = null
+    this.editingText = ''
+    this.editingDate = ''
+  }
+
+  private async saveEditing (date: string, task: TrackerTask): Promise<void> {
+    const text = this.editingText.trim()
+    if (!text) return
+    if (!isValidDate(this.editingDate)) {
+      this.error = 'Choose a valid due date.'
+      return
+    }
+    if (await this.save(this.daysWithTaskMoved(date, { ...task, text }, this.editingDate))) this.cancelEditing()
+  }
+
+  private daysWithTaskMoved (fromDate: string, task: TrackerTask, toDate: string): TrackerDay[] {
+    const current = this.dayForDate(fromDate)
+    const updatedTask = { ...task, date: toDate }
+    if (toDate === fromDate) {
+      return [...this.days.filter(day => day.date !== fromDate), {
+        ...current,
+        tasks: current.tasks.map(item => item.id === task.id ? updatedTask : item)
+      }]
+    }
+    const sourceDay = { ...current, tasks: current.tasks.filter(item => item.id !== task.id) }
+    const destination = this.dayForDate(toDate)
+    const nextDays = this.days.filter(day => day.date !== fromDate && day.date !== toDate)
+    if (sourceDay.tasks.length) nextDays.push(sourceDay)
+    nextDays.push({ ...destination, tasks: [...destination.tasks, updatedTask] })
+    return nextDays
+  }
+
+  private handleTaskDragStart (event: DragEvent, task: TrackerTask, date: string): void {
+    this.draggedTask = { date, id: task.id }
+    event.dataTransfer?.setData('text/plain', task.text)
+    if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move'
+  }
+
+  private handleTaskDragEnd (): void {
+    this.draggedTask = null
+    this.dropTargetDate = ''
+  }
+
+  private handleDayDragOver (event: DragEvent, date: string): void {
+    if (!this.draggedTask) return
+    event.preventDefault()
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+    this.dropTargetDate = date
+  }
+
+  private handleDayDragLeave (event: DragEvent, date: string): void {
+    const card = event.currentTarget as HTMLElement
+    if (card.contains(event.relatedTarget as Node | null)) return
+    if (this.dropTargetDate === date) this.dropTargetDate = ''
+  }
+
+  private async handleDayDrop (event: DragEvent, date: string): Promise<void> {
+    event.preventDefault()
+    const dragged = this.draggedTask
+    this.handleTaskDragEnd()
+    if (!dragged || dragged.date === date) return
+    const task = this.dayForDate(dragged.date).tasks.find(item => item.id === dragged.id)
+    if (!task) return
+    await this.save(this.daysWithTaskMoved(dragged.date, task, date))
+  }
+
+  private handleEditingKeydown (event: KeyboardEvent, date: string, task: TrackerTask): void {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      this.cancelEditing()
+    } else if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault()
+      void this.saveEditing(date, task)
+    }
+  }
+
   private formatDate (date: string): string {
     return new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
       .format(new Date(`${date}T00:00:00`))
@@ -195,13 +317,42 @@ export default class QuestionaireTracker extends WebComponent {
   }
 
   private renderTask (task: TrackerTask, date: string, removable: boolean) {
+    const editing = this.editingTask === this.taskKey(date, task.id)
+    // Progress-view tasks can be dragged to another day; editing the due date is
+    // the keyboard-accessible way to do the same move.
+    const movable = !removable && !editing
     return html`
-      <li class=${task.completed ? 'tracker-task tracker-task--complete' : 'tracker-task'}>
-        <label>
-          <input type="checkbox" .checked=${task.completed}
-            @change=${(event: Event) => this.updateTask(date, task.id, { completed: (event.target as HTMLInputElement).checked })}>
-          <span>${task.text}</span>
-        </label>
+      <li class=${task.completed ? 'tracker-task tracker-task--complete' : 'tracker-task'}
+        draggable=${movable ? 'true' : 'false'}
+        title=${movable ? 'Drag to another day, or select to change its due date' : nothing}
+        @dragstart=${movable ? (event: DragEvent) => this.handleTaskDragStart(event, task, date) : nothing}
+        @dragend=${movable ? () => this.handleTaskDragEnd() : nothing}>
+        <div class="tracker-task-main">
+          <label>
+            <input type="checkbox" .checked=${task.completed}
+              @change=${(event: Event) => this.updateTask(date, task.id, { completed: (event.target as HTMLInputElement).checked })}>
+          </label>
+          ${editing
+            ? html`
+              <div class="tracker-task-edit-fields">
+                <input class="tracker-task-edit" aria-label=${`Edit ${task.text}`} .value=${this.editingText}
+                  @input=${(event: Event) => { this.editingText = (event.target as HTMLInputElement).value }}
+                  @keydown=${(event: KeyboardEvent) => this.handleEditingKeydown(event, date, task)}>
+                <label class="tracker-task-date-edit">
+                  Due date
+                  <input type="date" aria-label=${`Due date for ${task.text}`} .value=${this.editingDate}
+                    @change=${(event: Event) => { this.editingDate = (event.target as HTMLInputElement).value }}>
+                </label>
+              </div>`
+            : html`<button type="button" class="tracker-task-text" aria-label=${`Edit ${task.text}`}
+                @click=${() => this.beginEditing(task, date)}>${task.text}</button>`}
+        </div>
+        ${editing ? html`
+          <span class="tracker-task-actions">
+            <button type="button" aria-label="Save task" @click=${() => void this.saveEditing(date, task)}>Save</button>
+            <button type="button" aria-label="Cancel editing task" @click=${() => this.cancelEditing()}>Cancel</button>
+          </span>
+        ` : nothing}
         ${removable ? html`
           <button type="button" aria-label=${`Remove ${task.text}`}
             @click=${() => this.removeTask(date, task.id)}>
@@ -273,7 +424,10 @@ export default class QuestionaireTracker extends WebComponent {
             ${progressDays.map(day => {
               const completed = day.tasks.filter(task => task.completed).length
               return html`
-                <article class="tracker-day-card">
+                <article class=${this.dropTargetDate === day.date ? 'tracker-day-card tracker-day-card--drop-target' : 'tracker-day-card'}
+                  @dragover=${(event: DragEvent) => this.handleDayDragOver(event, day.date)}
+                  @dragleave=${(event: DragEvent) => this.handleDayDragLeave(event, day.date)}
+                  @drop=${(event: DragEvent) => void this.handleDayDrop(event, day.date)}>
                   <header>
                     <div>
                       <span class="tracker-day-card-date">${day.date === today() ? 'Today' : this.formatDate(day.date)}</span>

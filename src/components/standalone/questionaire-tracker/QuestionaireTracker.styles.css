@@ -155,22 +155,30 @@ h1 {
 }
 
 .tracker-task {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
   min-height: 48px;
   border-bottom: 1px solid var(--solid-ui-color-gray-200, #ddd9e8);
 }
 
-.tracker-task label {
+.tracker-task-main {
   display: flex;
   align-items: center;
+  width: 100%;
+  min-width: 0;
   gap: 12px;
+}
+
+.tracker-task-main > label {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
   min-width: 0;
 }
 
-.tracker-task input {
+.tracker-task-main > label input {
   width: 18px;
   height: 18px;
   flex: 0 0 18px;
@@ -180,12 +188,95 @@ h1 {
   overflow-wrap: anywhere;
 }
 
-.tracker-task--complete span {
+.tracker-task-text {
+  display: block;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  border: 0;
+  padding: 8px 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: text;
+}
+
+.tracker-task label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.tracker-task-text:hover,
+.tracker-task-text:focus-visible {
+  color: var(--solid-ui-color-purple-700, #5b3f9f);
+  text-decoration: underline;
+}
+
+.tracker-task-edit {
+  min-width: 0;
+  flex: 1;
+  min-height: 36px;
+  border: 1px solid var(--solid-ui-color-purple-500, #8064c7);
+  border-radius: 6px;
+  padding: 6px 8px;
+  color: inherit;
+  background: var(--solid-ui-color-white, #fff);
+  font: inherit;
+}
+
+.tracker-task-edit-fields {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  gap: 8px;
+}
+
+.tracker-task-date-edit {
+  display: grid;
+  flex: 0 0 auto;
+  gap: 2px;
+  color: var(--solid-ui-color-gray-600, #625e73);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.tracker-task-date-edit input {
+  min-height: 34px;
+  border: 1px solid var(--solid-ui-color-purple-500, #8064c7);
+  border-radius: 6px;
+  padding: 4px 6px;
+  color: inherit;
+  background: var(--solid-ui-color-white, #fff);
+  font: inherit;
+}
+
+.tracker-task-actions {
+  display: flex;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.tracker-task-actions button {
+  flex: 0 0 auto;
+  width: auto;
+  min-height: 34px;
+  padding: 4px 8px;
+  color: var(--solid-ui-color-purple-700, #5b3f9f);
+  font-size: 0.875rem;
+}
+
+.tracker-task--complete .tracker-task-text {
   color: var(--solid-ui-color-gray-500, #817d8e);
   text-decoration: line-through;
 }
 
-.tracker-task button {
+.tracker-task > button {
   display: grid;
   flex: 0 0 42px;
   place-items: center;
@@ -311,6 +402,20 @@ h1 {
   font-size: 0.9375rem;
 }
 
+.tracker-day-card .tracker-task[draggable='true'] {
+  cursor: grab;
+}
+
+.tracker-day-card .tracker-task[draggable='true']:active {
+  cursor: grabbing;
+}
+
+.tracker-day-card--drop-target {
+  border: 2px dashed var(--solid-ui-color-primary, #7c4dff);
+  padding: 17px;
+  background: var(--solid-ui-color-lavender-300, #e6dcff);
+}
+
 .tracker-day-card .tracker-task input {
   width: 16px;
   height: 16px;
@@ -360,6 +465,11 @@ h1 {
     align-items: stretch;
     flex-direction: column;
   }
+
+  .tracker-task-edit-fields {
+    align-items: stretch;
+    flex-direction: column;
+  }
 }
 
 :host([layout='mobile']) {
@@ -377,6 +487,11 @@ h1 {
   }
 
   .tracker-add > div {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .tracker-task-edit-fields {
     align-items: stretch;
     flex-direction: column;
   }

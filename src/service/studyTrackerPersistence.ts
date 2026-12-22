@@ -11,6 +11,8 @@ export interface StudyTrackerTask {
   date: string
   text: string
   completed: boolean
+  /** Resource associated with the task, such as the quiz it opens. */
+  resource?: NamedNode
 }
 
 export interface StudyTrackerData {
@@ -19,6 +21,30 @@ export interface StudyTrackerData {
 }
 
 const writes = new WeakMap<LiveStore, Promise<unknown>>()
+
+// The Pod server can briefly restart (about 20 seconds); retry network failures
+// across that window instead of failing the user's change immediately.
+const networkRetryDelaysMs = [2_000, 4_000, 8_000, 16_000]
+const unreachableMessage = 'Your Pod could not be reached. It may be restarting'
+
+function isNetworkError (error: unknown): boolean {
+  if (statusOf(error) === 999) return true
+  const message = error instanceof Error ? error.message : String(error)
+  return /failed to fetch|networkerror|load failed|network request failed/i.test(message)
+}
+
+async function withNetworkRetry<T> (operation: () => Promise<T>, action: string): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await operation()
+    } catch (error) {
+      if (!isNetworkError(error)) throw error
+      const delay = networkRetryDelaysMs[attempt]
+      if (delay === undefined) throw new Error(`${unreachableMessage}, so ${action}. Please try again in a minute.`)
+      await new Promise(resolve => setTimeout(resolve, delay))
+    }
+  }
+}
 
 function statusOf (error: unknown): number | undefined {
   const failure = error as { status?: number, response?: { status?: number } }
@@ -47,13 +73,15 @@ function readTasks (store: LiveStore, document: NamedNode): StudyTrackerTask[] {
     .map(subject => {
     const date = store.any(subject, dc('date'), undefined, document)?.value
     const text = store.any(subject, dc('title'), undefined, document)?.value
+    const resource = store.any(subject, dc('relation'), undefined, document)
     const state = store.any(subject, wf('state'), undefined, document)
     if (!date || !text || !state) throw new Error('Invalid study tracker task data.')
     return {
       id: taskId(subject, document),
       date,
       text,
-      completed: state.equals(wf('Closed'))
+      completed: state.equals(wf('Closed')),
+      ...(resource?.termType === 'NamedNode' ? { resource: sym(resource.value) } : {})
     }
     })
 }
@@ -70,8 +98,10 @@ async function loadDocument (store: LiveStore, document: NamedNode): Promise<boo
 }
 
 export async function loadStudyTracker (store: LiveStore, user: NamedNode): Promise<StudyTrackerData> {
-  const document = await locationFor(store, user)
-  if (!await loadDocument(store, document)) return { document, tasks: [] }
+  const document = await withNetworkRetry(() => locationFor(store, user), 'your study tracker could not be loaded')
+  if (!await withNetworkRetry(() => loadDocument(store, document), 'your study tracker could not be loaded')) {
+    return { document, tasks: [] }
+  }
   const tracker = sym(`${document.uri}#this`)
   const author = store.any(tracker, dc('author'), undefined, document)
   if (author?.value !== user.uri) throw new Error('Study tracker belongs to a different user.')
@@ -96,6 +126,7 @@ function serializeTracker (
     target.add(subject, wf('tracker'), tracker, document)
     target.add(subject, dc('title'), literal(task.text), document)
     target.add(subject, dc('date'), literal(task.date), document)
+    if (task.resource) target.add(subject, dc('relation'), task.resource, document)
     target.add(subject, wf('state'), task.completed ? wf('Closed') : wf('Open'), document)
   })
   return serialize(document, target, document.uri, 'text/turtle') as string
@@ -105,7 +136,7 @@ export async function saveStudyTracker (
   store: LiveStore, user: NamedNode, data: StudyTrackerData, tasks: readonly StudyTrackerTask[]
 ): Promise<StudyTrackerData> {
   const previous = writes.get(store) ?? Promise.resolve()
-  const operation = previous.catch(() => undefined).then(async () => {
+  const operation = previous.catch(() => undefined).then(() => withNetworkRetry(async () => {
     if (!store.fetcher) throw new Error('The Solid fetcher is unavailable.')
     const container = data.document.uri.slice(0, data.document.uri.lastIndexOf('/') + 1)
     await createContainerIfMissing(store, container)
@@ -117,7 +148,7 @@ export async function saveStudyTracker (
     store.removeDocument(data.document)
     await loadDocument(store, data.document)
     return { ...data, tasks: [...tasks] }
-  })
+  }, 'your latest change was not saved'))
   writes.set(store, operation)
   try {
     return await operation

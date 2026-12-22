@@ -17,6 +17,7 @@ vi.mock('../../../service/studyTrackerPersistence', () => ({
 afterEach(() => {
   localStorage.clear()
   document.body.replaceChildren()
+  vi.clearAllMocks()
 })
 
 describe('questionnaire tracker', () => {
@@ -24,6 +25,22 @@ describe('questionnaire tracker', () => {
     const date = new Date()
     date.setDate(date.getDate() + offset)
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+  }
+
+  const mountWithTask = async (): Promise<QuestionaireTracker> => {
+    const tracker = new QuestionaireTracker()
+    tracker.user = sym('https://pod.example/profile/card#me')
+    tracker.store = {} as never
+    document.body.append(tracker)
+    await tracker.updateComplete
+    await new Promise(resolve => setTimeout(resolve, 0))
+    await tracker.updateComplete
+    const input = tracker.shadowRoot!.querySelector<HTMLInputElement>('#tracker-task')!
+    input.value = 'Review vocabulary'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    tracker.shadowRoot!.querySelector('form')!.dispatchEvent(new SubmitEvent('submit', { bubbles: true, cancelable: true }))
+    await tracker.updateComplete
+    return tracker
   }
 
   it('adds and completes a task for the selected day', async () => {
@@ -80,6 +97,162 @@ describe('questionnaire tracker', () => {
     date.dispatchEvent(new Event('change', { bubbles: true }))
     await tracker.updateComplete
     expect(tracker.shadowRoot!.querySelector('#tracker-list-heading')?.textContent).toBe('Yesterday’s list')
+  })
+
+  it('enters task editing and saves with the explicit save action', async () => {
+    const tracker = await mountWithTask()
+    tracker.shadowRoot!.querySelector<HTMLButtonElement>('.tracker-task-text')!.click()
+    await tracker.updateComplete
+
+    const input = tracker.shadowRoot!.querySelector<HTMLInputElement>('.tracker-task-edit')!
+    expect(input.getAttribute('aria-label')).toBe('Edit Review vocabulary')
+    input.value = 'Review grammar'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    tracker.shadowRoot!.querySelector<HTMLButtonElement>('button[aria-label="Save task"]')!.click()
+    await new Promise(resolve => setTimeout(resolve, 0))
+    await tracker.updateComplete
+
+    expect(tracker.shadowRoot!.textContent).toContain('Review grammar')
+    expect(tracker.shadowRoot!.querySelector('.tracker-task-edit')).toBeNull()
+    const calls = vi.mocked(saveStudyTracker).mock.calls
+    expect(calls[calls.length - 1]?.[3]).toEqual([
+      expect.objectContaining({ text: 'Review grammar' })
+    ])
+  })
+
+  it('saves edited task text with Enter and cancels with Escape', async () => {
+    const tracker = await mountWithTask()
+    tracker.shadowRoot!.querySelector<HTMLButtonElement>('.tracker-task-text')!.click()
+    await tracker.updateComplete
+    const input = tracker.shadowRoot!.querySelector<HTMLInputElement>('.tracker-task-edit')!
+    input.value = 'Updated task'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    await new Promise(resolve => setTimeout(resolve, 0))
+    await tracker.updateComplete
+    expect(tracker.shadowRoot!.textContent).toContain('Updated task')
+
+    tracker.shadowRoot!.querySelector<HTMLButtonElement>('.tracker-task-text')!.click()
+    await tracker.updateComplete
+    const cancelInput = tracker.shadowRoot!.querySelector<HTMLInputElement>('.tracker-task-edit')!
+    cancelInput.value = 'Discarded task'
+    cancelInput.dispatchEvent(new Event('input', { bubbles: true }))
+    cancelInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await tracker.updateComplete
+    expect(tracker.shadowRoot!.textContent).toContain('Updated task')
+    expect(tracker.shadowRoot!.textContent).not.toContain('Discarded task')
+  })
+
+  it('moves a task to a new due date and updates both tracker views', async () => {
+    const tracker = await mountWithTask()
+    const callsBeforeMove = vi.mocked(saveStudyTracker).mock.calls
+    const original = callsBeforeMove[callsBeforeMove.length - 1]?.[3][0]
+    const destination = dateForOffset(2)
+
+    tracker.shadowRoot!.querySelector<HTMLButtonElement>('.tracker-task-text')!.click()
+    await tracker.updateComplete
+    const dueDate = tracker.shadowRoot!.querySelector<HTMLInputElement>('[aria-label="Due date for Review vocabulary"]')!
+    dueDate.value = destination
+    dueDate.dispatchEvent(new Event('change', { bubbles: true }))
+    tracker.shadowRoot!.querySelector<HTMLButtonElement>('button[aria-label="Save task"]')!.click()
+    await new Promise(resolve => setTimeout(resolve, 0))
+    await tracker.updateComplete
+
+    const callsAfterMove = vi.mocked(saveStudyTracker).mock.calls
+    const moved = callsAfterMove[callsAfterMove.length - 1]?.[3][0]
+    expect(moved).toEqual(expect.objectContaining({
+      id: original?.id,
+      text: 'Review vocabulary',
+      date: destination,
+      completed: false
+    }))
+
+    const dailyDate = tracker.shadowRoot!.querySelector<HTMLInputElement>('#tracker-date')!
+    dailyDate.value = destination
+    dailyDate.dispatchEvent(new Event('change', { bubbles: true }))
+    await tracker.updateComplete
+    expect(tracker.shadowRoot!.textContent).toContain('Review vocabulary')
+
+    tracker.shadowRoot!.querySelector<HTMLButtonElement>('#tracker-progress-tab')!.click()
+    await tracker.updateComplete
+    const rangeEnd = tracker.shadowRoot!.querySelector<HTMLInputElement>('#tracker-range-end')!
+    rangeEnd.value = destination
+    rangeEnd.dispatchEvent(new Event('change', { bubbles: true }))
+    await tracker.updateComplete
+    const destinationCard = Array.from(tracker.shadowRoot!.querySelectorAll('.tracker-day-card'))
+      .find(card => card.querySelector('h2')?.textContent === destination)
+    expect(destinationCard?.textContent).toContain('Review vocabulary')
+  })
+
+  it('drags a task to another day in the progress view', async () => {
+    const tracker = await mountWithTask()
+    const destination = dateForOffset(1)
+    tracker.shadowRoot!.querySelector<HTMLButtonElement>('#tracker-progress-tab')!.click()
+    await tracker.updateComplete
+    const rangeEnd = tracker.shadowRoot!.querySelector<HTMLInputElement>('#tracker-range-end')!
+    rangeEnd.value = destination
+    rangeEnd.dispatchEvent(new Event('change', { bubbles: true }))
+    await tracker.updateComplete
+
+    const cardFor = (date: string) => Array.from(tracker.shadowRoot!.querySelectorAll('.tracker-day-card'))
+      .find(card => card.querySelector('h2')?.textContent === date)!
+    const task = cardFor(dateForOffset(0)).querySelector<HTMLLIElement>('.tracker-task')!
+    expect(task.getAttribute('draggable')).toBe('true')
+
+    task.dispatchEvent(new Event('dragstart', { bubbles: true }))
+    const dragOver = new Event('dragover', { bubbles: true, cancelable: true })
+    cardFor(destination).dispatchEvent(dragOver)
+    expect(dragOver.defaultPrevented).toBe(true)
+    await tracker.updateComplete
+    expect(cardFor(destination).classList.contains('tracker-day-card--drop-target')).toBe(true)
+    cardFor(destination).dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }))
+    await new Promise(resolve => setTimeout(resolve, 0))
+    await tracker.updateComplete
+
+    const calls = vi.mocked(saveStudyTracker).mock.calls
+    expect(calls[calls.length - 1]?.[3]).toEqual([
+      expect.objectContaining({ text: 'Review vocabulary', date: destination })
+    ])
+    expect(cardFor(destination).textContent).toContain('Review vocabulary')
+    expect(cardFor(dateForOffset(0)).textContent).not.toContain('Review vocabulary')
+    expect(cardFor(destination).classList.contains('tracker-day-card--drop-target')).toBe(false)
+  })
+
+  it('rejects an invalid due date and can cancel the date edit', async () => {
+    const tracker = await mountWithTask()
+    tracker.shadowRoot!.querySelector<HTMLButtonElement>('.tracker-task-text')!.click()
+    await tracker.updateComplete
+    const dueDate = tracker.shadowRoot!.querySelector<HTMLInputElement>('[aria-label="Due date for Review vocabulary"]')!
+    dueDate.value = 'not-a-date'
+    dueDate.dispatchEvent(new Event('change', { bubbles: true }))
+    const saveCalls = vi.mocked(saveStudyTracker).mock.calls.length
+    tracker.shadowRoot!.querySelector<HTMLButtonElement>('button[aria-label="Save task"]')!.click()
+    await tracker.updateComplete
+
+    expect(vi.mocked(saveStudyTracker).mock.calls).toHaveLength(saveCalls)
+    expect(tracker.shadowRoot!.querySelector('[role="status"]')?.textContent).toContain('valid due date')
+    tracker.shadowRoot!.querySelector<HTMLButtonElement>('button[aria-label="Cancel editing task"]')!.click()
+    await tracker.updateComplete
+    expect(tracker.shadowRoot!.textContent).toContain('Review vocabulary')
+    expect(tracker.shadowRoot!.querySelector('[aria-label="Due date for Review vocabulary"]')).toBeNull()
+  })
+
+  it('keeps editing and reports a persistence failure', async () => {
+    const tracker = await mountWithTask()
+    const saveError = new Error('Pod is offline')
+    vi.mocked(saveStudyTracker).mockRejectedValueOnce(saveError)
+
+    tracker.shadowRoot!.querySelector<HTMLButtonElement>('.tracker-task-text')!.click()
+    await tracker.updateComplete
+    const input = tracker.shadowRoot!.querySelector<HTMLInputElement>('.tracker-task-edit')!
+    input.value = 'Not saved'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    tracker.shadowRoot!.querySelector<HTMLButtonElement>('button[aria-label="Save task"]')!.click()
+    await new Promise(resolve => setTimeout(resolve, 0))
+    await tracker.updateComplete
+
+    expect(tracker.shadowRoot!.querySelector('.tracker-task-edit')).not.toBeNull()
+    expect(tracker.shadowRoot!.querySelector('[role="status"]')?.textContent).toContain('Pod is offline')
   })
 
   it('shows a five-day progress view and supports opening a day', async () => {

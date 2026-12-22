@@ -47,8 +47,33 @@ describe('questionnaire tracker add dialog', () => {
     expect(tasks).toEqual([expect.objectContaining({
       date: '2026-12-20',
       text: 'Complete quiz: Vocabulary review',
-      completed: false
+      completed: false,
+      resource: expect.objectContaining({ uri: 'https://pod.example/quizzes/quiz.ttl#this' })
     })])
     expect(loadStudyTracker).toHaveBeenCalled()
+  })
+
+  it('assigns an English activity with a human-readable title and relation', async () => {
+    const dialog = new QuestionaireTrackerAddDialog()
+    dialog.activityLabel = 'English paragraph'
+    dialog.activityTitle = 'Explain how the setting affects the character.'
+    dialog.activityResource = sym('https://pod.example/questionaire/english-practice/drafts/paragraph-setting.ttl')
+    dialog.store = {} as never
+    dialog.user = sym('https://pod.example/profile/card#me')
+    document.body.append(dialog)
+    await dialog.updateComplete
+
+    const root = dialog.shadowRoot!
+    const date = root.querySelector<HTMLInputElement>('#tracker-quiz-date')!
+    date.value = '2026-12-21'
+    date.dispatchEvent(new Event('change', { bubbles: true }))
+    root.querySelector<HTMLElement>('.tracker-dialog-actions solid-ui-button[variant="primary"]')!.click()
+    await vi.waitFor(() => expect(saveStudyTracker).toHaveBeenCalled())
+
+    expect(vi.mocked(saveStudyTracker).mock.calls[0][3]).toEqual([expect.objectContaining({
+      date: '2026-12-21',
+      text: 'Complete English paragraph: Explain how the setting affects the character.',
+      resource: expect.objectContaining({ uri: 'https://pod.example/questionaire/english-practice/drafts/paragraph-setting.ttl' })
+    })])
   })
 })
