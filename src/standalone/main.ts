@@ -94,6 +94,7 @@ import QuestionnaireAccessControlModal from '../components/standalone/questionna
 import QuestionnaireAccessSelectionDialog from '../components/standalone/questionnaire-access/QuestionnaireAccessSelectionDialog'
 import { loadChatInboxNotifications, sendChatInboxNotifications, type ChatInboxNotification } from '../service/chatNotifications'
 import { markInboxNotificationRead } from '../service/inboxNotifications'
+import { renderSolidModulesExperiment } from '../experimental/solid-modules/solidModulesExperiment'
 
 declare global {
   interface Window {
@@ -2205,6 +2206,10 @@ async function start (): Promise<void> {
   updatePageHeaderRegistrationLink()
   restoreLoginReturnUrl()
   const contract = parseStandaloneUrl(window.location.href)
+  if (new URL(window.location.href).searchParams.has('solid-modules-experiment')) {
+    await renderSolidModulesExperiment(app, store, contract.subject ? sym(contract.subject) : undefined)
+    return
+  }
   if (contract.subject) {
     await openSubject(contract.subject)
     return
