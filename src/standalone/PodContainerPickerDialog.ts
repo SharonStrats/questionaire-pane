@@ -14,7 +14,7 @@ import '~icons/lucide/x'
 
 const ldp = Namespace('http://www.w3.org/ns/ldp#')
 
-type CreationFormat = 'quiz' | 'survey'
+type CreationFormat = 'quiz' | 'survey' | 'learning-module'
 
 type PodContainer = {
   url: string
@@ -123,7 +123,7 @@ export default class PodContainerPickerDialog extends DialogComponent<void> {
   }
 
   protected render () {
-    const formatLabel = this.format === 'survey' ? 'survey' : 'quiz'
+    const formatLabel = this.format === 'survey' ? 'survey' : this.format === 'learning-module' ? 'learning module' : 'quiz'
     return html`
       <solid-ui-dialog>
         <solid-ui-dialog-header slot="header">

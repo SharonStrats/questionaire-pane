@@ -1,6 +1,7 @@
 import { graph, literal, Namespace, serialize, sym, type LiveStore, type NamedNode } from 'rdflib'
 import type { FriendConversation } from './friendChatClient'
 import { createNotificationId, isInboxNotificationRead } from './inboxNotifications'
+import { loadResource } from '../standalone/library'
 
 const quiz = Namespace('https://sharonstrats.github.io/solidnext-vocab/vocab/quiz#')
 const dct = Namespace('http://purl.org/dc/terms/')
@@ -51,17 +52,17 @@ export async function sendChatInboxNotifications (
 
 export async function loadChatInboxNotifications (store: LiveStore, me: NamedNode): Promise<{ notifications: ChatInboxNotification[], warnings: string[] }> {
   if (!store.fetcher) throw new Error('No Solid fetcher is available to read chat notifications.')
-  await store.fetcher.load(me.doc())
+  await loadResource(store, me)
   const inbox = store.any(me, ldp('inbox'))
   if (inbox?.termType !== 'NamedNode') return { notifications: [], warnings: ['Your profile does not advertise a Solid inbox.'] }
-  await store.fetcher.load(sym(inbox.value))
+  await loadResource(store, sym(inbox.value))
   const members = store.each(sym(inbox.value), ldp('contains')).filter((term): term is NamedNode => term.termType === 'NamedNode')
   const documents = members.slice(-100)
   const notifications: ChatInboxNotification[] = []
   const warnings: string[] = members.length > 100 ? ['Showing chat notifications from up to 100 listed inbox items.'] : []
   const readFailures: string[] = []
   const inspect = async (document: NamedNode): Promise<void> => {
-    await store.fetcher.load(document.doc())
+    await loadResource(store, document)
     const subjects = store.each(undefined, rdf('type'), quiz('ChatNotification'), document.doc())
     for (const subject of subjects) {
       if (subject.termType !== 'NamedNode') continue

@@ -82,7 +82,7 @@
     "rdflib": "2.4.2",
     "socket.io-client": "^4.8.3",
     "solid-logic": "6.2.2-5",
-    "solid-ui": "5.1.2-6",
+    "solid-ui": "5.1.2-7",
     "vite": "^8.0.16",
     "vitest": "^4.0.18",
     "vitest-axe": "^0.1.0"
