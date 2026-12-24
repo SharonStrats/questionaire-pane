@@ -127,6 +127,17 @@ h1 {
   color: var(--solid-ui-color-red-700, #a23e3e);
 }
 
+.tracker-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--solid-ui-color-gray-600, #625e73);
+}
+
+.tracker-loading solid-ui-spinner {
+  --solid-ui-spinner-size: 16px;
+}
+
 .tracker-list {
   border: 1px solid var(--solid-ui-color-gray-200, #ddd9e8);
   border-radius: 16px;

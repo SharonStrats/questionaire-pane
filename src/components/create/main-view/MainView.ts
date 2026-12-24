@@ -18,6 +18,7 @@ import '../area-view/AreaView'
 import '../../provider/QuestionaireProvider'
 import '../../take/main-view/MainView'
 import '../import-review/ImportReview'
+import 'solid-ui/components/spinner'
 import '~icons/lucide/x'
 import '~icons/lucide/file-up'
 
@@ -445,6 +446,7 @@ export default class QuestionairePaneCreateMainView extends WebComponent {
     const subject = questionaire.subject
     const isQuestionArea = this.showQuestionArea || this.questionListStatus === 'populated'
     const showStarter = this.questionListStatus === 'empty' && !isQuestionArea
+    const showQuestionListLoading = this.questionListStatus === 'loading'
 
     return html`
       <div class="questionaire-pane-create-main-view">
@@ -456,7 +458,14 @@ export default class QuestionairePaneCreateMainView extends WebComponent {
                 @questionaire-format-changed=${this.handleFormatChanged}
               ></questionaire-pane-create-header>
               <questionaire-pane-create-content-view>
-                ${showStarter
+                ${showQuestionListLoading
+                  ? html`
+                      <p class="questionaire-pane-create-question-list-loading" role="status">
+                        <solid-ui-spinner label="Loading questionnaire"></solid-ui-spinner>
+                        <span>Loading questionnaire…</span>
+                      </p>
+                    `
+                  : showStarter
                   ? html`
                       <questionaire-pane-create-starter-view
                         @questionaire-question-created=${this.showQuestions}

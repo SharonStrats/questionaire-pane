@@ -32,6 +32,9 @@ export default class QuestionairePaneCreateQuestionAreaView extends WebComponent
   private accessor editorDismissed = false
 
   @state()
+  private accessor questionEditorLoading = false
+
+  @state()
   private accessor questions: QuestionaireQuestionSummary[] = []
 
   @state()
@@ -54,6 +57,7 @@ export default class QuestionairePaneCreateQuestionAreaView extends WebComponent
   private accessor editingPassageUri: string | null = null
 
   private questionsRefreshToken = 0
+  private questionSelectionToken = 0
   private questionsKey = ''
 
   @property({ attribute: false })
@@ -82,6 +86,7 @@ export default class QuestionairePaneCreateQuestionAreaView extends WebComponent
       this.activeQuestionUri = null
       this.activeQuestionTypeUri = null
       this.editorDismissed = false
+      this.questionEditorLoading = false
       this.questionsKey = ''
       return
     }
@@ -133,6 +138,7 @@ export default class QuestionairePaneCreateQuestionAreaView extends WebComponent
       this.activeQuestionUri = null
       this.activeQuestionTypeUri = null
       this.editorDismissed = false
+      this.questionEditorLoading = false
       return
     }
 
@@ -202,11 +208,19 @@ export default class QuestionairePaneCreateQuestionAreaView extends WebComponent
     await this.addQuestion(questionTypeUri, '')
   }
 
-  private handleSidebarSelection (event: CustomEvent<{ questionUri: string }>) {
+  private async handleSidebarSelection (event: CustomEvent<{ questionUri: string }>) {
+    const selectionToken = ++this.questionSelectionToken
+    this.questionEditorLoading = true
+    this.activeQuestionUri = null
+    this.activeQuestionTypeUri = null
+    await this.updateComplete
+    if (selectionToken !== this.questionSelectionToken) return
+
     this.activeQuestionUri = event.detail.questionUri
     const selectedQuestion = this.questions.find((question) => question.question.uri === event.detail.questionUri)
     this.activeQuestionTypeUri = selectedQuestion?.typeUri ?? null
     this.editorDismissed = false
+    this.questionEditorLoading = false
   }
 
   private handleQuestionDeleted (event: CustomEvent<{ questionUri: string }>) {
@@ -354,7 +368,7 @@ export default class QuestionairePaneCreateQuestionAreaView extends WebComponent
         ${showLearningPassageEditor ? '' : html`
           <div class="questionaire-pane-create-question-area-view-editor">
             <div class="questionaire-pane-create-question-area-view-editor-card">
-              ${this.questionsLoading && questions.length === 0
+              ${this.questionEditorLoading || (this.questionsLoading && questions.length === 0)
                 ? html`
                     <div class="questionaire-pane-create-question-area-view-loading" role="status">
                       <span class="questionaire-pane-create-question-area-view-spinner" aria-hidden="true"></span>

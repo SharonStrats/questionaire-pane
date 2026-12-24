@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import QuestionaireTracker from './QuestionaireTracker'
 import { sym } from 'rdflib'
-import { saveStudyTracker } from '../../../service/studyTrackerPersistence'
+import { loadStudyTracker, saveStudyTracker, type StudyTrackerData } from '../../../service/studyTrackerPersistence'
 
 const trackerTestData = vi.hoisted(() => ({
   document: { uri: 'https://pod.example/questionaire/study-tracker/index.ttl' },
@@ -69,6 +69,28 @@ describe('questionnaire tracker', () => {
     expect(calls[calls.length - 1]?.[3]).toEqual([
       expect.objectContaining({ text: 'Review vocabulary', completed: true, date: expect.any(String) })
     ])
+  })
+
+  it('shows the shared spinner while tracker data is loading', async () => {
+    let resolveLoad!: (data: StudyTrackerData) => void
+    const pendingLoad = new Promise<StudyTrackerData>(resolve => {
+      resolveLoad = resolve
+    })
+    vi.mocked(loadStudyTracker).mockReturnValue(pendingLoad)
+
+    const tracker = new QuestionaireTracker()
+    tracker.user = sym('https://pod.example/profile/card#me')
+    tracker.store = {} as never
+    document.body.append(tracker)
+    await tracker.updateComplete
+
+    expect(tracker.shadowRoot!.querySelector('[role="status"]')?.textContent).toContain('Loading your study tracker')
+    expect(tracker.shadowRoot!.querySelector('solid-ui-spinner')).not.toBeNull()
+
+    resolveLoad({ document: sym(trackerTestData.document.uri), tasks: [] })
+    await pendingLoad
+    await tracker.updateComplete
+    expect(tracker.shadowRoot!.querySelector('solid-ui-spinner')).toBeNull()
   })
 
   it('keeps tasks separate for different days', async () => {

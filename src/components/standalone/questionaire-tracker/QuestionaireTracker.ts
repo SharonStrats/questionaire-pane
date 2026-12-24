@@ -6,6 +6,7 @@ import { loadStudyTracker, saveStudyTracker, type StudyTrackerData, type StudyTr
 import styles from './QuestionaireTracker.styles.css'
 
 import 'solid-ui/components/button'
+import 'solid-ui/components/spinner'
 import '~icons/lucide/calendar-days'
 import '~icons/lucide/check'
 import '~icons/lucide/trash-2'
@@ -451,7 +452,12 @@ export default class QuestionaireTracker extends WebComponent {
   }
 
   render () {
-    if (this.loading) return html`<p class="tracker-status" role="status">Loading your study tracker…</p>`
+    if (this.loading) return html`
+      <p class="tracker-status tracker-loading" role="status">
+        <solid-ui-spinner label="Loading your study tracker"></solid-ui-spinner>
+        <span>Loading your study tracker…</span>
+      </p>
+    `
     return html`
       <main class="tracker">
         <header class="tracker-header">
