@@ -1,7 +1,7 @@
 import { Fetcher, graph, literal, Namespace, sym, UpdateManager } from 'rdflib'
 import { describe, expect, it, vi } from 'vitest'
 import { questionairePredicates } from './predicates'
-import { loadQuestionnaireResultDetails, loadQuestionnaireResults } from './questionnaireResults'
+import { createAnswerReview, loadQuestionnaireResultDetails, loadQuestionnaireResults } from './questionnaireResults'
 
 const dct = Namespace('http://purl.org/dc/terms/')
 const ldp = Namespace('http://www.w3.org/ns/ldp#')
@@ -94,5 +94,26 @@ describe('loadQuestionnaireResults', () => {
       return new Response()
     })
     await expect(loadQuestionnaireResultDetails(store, entries[0])).rejects.toEqual({ status: 500 })
+  })
+})
+
+describe('createAnswerReview', () => {
+  const types = questionairePredicates.question.questionType
+
+  it('explains incorrect positions, pairs, and missing selections', () => {
+    expect(createAnswerReview(types.ordering.value, ['A', 'C', 'B'], ['A', 'B', 'C'])).toEqual([
+      { label: 'Position 1', answer: 'A', expected: 'A', correct: true },
+      { label: 'Position 2', answer: 'C', expected: 'B', correct: false },
+      { label: 'Position 3', answer: 'B', expected: 'C', correct: false }
+    ])
+    expect(createAnswerReview(types.match.value, ['A → 2'], ['A → 1', 'B → 2'])).toEqual([
+      { label: 'Your match 1', answer: 'A → 2', expected: 'A → 1', correct: false },
+      { label: 'Missing match', answer: 'Not matched', expected: 'A → 1', correct: false, missing: true },
+      { label: 'Missing match', answer: 'Not matched', expected: 'B → 2', correct: false, missing: true }
+    ])
+    expect(createAnswerReview(types.selection.value, ['Red'], ['Red', 'Blue'])).toEqual([
+      { label: 'Selected', answer: 'Red', expected: 'Red', correct: true },
+      { label: 'Missing selection', answer: 'Not selected', expected: 'Blue', correct: false, missing: true }
+    ])
   })
 })

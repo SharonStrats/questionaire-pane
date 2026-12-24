@@ -29,8 +29,95 @@ interface SavedQuestionReview {
   title: string
   answers: string[]
   correctAnswers: string[]
+  questionTypeUri: string
+  answerReview: AnswerReviewItem[]
   explanation: string
   drawing?: string
+}
+
+export interface AnswerReviewItem {
+  label: string
+  answer: string
+  expected: string
+  correct: boolean
+  missing?: boolean
+}
+
+function normalizeReviewText (value: string): string {
+  return value.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase()
+}
+
+export function createAnswerReview (
+  questionTypeUri: string,
+  answers: string[],
+  correctAnswers: string[]
+): AnswerReviewItem[] {
+  const types = questionairePredicates.question.questionType
+  if (questionTypeUri === types.ordering.value) {
+    const length = Math.max(answers.length, correctAnswers.length)
+    return Array.from({ length }, (_, index) => {
+      const answer = answers[index] ?? 'No answer'
+      const expected = correctAnswers[index] ?? 'No item'
+      return {
+        label: `Position ${index + 1}`,
+        answer,
+        expected,
+        correct: normalizeReviewText(answer) === normalizeReviewText(expected)
+      }
+    })
+  }
+
+  if (questionTypeUri === types.match.value) {
+    const expectedSet = new Set(correctAnswers.map(normalizeReviewText))
+    const review: AnswerReviewItem[] = answers.map((answer, index) => ({
+      label: `Your match ${index + 1}`,
+      answer,
+      expected: expectedSet.has(normalizeReviewText(answer))
+        ? answer
+        : correctAnswers.find(expected => normalizeReviewText(expected).startsWith(
+          `${normalizeReviewText(answer.split(' → ')[0])} →`
+        )) ?? 'No matching pair',
+      correct: expectedSet.has(normalizeReviewText(answer))
+    }))
+    const submitted = new Set(answers.map(normalizeReviewText))
+    correctAnswers.forEach(expected => {
+      if (!submitted.has(normalizeReviewText(expected))) {
+        review.push({
+          label: 'Missing match',
+          answer: 'Not matched',
+          expected,
+          correct: false,
+          missing: true
+        })
+      }
+    })
+    return review
+  }
+
+  if (questionTypeUri === types.selection.value) {
+    const expectedSet = new Set(correctAnswers.map(normalizeReviewText))
+    const review: AnswerReviewItem[] = answers.map(answer => ({
+      label: 'Selected',
+      answer,
+      expected: expectedSet.has(normalizeReviewText(answer)) ? answer : 'Not a correct option',
+      correct: expectedSet.has(normalizeReviewText(answer))
+    }))
+    const selected = new Set(answers.map(normalizeReviewText))
+    correctAnswers.forEach(expected => {
+      if (!selected.has(normalizeReviewText(expected))) {
+        review.push({
+          label: 'Missing selection',
+          answer: 'Not selected',
+          expected,
+          correct: false,
+          missing: true
+        })
+      }
+    })
+    return review
+  }
+
+  return []
 }
 
 function numberValue (store: LiveStore, subject: NamedNode, predicate: ReturnType<typeof quiz>, document: NamedNode): number | undefined {
@@ -174,6 +261,12 @@ async function loadSavedQuestionReview (store: LiveStore, response: NamedNode): 
       title,
       answers: formatReviewAnswerLines(answer, typeUri),
       correctAnswers: readQuestionCorrectAnswers(store, question, typeUri),
+      questionTypeUri: typeUri,
+      answerReview: createAnswerReview(
+        typeUri,
+        formatReviewAnswerLines(answer, typeUri),
+        readQuestionCorrectAnswers(store, question, typeUri)
+      ),
       explanation: readQuestionValue(store, question, 'explanation').trim(),
       drawing: drawing?.startsWith('data:image/png;base64,') ? drawing : undefined
     }

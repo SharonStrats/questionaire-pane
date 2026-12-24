@@ -136,6 +136,26 @@ export default class QuestionaireResultsPage extends WebComponent {
                         ${this.renderAnswerLines(review.correctAnswers.length ? review.correctAnswers : ['Reference answer unavailable.'])}
                       </div>
                     </div>
+                    ${review.answerReview.length ? html`
+                      <div class="answer-breakdown">
+                        <h4>What happened</h4>
+                        <ul>
+                          ${review.answerReview.map(item => html`
+                            <li class=${item.correct ? 'correct' : 'incorrect'}>
+                              <span class="answer-status" aria-label=${item.correct ? 'Correct' : 'Incorrect'}>
+                                ${item.correct ? '✓' : '×'}
+                              </span>
+                              <span class="answer-review-label">${item.label}</span>
+                              <span class="answer-review-values">
+                                <span>${item.answer}</span>
+                                <span class="answer-review-arrow" aria-hidden="true">→</span>
+                                <span>${item.expected}</span>
+                              </span>
+                            </li>
+                          `)}
+                        </ul>
+                      </div>
+                    ` : nothing}
                     ${review.explanation ? html`<p class="explanation"><strong>Why this matters:</strong> ${review.explanation}</p>` : nothing}
                   </article>
                 </li>

@@ -230,6 +230,68 @@
     height: auto;
   }
 
+  .answer-breakdown {
+    margin-top: 12px;
+    padding: 12px;
+    border: 1px solid var(--results-border);
+    border-radius: 8px;
+    background: var(--results-paper);
+  }
+
+  .answer-breakdown h4 {
+    margin-bottom: 8px;
+    font-size: 0.875rem;
+  }
+
+  .answer-breakdown ul {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .answer-breakdown li {
+    display: grid;
+    grid-template-columns: 20px 110px minmax(0, 1fr);
+    gap: 8px;
+    align-items: baseline;
+    padding: 6px 0;
+    border-top: 1px solid var(--results-border);
+  }
+
+  .answer-breakdown li:first-child {
+    border-top: 0;
+  }
+
+  .answer-status {
+    font-weight: 600;
+  }
+
+  .correct .answer-status {
+    color: var(--solid-ui-color-success, #16803c);
+  }
+
+  .incorrect .answer-status {
+    color: var(--solid-ui-color-danger, #b42318);
+  }
+
+  .answer-review-label {
+    color: var(--results-muted);
+    font-size: 0.875rem;
+  }
+
+  .answer-review-values {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    overflow-wrap: anywhere;
+  }
+
+  .answer-review-arrow {
+    color: var(--results-muted);
+  }
+
   .explanation {
     margin: 12px 0 0;
     color: var(--results-muted);
