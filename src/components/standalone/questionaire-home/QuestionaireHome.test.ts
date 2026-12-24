@@ -32,10 +32,20 @@ function questionnaireEntry (index: number) {
   }
 }
 
-type InboxPageElement = HTMLElement & { updateComplete: Promise<boolean> }
+type LitTestElement = HTMLElement & { updateComplete: Promise<boolean> }
 
-async function renderedInbox (element: QuestionaireHome): Promise<InboxPageElement> {
-  const inbox = element.shadowRoot!.querySelector('questionaire-inbox-page') as InboxPageElement
+async function renderedHomeSection (element: QuestionaireHome, tag = 'questionaire-home-overview') {
+  await element.updateComplete
+  const section = element.shadowRoot!.querySelector<LitTestElement>(tag)!
+  await section.updateComplete
+  await Promise.all(Array.from(section.querySelectorAll<LitTestElement>(
+    'questionaire-take-section, questionaire-study-cards-section, questionaire-file-library'
+  ), child => child.updateComplete))
+  return section
+}
+
+async function renderedInbox (element: QuestionaireHome): Promise<LitTestElement> {
+  const inbox = element.shadowRoot!.querySelector('questionaire-inbox-page') as LitTestElement
   await inbox.updateComplete
   await Promise.all(Array.from(inbox.querySelectorAll('questionaire-inbox-item')).map(item =>
     (item as HTMLElement & { updateComplete: Promise<boolean> }).updateComplete
@@ -101,7 +111,7 @@ describe('questionnaire home quiz list', () => {
     element.entries = entries(8)
     element.publishedEntries = element.entries
     document.body.append(element)
-    await element.updateComplete
+    await renderedHomeSection(element)
 
     expect(element.shadowRoot!.querySelectorAll('.questionaire-home-take-card')).toHaveLength(6)
     const seeAll = Array.from(element.shadowRoot!.querySelectorAll('button'))
@@ -119,9 +129,9 @@ describe('questionnaire home quiz list', () => {
     const element = new QuestionaireHome()
     element.entries = entries(1)
     document.body.append(element)
-    await element.updateComplete
+    const overview = await renderedHomeSection(element)
 
-    const content = element.shadowRoot!.querySelector('.questionaire-home-content')!
+    const content = overview.querySelector('.questionaire-home-overview-content')!
     const crewIndex = Array.from(content.children).findIndex(child => child.matches('.questionaire-home-lower-grid'))
     const quizIndex = Array.from(content.children).findIndex(child => child.matches('questionaire-take-section'))
 
@@ -135,9 +145,9 @@ describe('questionnaire home quiz list', () => {
     element.entries = [entries(1)[0], survey]
     element.publishedEntries = [entries(1)[0], survey]
     document.body.append(element)
-    await element.updateComplete
+    const overview = await renderedHomeSection(element)
 
-    const content = element.shadowRoot!.querySelector('.questionaire-home-content')!
+    const content = overview.querySelector('.questionaire-home-overview-content')!
     const sections = Array.from(content.querySelectorAll(':scope > questionaire-take-section, :scope > questionaire-study-cards-section'))
     const studyCardsIndex = sections.findIndex(section => section.matches('questionaire-study-cards-section'))
     const surveysIndex = sections.findIndex(section => section.textContent?.includes('Surveys to take'))
@@ -170,7 +180,7 @@ describe('questionnaire home quiz list', () => {
       }
     ]
     document.body.append(element)
-    await element.updateComplete
+    await renderedHomeSection(element)
 
     expect(element.shadowRoot!.textContent).toContain('Stored shared quiz')
     expect(element.shadowRoot!.textContent).not.toContain('Pending shared quiz')
@@ -208,7 +218,7 @@ describe('questionnaire home quiz list', () => {
     ]
     element.publishedEntries = [quiz('https://pod.example/Chemistry/published/v3/index.ttl#this', 'Chemistry v3')]
     document.body.append(element)
-    await element.updateComplete
+    await renderedHomeSection(element)
 
     const takeSection = element.shadowRoot!.querySelector('.questionaire-home-take-section')
     expect(takeSection?.querySelector('h2')?.textContent).toContain('1')
@@ -222,13 +232,13 @@ describe('questionnaire home quiz list', () => {
     element.entries = entries(8)
     element.publishedEntries = element.entries.slice(0, 2)
     document.body.append(element)
-    await element.updateComplete
+    await renderedHomeSection(element)
 
     expect(element.shadowRoot!.querySelector('.questionaire-home-take-section h2')?.textContent).toContain('2')
 
     Array.from(element.shadowRoot!.querySelectorAll<HTMLButtonElement>('.questionaire-home-sidebar-item'))
       .find(button => button.textContent?.includes('My quizzes'))?.click()
-    await element.updateComplete
+    await renderedHomeSection(element, 'questionaire-my-quizzes')
 
     expect(element.shadowRoot!.querySelectorAll('.questionaire-home-take-card')).toHaveLength(2)
   })
@@ -249,7 +259,7 @@ describe('questionnaire home quiz list', () => {
       createFormat = (event as CustomEvent<{ format?: string }>).detail?.format
     })
     surveyNav!.click()
-    await element.updateComplete
+    await renderedHomeSection(element, 'questionaire-my-surveys')
 
     expect(element.shadowRoot!.textContent).toContain('My surveys')
     expect(element.shadowRoot!.textContent).toContain('Questionnaire 1')
@@ -272,7 +282,7 @@ describe('questionnaire home quiz list', () => {
     const questionnairesNav = Array.from(element.shadowRoot!.querySelectorAll<HTMLButtonElement>('.questionaire-home-sidebar-item'))
       .find(button => button.textContent?.includes('My questionnaires'))
     questionnairesNav!.click()
-    await element.updateComplete
+    await renderedHomeSection(element, 'questionaire-my-questionnaires')
 
     expect(element.shadowRoot!.textContent).toContain('My questionnaires')
     expect(element.shadowRoot!.textContent).toContain('Quiz 1')
@@ -572,7 +582,7 @@ describe('questionnaire home quiz list', () => {
       owned: true
     }]
     document.body.append(element)
-    await element.updateComplete
+    await renderedHomeSection(element)
 
     expect(element.shadowRoot!.querySelector('[aria-label="Share Quiz 1"]')).toBeTruthy()
     expect(element.shadowRoot!.querySelector('[aria-label="Share Owned cards"]')).toBeTruthy()

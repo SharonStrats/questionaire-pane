@@ -14,7 +14,7 @@ const webAwesome = resolve(import.meta.dirname, '../solid-ui/node_modules/@aweso
 const mammothBrowser = resolve(import.meta.dirname, 'node_modules/mammoth/mammoth.browser.js')
 const browserPath = resolve(import.meta.dirname, 'src/browserPath.ts')
 const standalonePlugins = solidPane({
-  litDecoratorPaths: ['src/components', 'src/chat'],
+  litDecoratorPaths: ['src/components', 'src/chat', 'src/standalone'],
 }).filter((plugin) => plugin.name !== 'solid-pane:sandbox')
 standalonePlugins.push({
   name: 'quiz-standalone-root',

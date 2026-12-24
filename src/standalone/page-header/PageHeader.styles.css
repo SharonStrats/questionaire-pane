@@ -1,0 +1,104 @@
+:host {
+  display: block;
+  min-height: 48px;
+  color: var(--solid-ui-color-white, #fff);
+  background: #172136;
+
+  .page-header-inner {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    max-width: 1280px;
+    min-height: 48px;
+    margin: 0 auto;
+    padding: 0 24px;
+  }
+
+  .page-brand {
+    display: grid;
+    width: 28px;
+    height: 28px;
+    place-items: center;
+    border-radius: 8px;
+    color: var(--solid-ui-color-white, #fff);
+    background: var(--solid-ui-color-primary, #6c5ce7);
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .page-header-spacer {
+    flex: 1;
+  }
+
+  .page-header-register {
+    display: inline-flex;
+    min-height: 30px;
+    align-items: center;
+    padding: 0 10px;
+    border: 1px solid #586278;
+    border-radius: 8px;
+    color: var(--solid-ui-color-white, #fff);
+    background: #303a50;
+    font-size: 0.6875rem;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .page-header-register[hidden] {
+    display: none;
+  }
+
+  .page-header-register:hover,
+  .page-header-login:hover {
+    background: #3a465e;
+  }
+
+  .page-header-register:focus-visible,
+  .page-header-login:focus-visible {
+    outline: 2px solid var(--solid-ui-color-lavender-400, #b8adff);
+    outline-offset: 2px;
+  }
+
+  .page-header-login {
+    min-height: 30px;
+    padding: 0 10px;
+    border: 1px solid #586278;
+    border-radius: 8px;
+    color: var(--solid-ui-color-white, #fff);
+    background: #303a50;
+    cursor: pointer;
+    font-size: 0.6875rem;
+  }
+
+  .page-header-icon {
+    width: 30px;
+    height: 30px;
+    border: 1px solid #586278;
+    border-radius: 8px;
+    color: var(--solid-ui-color-white, #fff);
+    background: transparent;
+    cursor: pointer;
+    font-size: 1rem;
+  }
+
+  .page-header-inner solid-ui-provider {
+    display: flex;
+    align-items: center;
+  }
+
+  @media (max-width: 720px) {
+    .page-header-inner {
+      padding: 0 12px;
+    }
+
+    .page-header-icon {
+      display: none;
+    }
+  }
+
+  @media (max-width: 420px) {
+    .page-header-inner {
+      gap: 8px;
+    }
+  }
+}

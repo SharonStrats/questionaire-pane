@@ -1,0 +1,69 @@
+.questionnaire-create, .questionnaire-library {
+  padding: 24px;
+  border: 1px solid var(--solid-ui-color-gray-200, #dfe3ea);
+  border-radius: 12px;
+  background: var(--solid-ui-color-white, #fff);
+}
+.questionnaire-create h1, .questionnaire-library h1 { margin-top: 0; }
+.questionnaire-create button, .questionnaire-library button {
+  padding: 8px 12px;
+  border: 1px solid var(--solid-ui-color-gray-300, #c8cedb);
+  border-radius: 7px;
+  color: inherit;
+  background: var(--solid-ui-color-white, #fff);
+  cursor: pointer;
+}
+.questionnaire-create button:disabled, .questionnaire-library button:disabled { cursor: not-allowed; opacity: 0.55; }
+.questionnaire-create .primary, .questionnaire-library .primary { border-color: var(--solid-ui-color-primary, #6c5ce7); color: var(--solid-ui-color-white, #fff); background: var(--solid-ui-color-primary, #6c5ce7); }
+.questionnaire-page-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 12px !important;
+  border-color: var(--solid-ui-color-gray-200, #CBD5E1) !important;
+  border-radius: 10px !important;
+  color: var(--solid-ui-color-gray-600, #4A5565) !important;
+  background: var(--solid-ui-color-white, #FFF) !important;
+  font-size: 13px;
+  font-weight: 600;
+}
+.questionnaire-page-back icon-lucide-arrow-left {
+  width: 16px;
+  height: 16px;
+}
+.questionnaire-page-back:hover {
+  border-color: var(--solid-ui-color-primary-selected, #CBB9FF) !important;
+  color: var(--solid-ui-color-primary, #7C4DFF) !important;
+  background: var(--solid-ui-color-violet-50, #F5F3FF) !important;
+}
+.questionnaire-session-back {
+  display: inline-flex;
+  margin-bottom: 16px;
+}
+.questionnaire-session-back icon-lucide-arrow-left {
+  width: 16px;
+  height: 16px;
+}
+.container-location { overflow-wrap: anywhere; font-family: ui-monospace, monospace; font-size: var(--solid-ui-font-size-xs, 0.75rem); }
+.container-controls { display: flex; gap: 8px; margin: 16px 0; }
+.container-list { display: grid; gap: 8px; padding: 0; list-style: none; }
+.container-child { width: 100%; text-align: left; }
+.questionnaire-result, .empty-results { padding: 16px; border: 1px solid var(--solid-ui-color-gray-200, #dfe3ea); border-radius: 8px; }
+.study-card-review { display: grid; gap: 12px; padding: 14px 16px; background: var(--solid-ui-color-white, #fff); }
+.study-card-review-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.study-card-review-actions button { min-height: 34px; padding: 7px 12px; border: 1px solid var(--solid-ui-color-gray-200, #dfe3ea); border-radius: 7px; color: var(--solid-ui-color-gray-700, #344054); background: var(--solid-ui-color-white, #fff); cursor: pointer; }
+.study-card-review-actions button:disabled { cursor: not-allowed; opacity: .55; }
+.study-card-review-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--solid-ui-color-gray-900, #17213a); font-size: var(--solid-ui-font-size-xs, 0.75rem); }
+.study-card-review-header span { padding: 4px 8px; border-radius: 999px; color: #8a5b00; background: #fff1cf; font-size: 8px; font-weight: 700; letter-spacing: .5px; }
+.study-card-review-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0; border: 1px solid var(--solid-ui-color-gray-200, #e5e7eb); border-radius: 6px; overflow: hidden; }
+.study-card-review-fields label { display: grid; gap: 8px; min-width: 0; padding: 12px; color: var(--solid-ui-color-gray-400, #98a0b2); font-size: 8px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; }
+.study-card-review-fields label + label { border-left: 1px solid var(--solid-ui-color-gray-200, #e5e7eb); }
+.study-card-review-fields input { min-width: 0; padding: 0; border: 0; outline: 0; color: var(--solid-ui-color-gray-700, #344054); background: transparent; font-size: var(--solid-ui-font-size-xs, 0.75rem); font-weight: 400; letter-spacing: normal; text-transform: none; }
+.study-card-review-source { color: var(--solid-ui-color-gray-400, #98a0b2); font-size: 9px; }
+.study-card-review .registration-controls { justify-content: flex-end; }
+.study-card-review .registration-controls button { min-height: 28px; padding: 5px 10px; font-size: 10px; }
+.questionnaire-result p { margin: 8px 0; color: var(--solid-ui-color-gray-500, #667085); }
+.questionnaire-open { font-weight: 650; text-align: left; }
+.registration-controls { display: flex; flex-wrap: wrap; gap: 7px; }
+

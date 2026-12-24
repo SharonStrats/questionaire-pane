@@ -1,0 +1,68 @@
+import { html, nothing } from 'lit'
+import { property } from 'lit/decorators.js'
+import { customElement, WebComponent } from 'solid-ui'
+import type { QuestionnaireEntry } from '../../../../standalone/library'
+
+import '../QuestionaireFileLibrary'
+import '../QuestionaireHomeEmptyState'
+import 'solid-ui/components/button'
+import 'solid-ui/components/spinner'
+import '~icons/lucide/square-pen'
+
+@customElement('questionaire-my-questionnaires')
+export default class QuestionaireMyQuestionnaires extends WebComponent {
+  @property({ attribute: false })
+  accessor entries: QuestionnaireEntry[] = []
+
+  @property({ attribute: false })
+  accessor quizAverages: Record<string, number> = {}
+
+  @property({ attribute: false })
+  accessor status = ''
+
+  @property({ attribute: false })
+  accessor statusKind: 'info' | 'error' = 'info'
+
+  @property({ type: Boolean })
+  accessor loadingCreatedQuizzes = false
+
+  protected createRenderRoot (): HTMLElement {
+    return this
+  }
+
+  private createQuestionnaire (): void {
+    this.dispatchEvent(new CustomEvent('questionaire-home-create', {
+      bubbles: true,
+      composed: true,
+      detail: { format: 'quiz' }
+    }))
+  }
+
+  render () {
+    return html`
+      <section class="questionaire-home-my-quizzes">
+        <div class="questionaire-home-my-quizzes-heading">
+          <span class="questionaire-home-kicker">Your learning space</span>
+          <h1>My questionnaires</h1>
+          <p>Questionnaires you create and manage, including quizzes and surveys.</p>
+          <solid-ui-button variant="primary" @click=${() => this.createQuestionnaire()}>
+            <icon-lucide-square-pen slot="left-icon" aria-hidden="true"></icon-lucide-square-pen>
+            Create Questionnaire
+          </solid-ui-button>
+        </div>
+        ${this.status ? html`<p class="questionaire-home-status questionaire-home-status--${this.statusKind}">${this.status}</p>` : nothing}
+        ${this.entries.length
+          ? html`<questionaire-file-library
+              .entries=${this.entries}
+              .quizAverages=${this.quizAverages}
+            ></questionaire-file-library>`
+          : this.loadingCreatedQuizzes
+            ? html`<p role="status" class="questionaire-home-status questionaire-home-loading">
+                <solid-ui-spinner label="Loading quizzes you created"></solid-ui-spinner>
+                <span>Loading quizzes you created…</span>
+              </p>`
+            : html`<questionaire-home-empty-state variant="library"></questionaire-home-empty-state>`}
+      </section>
+    `
+  }
+}

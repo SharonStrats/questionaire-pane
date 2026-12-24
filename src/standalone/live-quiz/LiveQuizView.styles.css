@@ -1,0 +1,30 @@
+:host {
+  display: block;
+
+  .live-quiz {
+    display: grid;
+    gap: 16px;
+  }
+
+  .home-button {
+    width: fit-content;
+    min-height: 42px;
+    border-color: var(--solid-ui-color-gray-200, #cbd5e1);
+    border-radius: 10px;
+    color: var(--solid-ui-color-gray-600, #4a5565);
+    background: var(--solid-ui-color-white, #fff);
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+
+  .home-button icon-lucide-arrow-left {
+    width: 16px;
+    height: 16px;
+  }
+
+  @media (max-width: 768px) {
+    .live-quiz {
+      gap: 12px;
+    }
+  }
+}

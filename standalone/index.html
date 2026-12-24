@@ -31,15 +31,10 @@
     </style>
   </head>
   <body>
-    <header id="PageHeader" aria-label="Solid account">
-      <div class="page-header-placeholder" aria-hidden="true"></div>
-    </header>
-    <main id="app" class="app-loading">
-      <div class="page-loading" role="status" aria-live="polite">
-        <span class="page-loading-spinner" aria-hidden="true"></span>
-        <p>Getting your learning space ready…</p>
-      </div>
-    </main>
+    <questionaire-standalone-page-header id="PageHeader" role="banner"
+      aria-label="Solid account"></questionaire-standalone-page-header>
+    <questionaire-standalone-app id="app" class="app-loading" role="main"
+      aria-label="Questionnaire application"></questionaire-standalone-app>
     <script type="module" src="/src/standalone/main.ts"></script>
   </body>
 </html>

@@ -1,0 +1,31 @@
+@media (max-width: 720px) {
+  #app { padding: 12px; }
+  .questionnaire-create, .questionnaire-library { padding: 14px; }
+  .study-card-generator { margin: 12px 0; padding: 22px 18px; }
+  .study-card-generator-header { align-items: flex-start; flex-direction: column; gap: 14px; }
+  .study-card-upload-heading h1 { font-size: var(--solid-ui-font-size-2xl, 1.5rem); }
+  .study-card-steps { flex-wrap: wrap; gap: 10px 16px; }
+  .study-card-actions { flex-direction: column; }
+  .study-card-actions button { width: 100%; margin-left: 0; }
+  .study-card-player { padding: 0 2px 20px; }
+  .study-card-player-header { align-items: flex-start; }
+  .study-card-player-header h1 { font-size: var(--solid-ui-font-size-xl, 1.25rem); }
+  .study-card-xp { min-width: 72px; padding: 7px 9px; }
+  .study-card-question { min-height: 150px; padding: 22px 20px; }
+  .study-card-question > p { font-size: var(--solid-ui-font-size-lg, 1.125rem); }
+  .study-card-choices { grid-template-columns: 1fr; }
+  .study-card-review-actions { display: grid; grid-template-columns: 1fr; }
+  .study-card-review-actions button { width: 100%; }
+  .study-card-review-fields { grid-template-columns: 1fr; }
+  .study-card-review-fields label + label { border-top: 1px solid var(--solid-ui-color-gray-200, #e5e7eb); border-left: 0; }
+  .study-card-how > div { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 420px) {
+  .study-card-generator { padding: 16px 12px; }
+  .study-card-player-header { flex-direction: column; gap: 12px; }
+  .study-card-xp { width: 100%; }
+  .study-card-question { padding: 18px 14px; }
+  .study-card-player-navigation { align-items: stretch; }
+  .study-card-nav { min-height: 44px; }
+}

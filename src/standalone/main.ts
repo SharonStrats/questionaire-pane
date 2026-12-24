@@ -1,50 +1,32 @@
+import { html } from 'lit'
 import { authn, authSession, solidLogicSingleton, store as solidStore } from 'solid-logic'
 import { Namespace, sym, type LiveStore, type NamedNode } from 'rdflib'
 import { ns, showDialog, utils } from 'solid-ui'
 import 'solid-ui/components/account'
+import 'solid-ui/components/button'
 import 'solid-ui/components/provider'
 import 'solid-ui/theme.css'
 import '~icons/lucide/arrow-left'
-import '~icons/lucide/check'
-import '~icons/lucide/sparkles'
-import '~icons/lucide/upload'
-import '~icons/lucide/message-circle-more'
 import questionairePane from '../index'
 import { configureQuizAiService } from '../service/quizAiService'
-import { DocumentGenerationClient, type ExtractedDocument } from '../service/documentGenerationClient'
-import {
-  acceptPendingStudyCardReviews,
-  createStudyCardReviews,
-  duplicateStudyCardReviewIds,
-  removeRejectedStudyCardReviews,
-  replaceRejectedStudyCardReviews,
-  summarizeStudyCardReviews,
-  updateStudyCardReview,
-  type StudyCardReview
-} from '../service/studyCardReview'
-import { serializeStudyDeck } from '../service/studyCardRdf'
-import { saveAcceptedStudyDeck } from '../service/studyDeckPersistence'
 import { readWorkspaceCatalog, recordWorkspaceCatalogChange, writeWorkspaceCatalog } from '../service/workspaceCatalog'
 import { loadQuestionnaireResults } from '../service/questionnaireResults'
 import { loadEnglishPracticeAttempts, loadEnglishPracticeDrafts } from '../service/englishPracticePersistence'
-import { updatePokemonProgress } from '../service/pokemonProgress'
-import { loadStudyLearningProgress, recordStudyCardOutcome, studyDeckMetrics } from '../service/studyLearningProgress'
+import { loadStudyLearningProgress, studyDeckMetrics } from '../service/studyLearningProgress'
 import { showPokemonLevelUp } from '../components/standalone/pokemon-level-up/PokemonLevelUpDialog'
-import '../components/standalone/study-session-setup/StudySessionSetup'
-import { LiveQuizClient, type LiveQuizChatMessage } from '../service/liveQuizClient'
 import { getAppServicesEndpoint } from './quizSidecarConfig'
 import '../components/provider/QuestionaireProvider'
 import '../components/create/main-view/MainView'
 import '../components/take/main-view/MainView'
-import '../components/standalone/questionaire-home/QuestionaireHome'
+import type QuestionaireHome from '../components/standalone/questionaire-home'
+import '../components/standalone/questionaire-home'
 import '../components/standalone/live-quiz/LiveQuiz'
 import '../components/standalone/live-quiz/LiveStudyCards'
 import '../components/standalone/english-practice/EnglishPractice'
 import '../questionairePane.css'
 import './standalone.css'
 import { isHttpUrl, loginReturnPath, parseStandaloneUrl } from './url'
-import { accountRegistrationUrl, getStandaloneLoginIssuer } from './accountLinks'
-import { replaceViewWithRestorableContent } from './viewNavigation'
+import { getStandaloneLoginIssuer } from './accountLinks'
 import PodContainerPickerDialog from './PodContainerPickerDialog'
 import {
   addToTypeIndex,
@@ -56,7 +38,6 @@ import {
   ensureQuestionnaireWorkspace,
   entriesFromSubjects,
   discoverSharedQuestionnaires,
-  isPublishedQuestionnaire,
   loadQuestionnaireMetrics,
   loadResource,
   loadStoredQuestionnaireUris,
@@ -70,7 +51,6 @@ import {
   storeSharedQuestionnaire,
   storeSharedStudyDeck,
   type SharedStudyDeckEntry,
-  type QuestionnaireAccessRequestNotification,
   type QuestionnaireEntry,
   type QuestionnaireIndexStatus,
   type SharedQuestionnaireEntry
@@ -80,20 +60,28 @@ import {
   hasUndeferredPokemonChoice,
   loadPokemonProgress,
   quizAveragesFromProgress,
-  resumeDeferredPokemonChoices,
-  type PokemonProgress
+  resumeDeferredPokemonChoices
 } from '../service/pokemonProgress'
 import PodQuestionnaireDialog from './PodQuestionnaireDialog'
 import PodFileDialog from './PodFileDialog'
-import StudyCardConfirmDialog from './StudyCardConfirmDialog'
-import { addFriend, loadFriendSummaries, personLabel, searchContactsAndFriends, searchWebIds, type FriendSummary, type WebIdSearchResult } from '../service/socialFriends'
-import { FriendChatClient, type FriendConversation } from '../service/friendChatClient'
+import { addFriend, loadFriendSummaries, personLabel, searchContactsAndFriends, searchWebIds, type FriendSummary } from '../service/socialFriends'
+import { FriendChatClient } from '../service/friendChatClient'
 import type FriendChatDialog from '../components/standalone/friend-chat/FriendChatDialog'
 import '../components/standalone/friend-chat/FriendChatDialog'
 import QuestionnaireAccessControlModal from '../components/standalone/questionnaire-access-control/AccessControlModal'
 import QuestionnaireAccessSelectionDialog from '../components/standalone/questionnaire-access/QuestionnaireAccessSelectionDialog'
 import { loadChatInboxNotifications, sendChatInboxNotifications, type ChatInboxNotification } from '../service/chatNotifications'
 import { markInboxNotificationRead } from '../service/inboxNotifications'
+import './welcome'
+import './questionnaire'
+import './live-quiz'
+import './english-practice'
+import type StandalonePageHeader from './page-header'
+import './page-header'
+import { renderStudyDeck } from './studyCards'
+import { renderDocumentGeneration } from './documentGeneration'
+import type QuestionaireStandaloneApp from './app'
+import './app'
 
 declare global {
   interface Window {
@@ -115,7 +103,7 @@ function setChatFriends (friends: FriendSummary[]): void {
     friendChatDialog.requestUpdate()
   }
 }
-const app = document.querySelector<HTMLElement>('#app')!
+const app = document.querySelector<QuestionaireStandaloneApp>('#app')!
 const loginReturnUrlKey = 'questionaire-pane:login-return-url'
 const authRestoreTimeoutMs = 10_000
 
@@ -123,6 +111,7 @@ app.addEventListener('questionaire-take-review-visibility', (event) => {
   const { visible } = (event as CustomEvent<{ visible: boolean }>).detail
   document.querySelector<HTMLElement>('#PageHeader')?.toggleAttribute('hidden', visible)
 })
+app.addEventListener('questionaire-standalone-home', () => returnToHome())
 
 function getQuizGameEndpoint (): string {
   const configured = import.meta.env.VITE_QUIZ_GAME_ENDPOINT?.trim()
@@ -192,76 +181,21 @@ configureQuizSidecar()
 
 function message (text: string, kind: 'info' | 'error' = 'info'): void {
   app.classList.remove('app-home', 'app-loading', 'app-welcome')
-  app.innerHTML = ''
-  const element = document.createElement(kind === 'error' ? 'p' : 'p')
-  element.className = kind
-  element.textContent = text
-  app.appendChild(element)
+  app.showView('message', html`<p class=${kind}>${text}</p>`)
+}
+
+function setPageHeaderHidden (hidden: boolean): void {
+  document.querySelector<StandalonePageHeader>('#PageHeader')?.toggleAttribute('hidden', hidden)
 }
 
 function renderWelcome (): void {
   ensurePageHeaderProvider()
-  document.querySelector<HTMLElement>('#PageHeader')?.removeAttribute('hidden')
+  setPageHeaderHidden(false)
   app.classList.remove('app-home', 'app-loading')
   app.classList.add('app-welcome')
-  app.innerHTML = `
-    <div class="welcome-layout">
-      <section class="welcome-card" aria-labelledby="welcome-heading">
-        <p class="welcome-eyebrow"><span aria-hidden="true">✦</span> Solid Learn</p>
-        <div class="welcome-grid">
-          <div class="welcome-copy">
-            <p class="welcome-kicker">A home for your learning</p>
-            <h1 id="welcome-heading">Your learning deserves a place to grow.</h1>
-            <p class="welcome-description">
-              Log in to continue, or create a Solid account to get your own Pod:
-              a personal place to store quizzes, answers, and study materials.
-              Your Pod keeps your work together, and you choose what you share.
-            </p>
-            <div class="welcome-actions">
-              <solid-ui-provider class="welcome-auth-provider">
-                <solid-ui-login-button>
-                  <button class="welcome-button welcome-button-primary" type="button" slot="trigger">Log in</button>
-                </solid-ui-login-button>
-              </solid-ui-provider>
-              <a class="welcome-button welcome-button-secondary" href="${accountRegistrationUrl}"
-                target="_blank" rel="noopener noreferrer">Create an account</a>
-            </div>
-            <p class="welcome-note">Already have a published questionnaire link? Open it directly.</p>
-          </div>
-          <div class="welcome-visual" aria-hidden="true">
-            <div class="welcome-pod-card">
-              <div class="welcome-pod-heading">
-                <span class="welcome-pod-mark">S</span>
-                <div><strong>Your Pod</strong><small>Your personal space</small></div>
-                <span class="welcome-pod-status">YOURS</span>
-              </div>
-              <div class="welcome-pod-items">
-                <div class="welcome-pod-item">
-                  <span class="welcome-pod-item-icon welcome-pod-item-icon--quiz">Q</span>
-                  <div><strong>Quizzes</strong><small>Create and keep learning</small></div>
-                </div>
-                <div class="welcome-pod-item">
-                  <span class="welcome-pod-item-icon welcome-pod-item-icon--cards">✦</span>
-                  <div><strong>Study cards</strong><small>Save what you want to remember</small></div>
-                </div>
-                <div class="welcome-pod-item">
-                  <span class="welcome-pod-item-icon welcome-pod-item-icon--progress">↗</span>
-                  <div><strong>Your progress</strong><small>Pick up where you left off</small></div>
-                </div>
-              </div>
-              <p class="welcome-pod-footer"><span></span> Stored in your own Pod</p>
-            </div>
-          </div>
-        </div>
-      </section>
-      <section class="welcome-benefits" aria-label="Your learning space">
-        <article><span>01</span><div><h2>Save your learning</h2><p>Keep quizzes and study materials in one place.</p></div></article>
-        <article><span>02</span><div><h2>Continue anytime</h2><p>Log in to return to your work and progress.</p></div></article>
-        <article><span>03</span><div><h2>Share on your terms</h2><p>Choose what you share with other people.</p></div></article>
-      </section>
-    </div>
-  `
+  app.showView('welcome', html`<questionaire-standalone-welcome-view></questionaire-standalone-welcome-view>`)
 }
+
 
 async function checkUserWithoutBlockingStartup (): Promise<void> {
   let timeout: ReturnType<typeof setTimeout> | undefined
@@ -279,21 +213,6 @@ async function checkUserWithoutBlockingStartup (): Promise<void> {
   }
 }
 
-function renderQuestionnaire (subject: NamedNode): HTMLElement {
-  ensurePageHeaderProvider()
-  document.querySelector<HTMLElement>('#PageHeader')?.removeAttribute('hidden')
-  app.classList.remove('app-home', 'app-loading', 'app-welcome')
-  app.innerHTML = ''
-  const provider = document.createElement('questionaire-provider') as HTMLElement & { store?: LiveStore, subject?: NamedNode, acl?: typeof solidLogicSingleton.acl }
-  provider.store = store
-  provider.subject = subject
-  provider.acl = solidLogicSingleton.acl
-  app.appendChild(provider)
-  provider.appendChild(document.createElement(isPublishedQuestionnaire(store, subject)
-    ? 'questionaire-pane-take-main-view'
-    : 'questionaire-pane-create-main-view'))
-  return provider
-}
 
 interface PodContainer {
   url: string
@@ -309,10 +228,12 @@ interface StudyDeckSummary {
   owned: boolean
 }
 
+type CachedStudyDeckSummary = Omit<StudyDeckSummary, 'owned'> & { owned?: boolean }
+
 interface HomeMetadataCache {
   savedAt: number
   publishedEntries: Array<Omit<QuestionnaireEntry, 'subject'> & { subject: string }>
-  studyDecks: StudyDeckSummary[]
+  studyDecks: CachedStudyDeckSummary[]
 }
 
 const homeMetadataCacheVersion = 1
@@ -338,7 +259,7 @@ function readHomeMetadataCache (me: NamedNode): HomeMetadataCache | undefined {
 function writeHomeMetadataCache (
   me: NamedNode,
   publishedEntries: QuestionnaireEntry[],
-  studyDecks: StudyDeckSummary[]
+  studyDecks: CachedStudyDeckSummary[]
 ): void {
   try {
     const cached: HomeMetadataCache = {
@@ -444,363 +365,6 @@ async function loadStudyDecks (
     .sort((left, right) => left.title.localeCompare(right.title))
 }
 
-async function renderStudyDeck (me: NamedNode, uri: string): Promise<void> {
-  if (!store.fetcher) throw new Error('Unable to open study cards: no Solid fetcher is available.')
-  await loadResource(store, sym(uri))
-  const deck = sym(`${uri}#deck`)
-  const title = store.any(deck, quizVocabulary('name'))?.value || 'Study cards'
-  const cards = store.each(deck, quizVocabulary('studyCard'))
-    .filter((card): card is NamedNode => card.termType === 'NamedNode')
-    .map(card => ({
-      uri: card.uri,
-      front: store.any(card, quizVocabulary('front'))?.value ?? '',
-      back: store.any(card, quizVocabulary('back'))?.value ?? ''
-    }))
-  const section = document.createElement('section')
-  section.className = 'study-card-player'
-  const chatRoomId = `study-${[...uri].reduce((hash, character) => (hash * 31 + character.charCodeAt(0)) >>> 0, 7).toString(16)}`
-  const chatPanel = createStudyChatPanel(getQuizGameEndpoint(), chatRoomId)
-  const back = document.createElement('button')
-  back.type = 'button'
-  back.className = 'study-card-player-back'
-  back.innerHTML = '<icon-lucide-arrow-left aria-hidden="true"></icon-lucide-arrow-left><span>Back to decks</span>'
-  back.setAttribute('aria-label', 'Back to questionnaires')
-  back.addEventListener('click', () => { chatPanel.cleanup(); void renderLibrary(me) })
-  const liveButton = document.createElement('button')
-  liveButton.type = 'button'
-  liveButton.className = 'study-card-live-button'
-  liveButton.textContent = 'Play together'
-  const livePanel = document.createElement('div')
-  livePanel.hidden = true
-  const liveStudy = document.createElement('questionaire-live-study-cards') as HTMLElement & {
-    endpoint: string
-    deckUri: string
-    title: string
-    cards: { front: string, back: string }[]
-    store: typeof store
-  }
-  liveStudy.endpoint = getQuizGameEndpoint()
-  liveStudy.deckUri = uri
-  liveStudy.title = title
-  liveStudy.cards = cards
-  liveStudy.store = store
-  liveButton.addEventListener('click', () => {
-    livePanel.hidden = !livePanel.hidden
-    liveButton.textContent = livePanel.hidden ? 'Play together' : 'Close live game'
-  })
-  livePanel.append(liveStudy)
-  const content = document.createElement('div')
-  const status = document.createElement('p')
-  status.className = 'study-card-prompt'
-  status.setAttribute('role', 'status')
-  const retry = document.createElement('button')
-  retry.type = 'button'
-  retry.textContent = 'Retry saving progress'
-  retry.hidden = true
-  const setup = document.createElement('questionaire-study-session-setup') as HTMLElement & {
-    cards: typeof cards
-    progress?: Awaited<ReturnType<typeof loadStudyLearningProgress>>
-    loading: boolean
-    error: string
-  }
-  setup.cards = cards
-  setup.loading = true
-  content.append(setup)
-  section.append(back, liveButton, livePanel, content, status, retry, chatPanel.element)
-  app.innerHTML = ''
-  app.append(section)
-  let learningProgress: Awaited<ReturnType<typeof loadStudyLearningProgress>>
-  try {
-    const storageUrl = await findStorageContainer(me)
-    if (!storageUrl) throw new Error('Your profile does not advertise a Pod for personal study progress.')
-    learningProgress = await loadStudyLearningProgress(store, me, storageUrl, deck.uri)
-  } catch (error) {
-    setup.error = error instanceof Error ? error.message : 'Unable to load personal study progress.'
-    setup.loading = false
-    return
-  }
-  setup.progress = learningProgress
-  setup.loading = false
-  let sessionCards: typeof cards = []
-  let current = 0
-  let score = 0
-  let saving = false
-  let completed = false
-  let saveError = ''
-  let sessionId = ''
-  type CardState = {
-    selected?: string
-    revealed: boolean
-    hintVisible: boolean
-    outcome?: 'correct' | 'incorrect' | 'revealed'
-    saved: boolean
-    awarded: boolean
-    alternatives: string[]
-  }
-  const states = new Map<string, CardState>()
-  const shuffle = <T,>(items: T[]): T[] => items
-    .map(value => ({ value, sort: Math.random() }))
-    .sort((left, right) => left.sort - right.sort)
-    .map(item => item.value)
-
-  const render = (): void => {
-    const card = sessionCards[current]
-    status.textContent = saveError || (saving ? 'Saving your progress…' : '')
-    retry.hidden = !saveError || saving
-    back.disabled = saving
-    content.replaceChildren()
-    if (!card) {
-      setup.progress = learningProgress
-      content.append(setup)
-      return
-    }
-    const state = states.get(card.uri)!
-    const { selected, revealed, hintVisible } = state
-    const header = document.createElement('header')
-    header.className = 'study-card-player-header'
-    header.innerHTML = `<div><span class="study-card-kicker">STUDY SESSION</span><h1>${escapeHtml(title)}</h1></div><div class="study-card-xp"><span>XP</span><strong>${score * 2}</strong><small>+2 each</small></div>`
-    if (completed) {
-      const summary = document.createElement('p')
-      summary.textContent = `Session complete — ${sessionCards.length} cards reviewed, ${score} correct without revealing, ${score * 2} XP earned.`
-      const another = document.createElement('button')
-      another.type = 'button'
-      another.textContent = 'Study another set'
-      another.disabled = saving || Boolean(saveError)
-      another.addEventListener('click', () => { sessionCards = []; completed = false; render() })
-      content.append(header, summary, another)
-      return
-    }
-    const progress = document.createElement('div')
-    progress.className = 'study-card-progress'
-    progress.innerHTML = `<div class="study-card-progress-label"><span>Card ${current + 1} of ${sessionCards.length}</span><strong>${Math.round(((current + 1) / sessionCards.length) * 100)}%</strong></div><div class="study-card-progress-track"><span style="width:${((current + 1) / sessionCards.length) * 100}%"></span></div>`
-
-    const question = document.createElement('article')
-    question.className = 'study-card-question'
-    question.innerHTML = `<span class="study-card-label">QUESTION</span><p>${escapeHtml(card.front)}</p>`
-    const prompt = document.createElement('p')
-    prompt.className = 'study-card-prompt'
-    prompt.textContent = selected ? (selected === card.back ? 'Correct! Great work.' : `Not quite — the answer is “${card.back}”.`) : 'Choose the best answer'
-    const choices = document.createElement('div')
-    choices.className = 'study-card-choices'
-    state.alternatives.forEach((alternative, index) => {
-      const choice = document.createElement('button')
-      choice.type = 'button'
-      choice.className = 'study-card-choice'
-      if (selected) choice.classList.add(alternative === card.back ? 'is-correct' : alternative === selected ? 'is-wrong' : 'is-muted')
-      choice.disabled = selected !== undefined || saving || Boolean(saveError)
-      choice.innerHTML = `<span>${String.fromCharCode(65 + index)}</span><strong>${escapeHtml(alternative)}</strong>${selected && alternative === card.back ? '<b>✓</b>' : ''}`
-      choice.addEventListener('click', () => {
-        state.selected = alternative
-        if (!state.outcome) {
-          state.outcome = alternative === card.back ? 'correct' : 'incorrect'
-          void saveOutcome(card, state)
-        } else {
-          render()
-        }
-      })
-      choices.append(choice)
-    })
-
-    const tools = document.createElement('div')
-    tools.className = 'study-card-player-tools'
-    const hint = document.createElement('button')
-    hint.type = 'button'
-    hint.className = 'study-card-tool'
-    hint.textContent = hintVisible ? `Hint: ${card.back}` : '💡 Hint'
-    hint.disabled = saving || Boolean(saveError)
-    hint.addEventListener('click', () => {
-      state.hintVisible = !hintVisible
-      if (!state.outcome) { state.outcome = 'revealed'; void saveOutcome(card, state) } else render()
-    })
-    const reveal = document.createElement('button')
-    reveal.type = 'button'
-    reveal.className = 'study-card-tool'
-    reveal.textContent = revealed ? `Answer: ${card.back}` : '◉ Reveal answer'
-    reveal.disabled = saving || Boolean(saveError)
-    reveal.addEventListener('click', () => {
-      state.revealed = !revealed
-      if (!state.outcome) { state.outcome = 'revealed'; void saveOutcome(card, state) } else render()
-    })
-    tools.append(hint, reveal)
-    if (revealed && !selected) {
-      const explanation = document.createElement('p')
-      explanation.className = 'study-card-reveal'
-      explanation.textContent = card.back
-      question.append(explanation)
-    }
-
-    const navigation = document.createElement('nav')
-    navigation.className = 'study-card-player-navigation'
-    const previous = document.createElement('button')
-    previous.type = 'button'
-    previous.className = 'study-card-nav'
-    previous.textContent = '← Previous'
-    previous.disabled = current === 0 || saving || Boolean(saveError)
-    previous.addEventListener('click', () => { current -= 1; render() })
-    const next = document.createElement('button')
-    next.type = 'button'
-    next.className = 'study-card-nav study-card-next'
-    next.textContent = current === sessionCards.length - 1 ? 'Finish session' : 'Next card →'
-    next.disabled = !state.saved || saving || Boolean(saveError)
-    next.addEventListener('click', () => {
-      if (current < sessionCards.length - 1) {
-        current += 1
-        render()
-      } else {
-        void finishSession()
-      }
-    })
-    navigation.append(previous, next)
-    content.append(header, progress, question, prompt, choices, tools, navigation)
-  }
-  const saveOutcome = async (card: typeof cards[number], state: CardState): Promise<void> => {
-    if (!state.outcome || saving) return
-    saving = true
-    saveError = ''
-    render()
-    try {
-      if (!state.saved) {
-        learningProgress = await recordStudyCardOutcome(store, learningProgress, card.uri, state.outcome)
-        state.saved = true
-      }
-      if (state.outcome === 'correct' && !state.awarded) {
-        await updatePokemonProgress(store, 2, sym(`${uri}#study-${sessionId}-${sessionCards.indexOf(card)}`), deck, me)
-        state.awarded = true
-        score += 1
-      }
-    } catch (error) {
-      saveError = error instanceof Error ? error.message : 'Unable to save your study progress.'
-    } finally {
-      saving = false
-      render()
-    }
-  }
-  const finishSession = async (): Promise<void> => {
-    completed = true
-    saving = true
-    saveError = ''
-    render()
-    try {
-      const progress = await loadPokemonProgress(store, me)
-      if (progress) await showPokemonLevelUp(store, me, progress)
-    } catch (error) {
-      saveError = error instanceof Error ? error.message : 'Unable to load your Pokémon reward.'
-    } finally {
-      saving = false
-      render()
-    }
-  }
-  retry.addEventListener('click', () => {
-    if (completed) { void finishSession(); return }
-    const card = sessionCards[current]
-    const state = card && states.get(card.uri)
-    if (state) void saveOutcome(card, state)
-  })
-  setup.addEventListener('study-session-start', event => {
-    sessionCards = (event as CustomEvent<{ cards: typeof cards }>).detail.cards
-    current = 0
-    score = 0
-    completed = false
-    saveError = ''
-    sessionId = crypto.randomUUID()
-    states.clear()
-    sessionCards.forEach(card => {
-      const distractors = shuffle([...new Set(cards.filter(candidate => candidate.back !== card.back).map(candidate => candidate.back))]).slice(0, 3)
-      states.set(card.uri, { revealed: false, hintVisible: false, saved: false, awarded: false, alternatives: shuffle([card.back, ...distractors]) })
-    })
-    render()
-  })
-}
-
-function createStudyChatPanel (endpoint: string, roomId: string): {
-  element: HTMLElement
-  cleanup: () => void
-} {
-  const element = document.createElement('section')
-  element.className = 'study-card-chat'
-  if (!endpoint || !roomId) return { element, cleanup: () => {} }
-  const client = new LiveQuizClient({ endpoint })
-  const messages: LiveQuizChatMessage[] = []
-  let joined = false
-  let removeMessages = () => {}
-  const heading = document.createElement('div')
-  heading.className = 'live-quiz-chat-heading'
-  const title = document.createElement('h3')
-  title.textContent = 'Study room chat'
-  const count = document.createElement('span')
-  const content = document.createElement('div')
-  const render = (): void => {
-    count.textContent = `${messages.length} message${messages.length === 1 ? '' : 's'}`
-    content.innerHTML = ''
-    const list = document.createElement('ol')
-    list.setAttribute('aria-live', 'polite')
-    messages.forEach(message => {
-      const item = document.createElement('li')
-      const sender = document.createElement('strong')
-      sender.textContent = message.senderName
-      const text = document.createElement('span')
-      text.textContent = message.content
-      item.append(sender, text)
-      list.append(item)
-    })
-    content.append(list)
-  }
-  heading.append(title, count)
-  const joinForm = document.createElement('form')
-  joinForm.innerHTML = '<input name="name" required maxlength="80" autocomplete="name" placeholder="Your name"><button class="primary" type="submit">Join chat</button>'
-  const status = document.createElement('p')
-  status.className = 'study-card-chat-status'
-  status.textContent = 'Optional — join this deck’s study room.'
-  const toggle = document.createElement('button')
-  toggle.className = 'study-card-chat-toggle'
-  toggle.type = 'button'
-  toggle.setAttribute('aria-label', 'Open study room chat')
-  toggle.innerHTML = '<icon-lucide-message-circle-more aria-hidden="true"></icon-lucide-message-circle-more><span>Chat with friends</span>'
-  const panel = document.createElement('div')
-  panel.className = 'study-card-chat-panel live-quiz-chat'
-  panel.hidden = true
-  toggle.addEventListener('click', () => {
-    panel.hidden = !panel.hidden
-  })
-  joinForm.addEventListener('submit', event => {
-    event.preventDefault()
-    const name = new FormData(joinForm).get('name')?.toString().trim() || ''
-    if (!name) return
-    status.textContent = 'Connecting…'
-    void client.connect().then(() => {
-      joined = true
-      client.joinChatRoom({ name, roomId })
-      status.textContent = 'Connected to study room.'
-      joinForm.remove()
-      const composer = document.createElement('form')
-      composer.innerHTML = '<input name="message" maxlength="500" autocomplete="off" placeholder="Say something to the room"><button class="primary" type="submit">Send</button>'
-      composer.addEventListener('submit', submitEvent => {
-        submitEvent.preventDefault()
-        const input = composer.elements.namedItem('message') as HTMLInputElement
-        client.sendChatMessage(input.value)
-        input.value = ''
-      })
-      element.append(composer)
-    }).catch(error => {
-      status.textContent = error instanceof Error ? error.message : 'Unable to join study chat.'
-    })
-  })
-  removeMessages = client.onChatMessage(message => {
-    messages.push(message)
-    messages.splice(0, Math.max(0, messages.length - 100))
-    render()
-  })
-  render()
-  panel.append(heading, status, joinForm, content)
-  element.append(toggle, panel)
-  return {
-    element,
-    cleanup: () => {
-      if (joined) client.disconnect()
-      removeMessages()
-    }
-  }
-}
 
 async function renderContainerPicker (
   me: NamedNode,
@@ -835,12 +399,33 @@ async function openStorageFileDialog (me: NamedNode): Promise<void> {
   document.body.appendChild(dialog)
 }
 
+function returnToHome (): void {
+  if (app.restorePreviousView()) return
+  const me = authn.currentUser()
+  if (me) {
+    void renderLibrary(me)
+  } else {
+    renderWelcome()
+  }
+}
+
+function showQuestionnaire (subject: NamedNode, warning = ''): void {
+  ensurePageHeaderProvider()
+  setPageHeaderHidden(false)
+  app.classList.remove('app-home', 'app-loading', 'app-welcome')
+  app.showView(
+    'questionnaire',
+    html`<questionaire-standalone-questionnaire .subject=${subject} .warning=${warning}></questionaire-standalone-questionnaire>`,
+    app.currentViewKey === 'library'
+  )
+}
+
 async function openSubject (uri: string): Promise<void> {
   if (!isHttpUrl(uri)) throw new Error('The subject must be an HTTP(S) URL.')
   const subject = sym(uri)
   if (!store.fetcher) throw new Error('Unable to load questionnaire: no Solid fetcher is available.')
   await loadResource(store, subject)
-  renderQuestionnaire(subject)
+  showQuestionnaire(subject)
 }
 
 async function openQuestionnaireDialog (me: NamedNode): Promise<void> {
@@ -864,7 +449,7 @@ async function openSharedSubject (uri: string): Promise<void> {
   const subject = sym(uri)
   if (!store.fetcher) throw new Error('Unable to load questionnaire: no Solid fetcher is available.')
   await loadResource(store, subject)
-  renderQuestionnaire(await publishedQuestionnaireForTake(store, subject))
+  showQuestionnaire(await publishedQuestionnaireForTake(store, subject))
 }
 
 async function createQuestionnaire (
@@ -886,50 +471,35 @@ async function createQuestionnaire (
   })
   if (!created?.newInstance) throw new Error('Unable to create the questionnaire.')
   await loadResource(store, created.newInstance)
-  const questionnaire = renderQuestionnaire(created.newInstance)
+  showQuestionnaire(created.newInstance)
   const [entry] = entriesFromSubjects(store, [created.newInstance], new Map())
   const catalogError = await recordWorkspaceCatalogChange(store, me, { entry })
-  if (catalogError && questionnaire.isConnected) {
-    const warning = document.createElement('p')
-    warning.className = 'error'
-    warning.setAttribute('role', 'alert')
-    warning.textContent = catalogError
-    questionnaire.before(warning)
+  if (catalogError && app.currentViewKey === 'questionnaire') {
+    app.view = html`<questionaire-standalone-questionnaire .subject=${created.newInstance} .warning=${catalogError}></questionaire-standalone-questionnaire>`
   }
 }
 
 function renderLiveQuiz (
-  me: NamedNode,
   entry: { subject: NamedNode, title: string, questionCount: number },
   endpoint: string,
   ticketEndpoint: string
 ): void {
-  document.querySelector<HTMLElement>('#PageHeader')?.setAttribute('hidden', '')
+  setPageHeaderHidden(true)
   app.classList.add('app-home')
-  const section = document.createElement('section')
-  section.className = 'questionnaire-create'
-  const back = document.createElement('button')
-  back.type = 'button'
-  back.className = 'questionnaire-page-back'
-  back.innerHTML = '<icon-lucide-arrow-left aria-hidden="true"></icon-lucide-arrow-left><span>Home</span>'
-  back.setAttribute('aria-label', 'Back to Home')
-  const restorePreviousView = replaceViewWithRestorableContent(app, section, () => { void renderLibrary(me) })
-  back.addEventListener('click', restorePreviousView)
-  const liveQuiz = document.createElement('questionaire-live-quiz') as HTMLElement & {
-    endpoint: string
-    quizUri: string
-    quizTitle: string
-    questionCount: number
-    ticketEndpoint: string
-    store: typeof store
-  }
-  liveQuiz.endpoint = endpoint
-  liveQuiz.ticketEndpoint = ticketEndpoint
-  liveQuiz.quizUri = entry.subject.uri
-  liveQuiz.quizTitle = entry.title
-  liveQuiz.questionCount = entry.questionCount
-  liveQuiz.store = store
-  section.append(back, liveQuiz)
+  app.showView(
+    'live-quiz',
+    html`
+      <questionaire-standalone-live-quiz
+        .endpoint=${endpoint}
+        .ticketEndpoint=${ticketEndpoint}
+        .store=${store}
+        .subject=${entry.subject}
+        .title=${entry.title}
+        .questionCount=${entry.questionCount}
+      ></questionaire-standalone-live-quiz>
+    `,
+    app.currentViewKey === 'library'
+  )
 }
 
 async function renderEnglishPractice (
@@ -937,86 +507,46 @@ async function renderEnglishPractice (
   initialPracticeType: 'paragraph' | 'essay'
 ): Promise<void> {
   const workspaceUrl = await ensureQuestionnaireWorkspace(store, me)
-  document.querySelector<HTMLElement>('#PageHeader')?.setAttribute('hidden', '')
+  setPageHeaderHidden(true)
   app.classList.add('app-home')
-  const section = document.createElement('section')
-  section.className = 'questionnaire-create'
-  const back = document.createElement('button')
-  back.type = 'button'
-  back.className = 'study-card-back questionnaire-page-back'
-  back.innerHTML = '<icon-lucide-arrow-left aria-hidden="true"></icon-lucide-arrow-left><span>Home</span>'
-  back.setAttribute('aria-label', 'Back to Home')
-  const practice = document.createElement('questionaire-english-practice') as HTMLElement & {
-    endpoint: string
-    store: LiveStore
-    user: NamedNode
-    workspaceUrl: string
-    initialPracticeType: 'paragraph' | 'essay'
-    flushPendingSave: () => Promise<boolean>
-  }
-  practice.endpoint = getAppServicesEndpoint({
-    dev: import.meta.env.DEV,
-    appServicesEndpoint: import.meta.env.VITE_SOLID_APP_SERVICES_ENDPOINT,
-    legacySidecarEndpoint: import.meta.env.VITE_QUIZ_SIDECAR_ENDPOINT
-  }) ?? ''
-  practice.store = store
-  practice.user = me
-  practice.workspaceUrl = workspaceUrl
-  practice.initialPracticeType = initialPracticeType
-  back.addEventListener('click', () => {
-    void practice.flushPendingSave().then(saved => {
-      if (saved) void renderLibrary(me)
-    })
-  })
-  section.append(back, practice)
-  app.innerHTML = ''
-  app.appendChild(section)
+  app.showView(
+    'english-practice',
+    html`
+      <questionaire-standalone-english-practice
+        .endpoint=${getAppServicesEndpoint({
+          dev: import.meta.env.DEV,
+          appServicesEndpoint: import.meta.env.VITE_SOLID_APP_SERVICES_ENDPOINT,
+          legacySidecarEndpoint: import.meta.env.VITE_QUIZ_SIDECAR_ENDPOINT
+        }) ?? ''}
+        .store=${store}
+        .user=${me}
+        .workspaceUrl=${workspaceUrl}
+        .initialPracticeType=${initialPracticeType}
+      ></questionaire-standalone-english-practice>
+    `,
+    app.currentViewKey === 'library'
+  )
 }
 
 async function renderLibrary (me: NamedNode): Promise<void> {
-  const header = document.querySelector<HTMLElement>('#PageHeader')
-  header?.setAttribute('hidden', '')
-  header?.querySelector('solid-ui-provider')?.remove()
+  setPageHeaderHidden(true)
   app.classList.remove('app-loading', 'app-welcome')
   app.classList.add('app-home')
-  app.innerHTML = ''
-  const home = document.createElement('questionaire-home') as HTMLElement & {
-    entries: ReturnType<typeof entriesFromSubjects>
-    publishedEntries: Awaited<ReturnType<typeof ownPublishedQuestionnaires>>
-    publishedAccessReady: boolean
-    loadingCreatedQuizzes: boolean
-    loadingInbox: boolean
-    savedEntries: ReturnType<typeof entriesFromSubjects>
-    sharedEntries: Awaited<ReturnType<typeof discoverSharedQuestionnaires>>
-    section: 'mine' | 'shared'
-    workspaceReady: boolean
-    workspaceCreated: boolean
-    status: string
-    statusKind: 'info' | 'error'
-    liveGameEndpoint: string
-    friendCount: number
-    friends: FriendSummary[]
-    friendSearchResults: WebIdSearchResult[]
-    friendSearchStatus: string
-    pokemonProgress?: PokemonProgress
-    quizAverages: Record<string, number>
-    studyDecks: StudyDeckSummary[]
-    sharedStudyDecks: SharedStudyDeckEntry[]
-    chatUnread: number
-    chatInboxNotifications: ChatInboxNotification[]
-    chatConversations: FriendConversation[]
-    chatSenderNames: Record<string, string>
-    chatInboxUnread: number
-    chatInboxStatus: string
-    accessRequestNotifications: QuestionnaireAccessRequestNotification[]
-    addingShared: boolean
-    resultsUser: NamedNode
-    store: LiveStore
-  }
-  app.appendChild(home)
-  home.store = store
-  home.resultsUser = me
-  home.liveGameEndpoint = getQuizGameEndpoint()
+  app.showView(
+    'library',
+    html`
+      <questionaire-home
+        .store=${store}
+        .resultsUser=${me}
+        .liveGameEndpoint=${getQuizGameEndpoint()}
+        .publishedAccessReady=${false}
+        .loadingCreatedQuizzes=${true}
+      ></questionaire-home>
+    `
+  )
+  await app.updateComplete
+  const home = app.querySelector<QuestionaireHome>('questionaire-home')
+  if (!home) throw new Error('Unable to render the questionnaire library.')
   home.friendCount = 0
   home.friends = []
   home.friendSearchResults = []
@@ -1224,261 +754,7 @@ async function renderLibrary (me: NamedNode): Promise<void> {
     home.entries = entriesFromSubjects(store, subjects, statuses)
   }
 
-  function renderDocumentGeneration (me: NamedNode, endpoint: string): void {
-    const section = document.createElement('section')
-    section.className = 'questionnaire-create study-card-generator'
-    section.innerHTML = '<header class="study-card-generator-header"></header><section class="study-card-upload-heading"><span><icon-lucide-sparkles aria-hidden="true"></icon-lucide-sparkles> GENERATE STUDY CARDS</span><h1>Turn a document into cards</h1><p>Add your notes or a document. You will review every generated card before anything is saved.</p></section>'
-    const input = document.createElement('input')
-    input.className = 'study-card-source'
-    input.type = 'file'
-    input.accept = '.pdf,.docx,.pptx,.md,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/markdown,text/plain'
-    let selectedFile: File | undefined
-    let extractedDocument: ExtractedDocument | undefined
-    const generate = document.createElement('button')
-    generate.type = 'button'
-    generate.className = 'primary study-card-generate'
-    generate.innerHTML = '<icon-lucide-sparkles aria-hidden="true"></icon-lucide-sparkles> Generate preview'
-    generate.disabled = true
-    const back = document.createElement('button')
-    back.className = 'study-card-back'
-    back.type = 'button'
-    const confirmSave = document.createElement('button')
-    confirmSave.type = 'button'
-    confirmSave.innerHTML = '<icon-lucide-check aria-hidden="true"></icon-lucide-check> Confirm cards'
-    confirmSave.disabled = true
-    const countLabel = document.createElement('label')
-    countLabel.className = 'study-card-count'
-    countLabel.innerHTML = '<span>Cards to generate</span>'
-    const countSelect = document.createElement('select')
-    countSelect.setAttribute('aria-label', 'Cards to generate')
-    ;[5, 10, 15, 20, 30, 40, 50, 75, 100].forEach(count => {
-      const option = document.createElement('option')
-      option.value = String(count)
-      option.textContent = String(count)
-      option.selected = count === 10
-      countSelect.append(option)
-    })
-    countLabel.append(countSelect)
-    const dropzone = document.createElement('label')
-    dropzone.className = 'study-card-dropzone'
-    dropzone.innerHTML = '<span class="study-card-upload-icon"><icon-lucide-upload aria-hidden="true"></icon-lucide-upload></span><strong>Drop a document here</strong><small>or click to choose a file</small><em>PDF, Word, PowerPoint, Markdown, or text · up to 40 MB</em>'
-    dropzone.append(input)
-    const uploadDivider = document.createElement('div')
-    uploadDivider.className = 'study-card-upload-divider'
-    uploadDivider.textContent = 'or'
-    const pasteNotes = document.createElement('button')
-    pasteNotes.type = 'button'
-    pasteNotes.className = 'study-card-paste'
-    pasteNotes.innerHTML = '<span>✎</span><strong>Paste your notes instead<small>Perfect for short notes or copied text</small></strong><b>→</b>'
-    const pasteEditor = document.createElement('div')
-    pasteEditor.className = 'study-card-paste-editor'
-    pasteEditor.hidden = true
-    pasteEditor.innerHTML = '<label>PASTE YOUR NOTES<textarea placeholder="Paste class notes, an article or any text here…"></textarea></label><div><button type="button" data-paste-cancel>Cancel</button><button type="button" data-paste-use>Use these notes</button></div>'
-    const privacyNote = document.createElement('p')
-    privacyNote.className = 'study-card-privacy'
-    privacyNote.innerHTML = '<strong>◇ You stay in control.</strong> Cards are only saved after you review and accept them.'
-    const sourceName = document.createElement('p')
-    sourceName.className = 'study-card-source-name'
-    sourceName.hidden = true
-    const actions = document.createElement('div')
-    actions.className = 'study-card-actions'
-    actions.append(countLabel, generate, confirmSave)
-    const howItWorks = document.createElement('section')
-    howItWorks.className = 'study-card-how'
-    howItWorks.innerHTML = '<p>HOW IT WORKS</p><div><article><b>1</b><span><strong>Add a source</strong><small>Choose notes or a document.</small></span></article><article><b>2</b><span><strong>Review each card</strong><small>Keep, edit or skip anything.</small></span></article><article><b>3</b><span><strong>Save to your Pod</strong><small>Your accepted cards stay yours.</small></span></article></div>'
-    const status = document.createElement('p')
-    status.className = 'info'
-    const preview = document.createElement('div')
-    const reviewActions = document.createElement('div')
-    reviewActions.className = 'study-card-review-actions'
-    reviewActions.hidden = true
-    const acceptPending = document.createElement('button')
-    acceptPending.type = 'button'
-    acceptPending.textContent = 'Accept all pending'
-    const removeRejected = document.createElement('button')
-    removeRejected.type = 'button'
-    removeRejected.textContent = 'Remove rejected'
-    const regenerateRejected = document.createElement('button')
-    regenerateRejected.type = 'button'
-    regenerateRejected.textContent = 'Regenerate rejected'
-    reviewActions.append(acceptPending, removeRejected, regenerateRejected)
-    let reviews: StudyCardReview[] = []
-    let regenerating = false
-    back.innerHTML = '<icon-lucide-arrow-left aria-hidden="true"></icon-lucide-arrow-left>'
-    back.setAttribute('aria-label', 'Back to questionnaires')
-    back.classList.add('study-card-generator-back')
-    section.querySelector('.study-card-generator-header')?.prepend(back)
-    section.append(dropzone, uploadDivider, pasteNotes, pasteEditor, privacyNote, sourceName, actions, howItWorks, status, reviewActions, preview)
-    app.innerHTML = ''
-    app.classList.add('app-home')
-    app.appendChild(section)
-    const setSelectedFile = (file: File | undefined): void => {
-      if (file !== selectedFile) {
-        extractedDocument = undefined
-        reviews = []
-        preview.replaceChildren()
-        confirmSave.disabled = true
-        status.className = 'info'
-        status.textContent = ''
-        syncReviewActions()
-      }
-      selectedFile = file
-      generate.disabled = !file
-      sourceName.textContent = file ? fileTitle(file.name) : ''
-      sourceName.hidden = !file
-      dropzone.classList.toggle('has-file', Boolean(file))
-    }
-    input.addEventListener('change', () => setSelectedFile(input.files?.[0]))
-    dropzone.addEventListener('dragover', event => {
-      event.preventDefault()
-      dropzone.classList.add('is-dragging')
-    })
-    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('is-dragging'))
-    dropzone.addEventListener('drop', event => {
-      event.preventDefault()
-      dropzone.classList.remove('is-dragging')
-      setSelectedFile(event.dataTransfer?.files[0])
-    })
-    pasteNotes.addEventListener('click', () => {
-      pasteNotes.hidden = true
-      pasteEditor.hidden = false
-      pasteEditor.querySelector('textarea')?.focus()
-    })
-    pasteEditor.querySelector('[data-paste-cancel]')?.addEventListener('click', () => {
-      pasteEditor.hidden = true
-      pasteNotes.hidden = false
-    })
-    pasteEditor.querySelector('[data-paste-use]')?.addEventListener('click', () => {
-      const notes = pasteEditor.querySelector('textarea')?.value.trim() ?? ''
-      if (!notes) return
-      setSelectedFile(new File([notes], 'Pasted notes.txt', { type: 'text/plain' }))
-      pasteEditor.hidden = true
-      pasteNotes.hidden = false
-    })
-    back.addEventListener('click', () => { void renderLibrary(me) })
-    const syncReviewActions = (): void => {
-      const summary = summarizeStudyCardReviews(reviews)
-      reviewActions.hidden = reviews.length === 0
-      acceptPending.disabled = summary.pending === 0 || regenerating
-      removeRejected.disabled = summary.rejected === 0 || regenerating
-      regenerateRejected.disabled = summary.rejected === 0 || !extractedDocument || regenerating
-    }
-    const renderReview = (): void => {
-      const summary = summarizeStudyCardReviews(reviews)
-      const duplicateIds = duplicateStudyCardReviewIds(reviews)
-      status.textContent = `${summary.accepted} accepted · ${summary.pending} pending · ${summary.rejected} rejected.${duplicateIds.size ? ` ${duplicateIds.size} duplicate card${duplicateIds.size === 1 ? '' : 's'} detected; review before saving.` : ''} Nothing has been saved.`
-      confirmSave.disabled = summary.accepted === 0
-      syncReviewActions()
-      preview.innerHTML = reviews.map((review, index) =>
-        `<article class="questionnaire-result study-card-review" data-card-id="${review.id}">
-          <div class="study-card-review-header"><strong>Card ${index + 1} · ${review.status}${duplicateIds.has(review.id) ? ' · duplicate' : ''}</strong><span>${review.status.toUpperCase()}</span></div>
-          <div class="study-card-review-fields">
-            <label>Question <input data-card-field="front" value="${escapeHtml(review.card.front)}"></label>
-            <label>Answer <input data-card-field="back" value="${escapeHtml(review.card.back)}"></label>
-          </div>
-          <small class="study-card-review-source">Source: ${escapeHtml(review.card.sourceReference)}</small>
-          <div class="registration-controls">
-            <button type="button" data-card-action="accept">${review.status === 'accepted' ? 'Accepted' : 'Accept'}</button>
-            <button type="button" data-card-action="reject">${review.status === 'rejected' ? 'Rejected' : 'Reject'}</button>
-          </div>
-        </article>`
-      ).join('')
-    }
-    acceptPending.addEventListener('click', () => {
-      reviews = acceptPendingStudyCardReviews(reviews)
-      renderReview()
-    })
-    removeRejected.addEventListener('click', () => {
-      reviews = removeRejectedStudyCardReviews(reviews)
-      renderReview()
-    })
-    regenerateRejected.addEventListener('click', () => {
-      const rejectedCount = summarizeStudyCardReviews(reviews).rejected
-      if (!extractedDocument || rejectedCount === 0) return
-      regenerating = true
-      syncReviewActions()
-      status.className = 'info'
-      status.textContent = `Regenerating ${rejectedCount} rejected card${rejectedCount === 1 ? '' : 's'}… Nothing has been saved.`
-      void new DocumentGenerationClient({ endpoint }).generateFlashcards(extractedDocument, rejectedCount)
-        .then(result => {
-          reviews = replaceRejectedStudyCardReviews(reviews, result.cards)
-          renderReview()
-        })
-        .catch(error => {
-          status.className = 'error'
-          status.textContent = error instanceof Error ? error.message : 'Unable to regenerate rejected study cards.'
-        })
-        .finally(() => {
-          regenerating = false
-          syncReviewActions()
-        })
-    })
-    preview.addEventListener('input', event => {
-      const target = event.target as HTMLInputElement
-      const card = target.closest<HTMLElement>('[data-card-id]')
-      const field = target.dataset.cardField
-      if (!card || (field !== 'front' && field !== 'back')) return
-      reviews = updateStudyCardReview(reviews, card.dataset.cardId!, {
-        card: { [field]: target.value } as Partial<StudyCardReview['card']>
-      })
-    })
-    preview.addEventListener('click', event => {
-      const target = event.target as HTMLElement
-      const action = target.dataset.cardAction
-      const card = target.closest<HTMLElement>('[data-card-id]')
-      if (!card || (action !== 'accept' && action !== 'reject')) return
-      reviews = updateStudyCardReview(reviews, card.dataset.cardId!, { status: action === 'accept' ? 'accepted' : 'rejected' })
-      renderReview()
-    })
-    confirmSave.addEventListener('click', () => {
-      const dialog = new StudyCardConfirmDialog()
-      dialog.initialTitle = fileTitle(selectedFile?.name ?? 'Generated study cards')
-      dialog.onConfirm = (title: string) => {
-        const file = selectedFile
-        const turtle = serializeStudyDeck(title, reviews, file?.name)
-        const output = document.createElement('pre')
-        output.className = 'questionnaire-result'
-        output.textContent = turtle
-        preview.prepend(output)
-        status.textContent = 'Confirmation received. Saving accepted cards to your Pod…'
-        confirmSave.disabled = true
-        void findStorageContainer(me).then(storageUrl => {
-          if (!storageUrl) throw new Error('Your Pod profile does not advertise a storage container.')
-          return saveAcceptedStudyDeck(store, storageUrl, title, reviews, file?.name)
-        }).then(document => {
-          status.textContent = `Saved accepted cards to ${document.uri}`
-        }).catch(error => {
-          status.className = 'error'
-          status.textContent = error instanceof Error ? error.message : 'Unable to save study cards.'
-          confirmSave.disabled = false
-        })
-      }
-      dialog.onClose = () => dialog.remove()
-      document.body.appendChild(dialog)
-    })
-    generate.addEventListener('click', () => {
-      const file = selectedFile
-      if (!file) return
-      generate.disabled = true
-      extractedDocument = undefined
-      reviews = []
-      confirmSave.disabled = true
-      syncReviewActions()
-      status.textContent = 'Extracting document and generating cards…'
-      status.className = 'info'
-      preview.innerHTML = ''
-      void (async () => {
-        const client = new DocumentGenerationClient({ endpoint })
-        extractedDocument = await client.extract(file)
-        const result = await client.generateFlashcards(extractedDocument, Number(countSelect.value))
-        reviews = createStudyCardReviews(result.cards)
-        renderReview()
-      })().catch(error => {
-        status.className = 'error'
-        status.textContent = error instanceof Error ? error.message : 'Unable to generate study cards.'
-      }).finally(() => { generate.disabled = false })
-    })
-  }
+  // Study-card generation is implemented in its own standalone feature module.
 
   const setStatus = (text: string, kind: 'info' | 'error' = 'info'): void => {
     home.status = text
@@ -1495,16 +771,12 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       setStatus('Configure the application-services endpoint to generate study cards.', 'error')
       return
     }
-    renderDocumentGeneration(me, endpoint)
+    renderDocumentGeneration({ app, me, endpoint, store, fileTitle, escapeHtml, findStorageContainer, renderLibrary })
   })
   home.addEventListener('questionaire-home-open-english', event => {
     const practiceType = (event as CustomEvent<unknown>).detail === 'essay' ? 'essay' : 'paragraph'
     void renderEnglishPractice(me, practiceType).catch(error => {
-      app.innerHTML = ''
-      const message = document.createElement('p')
-      message.setAttribute('role', 'alert')
-      message.textContent = `Unable to open English practice: ${error instanceof Error ? error.message : String(error)}`
-      app.appendChild(message)
+      message(`Unable to open English practice: ${error instanceof Error ? error.message : String(error)}`, 'error')
     })
   })
   home.addEventListener('questionaire-home-open-pod', () => {
@@ -1610,7 +882,7 @@ async function renderLibrary (me: NamedNode): Promise<void> {
   })
   home.addEventListener('questionaire-home-open-study-deck', event => {
     const uri = (event as CustomEvent<string>).detail
-    void renderStudyDeck(me, uri).catch(error => {
+    void renderStudyDeck(me, uri, { app, escapeHtml, findStorageContainer, getQuizGameEndpoint, renderLibrary }).catch(error => {
       setStatus(error instanceof Error ? error.message : 'Unable to open study cards.', 'error')
     })
   })
@@ -1773,7 +1045,7 @@ async function renderLibrary (me: NamedNode): Promise<void> {
   home.addEventListener('questionaire-home-play-together', (event) => {
     const entry = (event as CustomEvent<{ subject: NamedNode, title: string, questionCount: number }>).detail
     if (!entry?.subject || !home.liveGameEndpoint) return
-    renderLiveQuiz(me, entry, home.liveGameEndpoint, getQuizAppServicesEndpoint())
+    renderLiveQuiz(entry, home.liveGameEndpoint, getQuizAppServicesEndpoint())
   })
   home.addEventListener('questionaire-home-search-friends', event => {
     const query = (event as CustomEvent<string>).detail?.trim() ?? ''
@@ -2162,31 +1434,15 @@ async function renderLibrary (me: NamedNode): Promise<void> {
 }
 
 function ensurePageHeaderProvider (): void {
-  const header = document.querySelector<HTMLElement>('#PageHeader')
+  const header = document.querySelector<StandalonePageHeader>('#PageHeader')
   if (!header) return
-  const loggedIn = Boolean(authn.currentUser())
-  if (header.dataset.authState === (loggedIn ? 'logged-in' : 'logged-out') && header.querySelector('solid-ui-provider')) return
-  header.innerHTML = `
-    <div class="page-header-inner">
-      <a class="page-brand" href="/" aria-label="Solid home">S</a>
-      <a class="page-header-register" href="${accountRegistrationUrl}"
-        target="_blank" rel="noopener noreferrer"${loggedIn ? ' hidden' : ''}>Sign up</a>
-      <div class="page-header-spacer"></div>
-      <button class="page-header-icon" type="button" aria-label="Bookmarks">♡</button>
-      <solid-ui-provider>
-        ${loggedIn
-          ? '<solid-ui-account></solid-ui-account>'
-          : '<solid-ui-login-button><button class="page-header-login" type="button" slot="trigger">Log in</button></solid-ui-login-button>'}
-      </solid-ui-provider>
-    </div>
-  `
-  header.dataset.authState = loggedIn ? 'logged-in' : 'logged-out'
+  header.loggedIn = Boolean(authn.currentUser())
 }
 
 function updatePageHeaderRegistrationLink (loggedIn = Boolean(authn.currentUser())): void {
-  ensurePageHeaderProvider()
-  const registrationLink = document.querySelector<HTMLElement>('#PageHeader .page-header-register')
-  if (registrationLink) registrationLink.hidden = loggedIn
+  const header = document.querySelector<StandalonePageHeader>('#PageHeader')
+  if (!header) return
+  header.loggedIn = loggedIn
 }
 
 function canonicalizeLocalStandaloneUrl (): void {
@@ -2231,7 +1487,9 @@ async function start (): Promise<void> {
 authSession.events.on('login', () => {
   ensurePageHeaderProvider()
   updatePageHeaderRegistrationLink(true)
-  void start()
+  void start().catch((error: unknown) => {
+    message(error instanceof Error ? error.message : 'Unable to load questionnaire.', 'error')
+  })
 })
 authSession.events.on('logout', () => {
   ensurePageHeaderProvider()

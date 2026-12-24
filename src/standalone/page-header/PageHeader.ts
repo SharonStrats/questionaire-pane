@@ -1,0 +1,38 @@
+import { html } from 'lit'
+import { property } from 'lit/decorators.js'
+import { customElement, WebComponent } from 'solid-ui'
+import { accountRegistrationUrl } from '../accountLinks'
+import styles from './PageHeader.styles.css'
+
+import 'solid-ui/components/account'
+import 'solid-ui/components/login-button'
+import 'solid-ui/components/provider'
+
+@customElement('questionaire-standalone-page-header')
+export default class PageHeader extends WebComponent {
+  static styles = styles
+
+  @property({ type: Boolean })
+  accessor loggedIn = false
+
+  render () {
+    return html`
+      <div class="page-header-inner">
+        <a class="page-brand" href="/" aria-label="Solid home">S</a>
+        <a class="page-header-register" href=${accountRegistrationUrl}
+          target="_blank" rel="noopener noreferrer" ?hidden=${this.loggedIn}>Sign up</a>
+        <div class="page-header-spacer"></div>
+        <button class="page-header-icon" type="button" aria-label="Bookmarks">♡</button>
+        <solid-ui-provider>
+          ${this.loggedIn
+            ? html`<solid-ui-account></solid-ui-account>`
+            : html`
+              <solid-ui-login-button>
+                <button class="page-header-login" type="button" slot="trigger">Log in</button>
+              </solid-ui-login-button>
+            `}
+        </solid-ui-provider>
+      </div>
+    `
+  }
+}
