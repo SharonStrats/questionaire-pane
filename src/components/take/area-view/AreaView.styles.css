@@ -8,7 +8,7 @@
   justify-content: stretch;
   min-height: calc(100vh - 112px);
   padding: 0;
-  background: #f4f5f7;
+  background: var(--solid-ui-color-gray-100, #f4f5f7);
 }
 
 .questionaire-pane-take-question-area-view--completed {
@@ -27,8 +27,8 @@
 
 .questionaire-pane-take-question-area-view-progress {
   margin-bottom: 18px;
-  color: #64748b;
-  font-size: 12px;
+  color: var(--solid-ui-color-gray-500, #64748b);
+  font-size: var(--solid-ui-font-size-xs, 0.75rem);
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -39,14 +39,14 @@
   margin-top: 8px;
   overflow: hidden;
   border-radius: 999px;
-  background: #e2e8f0;
+  background: var(--solid-ui-color-slate-200, #e2e8f0);
 }
 
 .questionaire-pane-take-question-area-view-progress-track span {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: #6c5ce7;
+  background: var(--solid-ui-color-primary, #6c5ce7);
   transition: width 180ms ease;
 }
 
@@ -56,7 +56,7 @@
   gap: 12px;
   margin-top: 32px;
   padding-top: 20px;
-  border-top: 1px solid #f1f5f9;
+  border-top: 1px solid var(--solid-ui-color-gray-100, #f1f5f9);
 }
 
 .questionaire-pane-take-question-area-view-hint {
@@ -66,38 +66,38 @@
 .questionaire-pane-take-question-area-view-hint-button {
   min-height: 34px;
   padding: 0 12px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--solid-ui-color-gray-200, #cbd5e1);
   border-radius: 10px;
-  background: #f8fafc;
-  color: #475569;
+  background: var(--solid-ui-color-slate-50, #f8fafc);
+  color: var(--solid-ui-color-gray-600, #475569);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
 }
 
 .questionaire-pane-take-question-area-view-hint-button:hover {
-  background: #f1f5f9;
+  background: var(--solid-ui-color-gray-100, #f1f5f9);
 }
 
 .questionaire-pane-take-question-area-view-hint-button:focus-visible {
-  outline: 2px solid #6c5ce7;
+  outline: 2px solid var(--solid-ui-color-primary, #6c5ce7);
   outline-offset: 2px;
 }
 
 .questionaire-pane-take-question-area-view-hint p {
   margin: 10px 0 0;
-  color: #64748b;
-  font-size: 14px;
+  color: var(--solid-ui-color-gray-500, #64748b);
+  font-size: var(--solid-ui-font-size-sm, 0.875rem);
   line-height: 1.5;
 }
 
 .questionaire-pane-take-question-area-view-nav-button {
   min-height: 38px;
   padding: 0 16px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--solid-ui-color-slate-200, #e2e8f0);
   border-radius: 12px;
   background: white;
-  color: #334155;
+  color: var(--solid-ui-color-gray-700, #334155);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
@@ -109,14 +109,14 @@
 }
 
 .questionaire-pane-take-question-area-view-nav-button--primary {
-  border-color: #6c5ce7;
-  background: #6c5ce7;
+  border-color: var(--solid-ui-color-primary, #6c5ce7);
+  background: var(--solid-ui-color-primary, #6c5ce7);
   color: white;
 }
 
 .questionaire-pane-take-question-area-view-empty {
   padding: 32px;
-  color: #64748b;
+  color: var(--solid-ui-color-gray-500, #64748b);
   text-align: center;
 }
 
@@ -126,16 +126,16 @@
   justify-content: center;
   gap: 12px;
   min-height: 180px;
-  color: #334155;
-  font-size: 14px;
+  color: var(--solid-ui-color-gray-700, #334155);
+  font-size: var(--solid-ui-font-size-sm, 0.875rem);
   font-weight: 600;
 }
 
 .questionaire-pane-take-question-area-view-spinner {
   width: 22px;
   height: 22px;
-  border: 3px solid #e0e7ff;
-  border-top-color: #6366f1;
+  border: 3px solid var(--solid-ui-color-lavender-300, #e0e7ff);
+  border-top-color: var(--solid-ui-color-primary, #6366f1);
   border-radius: 50%;
   animation: questionaire-pane-take-question-loading-spin 0.8s linear infinite;
 }

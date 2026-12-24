@@ -16,9 +16,9 @@
 
 .questionaire-pane-question-image-status {
   padding: 12px;
-  border: 1px solid #e2e5ea;
+  border: 1px solid var(--solid-ui-color-gray-200, #e2e5ea);
   border-radius: 10px;
-  color: #64748b;
-  font-size: 14px;
+  color: var(--solid-ui-color-gray-500, #64748b);
+  font-size: var(--solid-ui-font-size-sm, 0.875rem);
   text-align: center;
 }

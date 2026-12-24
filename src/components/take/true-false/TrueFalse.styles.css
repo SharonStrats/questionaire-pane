@@ -23,7 +23,7 @@
 
 .questionaire-pane-take-question-true-false-title {
   margin: 0;
-  color: #1e293b;
+  color: var(--solid-ui-color-slate-800, #1e293b);
   font-family: var(--font-family-ui, "Atkinson Hyperlegible Next", "Inter", sans-serif);
   font-size: 1rem;
   font-weight: 600;
@@ -39,10 +39,10 @@
 .questionaire-pane-take-question-true-false-option {
   min-height: 56px;
   padding: 0 18px;
-  border: 1px solid #e2e5ea;
+  border: 1px solid var(--solid-ui-color-gray-200, #e2e5ea);
   border-radius: 14px;
   background: white;
-  color: #334155;
+  color: var(--solid-ui-color-gray-700, #334155);
   font-size: 15px;
   font-weight: 600;
   cursor: pointer;

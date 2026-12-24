@@ -4,7 +4,7 @@
   align-items: center;
   gap: 0.35rem;
   margin-top: 0.35rem;
-  color: #667085;
+  color: var(--solid-ui-color-gray-500, #667085);
   font-size: 0.75rem;
 }
 .questionaire-pane-formatting-toolbar button {
@@ -12,9 +12,9 @@
   min-height: 1.8rem;
   border: 1px solid #d0d5dd;
   border-radius: 0.35rem;
-  background: #fff;
-  color: #344054;
+  background: var(--solid-ui-color-white, #fff);
+  color: var(--solid-ui-color-gray-700, #344054);
   cursor: pointer;
 }
 .questionaire-pane-formatting-toolbar button:hover,
-.questionaire-pane-formatting-toolbar button:focus-visible { background: #f2f4f7; }
+.questionaire-pane-formatting-toolbar button:focus-visible { background: var(--solid-ui-color-gray-100, #f2f4f7); }

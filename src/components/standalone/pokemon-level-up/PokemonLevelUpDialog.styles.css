@@ -1,16 +1,16 @@
 :host { display: block; }
-solid-ui-dialog-content { display: block; position: relative; min-width: min(430px, 80vw); max-width: 580px; font-size: 16px; }
-solid-ui-dialog-content *, solid-ui-dialog-header h1 { font-size: 16px; }
+solid-ui-dialog-content { display: block; position: relative; min-width: min(430px, 80vw); max-width: 580px; font-size: var(--solid-ui-font-size-md, 1rem); }
+solid-ui-dialog-content *, solid-ui-dialog-header h1 { font-size: var(--solid-ui-font-size-md, 1rem); }
 h1 { margin: 0; color: #5341aa; }
-p { color: #344054; line-height: 1.5; }
+p { color: var(--solid-ui-color-gray-700, #344054); line-height: 1.5; }
 .choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 20px 0; }
 .choices solid-ui-button { width: 100%; --solid-ui-button-padding: 10px; }
 .pokemon-choice-content { display: flex; align-items: center; flex-direction: column; gap: 2px; min-width: 0; }
 .pokemon-choice-content img { display: block; max-width: 100%; height: auto; image-rendering: pixelated; }
 .pokemon-choice-content > span { display: block; overflow-wrap: anywhere; }
-.hint { color: #667085; }
+.hint { color: var(--solid-ui-color-gray-500, #667085); }
 .actions { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
-.error { color: #b42318; }
+.error { color: var(--solid-ui-color-red-700, #b42318); }
 .celebration { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .firework { position: absolute; top: 25%; left: calc(15% + var(--burst) * 23%); }
 .firework:nth-child(even) { top: 65%; }

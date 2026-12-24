@@ -8,7 +8,7 @@
   gap: 22px;
   max-width: 100%;
   padding: 22px 22px 18px;
-  border: 1px solid #e2e5ea;
+  border: 1px solid var(--solid-ui-color-gray-200, #e2e5ea);
   border-radius: 12px;
   background: white;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
@@ -42,9 +42,9 @@
   width: 28px;
   height: 28px;
   border-radius: 999px;
-  background: #1a2235;
+  background: var(--solid-ui-color-gray-900, #1a2235);
   color: white;
-  font-size: 12px;
+  font-size: var(--solid-ui-font-size-xs, 0.75rem);
   font-weight: 600;
 }
 
@@ -54,8 +54,8 @@
   justify-content: center;
   padding: 4px 10px;
   border-radius: 999px;
-  background: #ede9fe;
-  color: #7c3aed;
+  background: var(--solid-ui-color-violet-50, #ede9fe);
+  color: var(--solid-ui-color-primary, #7c3aed);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.02em;
@@ -64,8 +64,8 @@
 
 .questionaire-pane-create-question-multiple-choice-header-title {
   margin: 0;
-  color: #94a3b8;
-  font-size: 12px;
+  color: var(--solid-ui-color-slate-400, #94a3b8);
+  font-size: var(--solid-ui-font-size-xs, 0.75rem);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -83,16 +83,16 @@
   justify-content: center;
   width: 30px;
   height: 30px;
-  border: 1px solid #f1f5f9;
+  border: 1px solid var(--solid-ui-color-gray-100, #f1f5f9);
   border-radius: 10px;
-  background: #fff;
-  color: #94a3b8;
+  background: var(--solid-ui-color-white, #fff);
+  color: var(--solid-ui-color-slate-400, #94a3b8);
   cursor: pointer;
 }
 
 .questionaire-pane-create-question-multiple-choice-delete:hover {
-  border-color: #e2e8f0;
-  color: #64748b;
+  border-color: var(--solid-ui-color-slate-200, #e2e8f0);
+  color: var(--solid-ui-color-gray-500, #64748b);
 }
 
 .questionaire-pane-create-question-multiple-choice-delete icon-lucide-trash-2 {
@@ -126,9 +126,9 @@
   gap: 12px;
   min-height: 60px;
   padding: 12px 14px;
-  border: 1px solid #e2e5ea;
+  border: 1px solid var(--solid-ui-color-gray-200, #e2e5ea);
   border-radius: 12px;
-  background: #fff;
+  background: var(--solid-ui-color-white, #fff);
 }
 
 .questionaire-pane-create-question-multiple-choice-type-icon {
@@ -138,8 +138,8 @@
   width: 30px;
   height: 30px;
   border-radius: 9px;
-  background: #ede9fe;
-  color: #7c3aed;
+  background: var(--solid-ui-color-violet-50, #ede9fe);
+  color: var(--solid-ui-color-primary, #7c3aed);
   font-size: 10px;
   font-weight: 700;
   flex-shrink: 0;
@@ -178,10 +178,10 @@
 
 .questionaire-pane-create-question-multiple-choice-input {
   width: 100%;
-  border: 1px solid #e2e5ea;
+  border: 1px solid var(--solid-ui-color-gray-200, #e2e5ea);
   border-radius: 12px;
   background: white;
-  color: #0f172a;
+  color: var(--solid-ui-color-gray-800, #0f172a);
   font: inherit;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
@@ -190,7 +190,7 @@
   min-height: 128px;
   padding: 16px;
   resize: vertical;
-  font-size: 14px;
+  font-size: var(--solid-ui-font-size-sm, 0.875rem);
   line-height: 1.6;
 }
 
@@ -202,12 +202,12 @@
 .questionaire-pane-create-question-multiple-choice-input:focus,
 .questionaire-pane-create-question-multiple-choice-option input:focus {
   outline: none;
-  border-color: #c4b5fd;
+  border-color: var(--solid-ui-color-lavender-400, #c4b5fd);
   box-shadow: 0 0 0 3px rgba(196, 181, 253, 0.22);
 }
 
 .questionaire-pane-create-question-multiple-choice-textarea {
-  border: 1px solid #e2e5ea !important;
+  border: 1px solid var(--solid-ui-color-gray-200, #e2e5ea) !important;
   padding: 0;
   min-height: 128px;
 }
@@ -220,7 +220,7 @@
 }
 
 .questionaire-pane-create-question-multiple-choice-field-header span {
-  color: #94a3b8;
+  color: var(--solid-ui-color-slate-400, #94a3b8);
   font-size: 11px;
   font-weight: 500;
 }
@@ -236,13 +236,13 @@
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
-  border: 1px solid #e2e5ea;
+  border: 1px solid var(--solid-ui-color-gray-200, #e2e5ea);
   border-radius: 12px;
   background: white;
 }
 
 .questionaire-pane-create-question-multiple-choice-option--correct {
-  border-color: #c4b5fd;
+  border-color: var(--solid-ui-color-lavender-400, #c4b5fd);
   background: linear-gradient(180deg, rgba(236, 72, 153, 0.03) 0%, rgba(255, 255, 255, 1) 30%);
 }
 
@@ -253,8 +253,8 @@
   width: 26px;
   height: 26px;
   border-radius: 8px;
-  background: #f8fafc;
-  color: #64748b;
+  background: var(--solid-ui-color-slate-50, #f8fafc);
+  color: var(--solid-ui-color-gray-500, #64748b);
   font-size: 11px;
   font-weight: 700;
   flex-shrink: 0;
@@ -265,7 +265,7 @@
   min-width: 0;
   border: 0;
   background: transparent;
-  color: #334155;
+  color: var(--solid-ui-color-gray-700, #334155);
   font: inherit;
   font-size: 13px;
   outline: none;
@@ -279,17 +279,17 @@
   padding: 0 12px;
   border: 0;
   border-radius: 999px;
-  background: #f8fafc;
-  color: #475569;
-  font-size: 12px;
+  background: var(--solid-ui-color-slate-50, #f8fafc);
+  color: var(--solid-ui-color-gray-600, #475569);
+  font-size: var(--solid-ui-font-size-xs, 0.75rem);
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
 }
 
 .questionaire-pane-create-question-multiple-choice-option--correct .questionaire-pane-create-question-multiple-choice-option-correct {
-  background: #ede9fe;
-  color: #7c3aed;
+  background: var(--solid-ui-color-violet-50, #ede9fe);
+  color: var(--solid-ui-color-primary, #7c3aed);
 }
 
 .questionaire-pane-create-question-multiple-choice-option-correct--checkbox {
@@ -325,13 +325,13 @@
   border: 0;
   border-radius: 10px;
   background: transparent;
-  color: #94a3b8;
+  color: var(--solid-ui-color-slate-400, #94a3b8);
   cursor: pointer;
 }
 
 .questionaire-pane-create-question-multiple-choice-option-delete:hover {
-  color: #64748b;
-  background: #f8fafc;
+  color: var(--solid-ui-color-gray-500, #64748b);
+  background: var(--solid-ui-color-slate-50, #f8fafc);
 }
 
 .questionaire-pane-create-question-multiple-choice-option-delete icon-lucide-trash-2 {
@@ -346,7 +346,7 @@
   margin-top: 4px;
   border: 0;
   background: transparent;
-  color: #6d28d9;
+  color: var(--solid-ui-color-primary, #6d28d9);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
@@ -362,7 +362,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #94a3b8;
+  color: var(--solid-ui-color-slate-400, #94a3b8);
   font-size: 11px;
   line-height: 1.4;
 }

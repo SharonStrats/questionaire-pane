@@ -4,7 +4,7 @@ solid-ui-dialog-content {
   width: min(960px, calc(100vw - 32px));
   max-height: calc(100dvh - 120px);
   overflow: auto;
-  font-size: 16px;
+  font-size: var(--solid-ui-font-size-md, 1rem);
 }
 h1, h2 { font-size: 1.1rem; overflow-wrap: anywhere; }
 p { line-height: 1.5; color: var(--solid-ui-color-slate-600, #475569); }

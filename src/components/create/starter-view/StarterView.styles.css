@@ -26,7 +26,7 @@
   margin-bottom: 20px;
   border-radius: 16px;
   background: rgba(196, 181, 253, 0.32);
-  color: #6d28d9;
+  color: var(--solid-ui-color-primary, #6d28d9);
 }
 
 .questionaire-pane-create-starter-view-icon icon-lucide-square-pen {
@@ -45,7 +45,7 @@
 .questionaire-pane-create-starter-view-card p {
   margin: 0;
   color: var(--solid-ui-color-slate-500, #64748B);
-  font-size: 16px;
+  font-size: var(--solid-ui-font-size-md, 1rem);
   line-height: 1.6;
 }
 
@@ -67,7 +67,7 @@
   display: grid;
   gap: 8px;
   color: var(--solid-ui-color-slate-700, #334155);
-  font-size: 14px;
+  font-size: var(--solid-ui-font-size-sm, 0.875rem);
   font-weight: 600;
 }
 
@@ -80,13 +80,13 @@
 .questionaire-pane-create-starter-view-sections h3 {
   margin: 0;
   color: var(--solid-ui-color-slate-900, #1E293B);
-  font-size: 18px;
+  font-size: var(--solid-ui-font-size-lg, 1.125rem);
   font-weight: 600;
 }
 
 .questionaire-pane-create-starter-view-sections p {
   margin-top: -6px;
-  font-size: 14px;
+  font-size: var(--solid-ui-font-size-sm, 0.875rem);
 }
 
 .questionaire-pane-create-starter-view-sections textarea {
@@ -98,7 +98,7 @@
   background: white;
   color: var(--solid-ui-color-slate-700, #334155);
   font: inherit;
-  font-size: 16px;
+  font-size: var(--solid-ui-font-size-md, 1rem);
   resize: vertical;
 }
 
@@ -108,10 +108,10 @@
   padding: 8px 14px;
   border: 1px solid rgba(108, 92, 231, 0.2);
   border-radius: 10px;
-  background: #f5f3ff;
+  background: var(--solid-ui-color-violet-50, #f5f3ff);
   color: #5b21b6;
   font: inherit;
-  font-size: 14px;
+  font-size: var(--solid-ui-font-size-sm, 0.875rem);
   font-weight: 600;
   cursor: pointer;
 }
@@ -124,7 +124,7 @@
 .questionaire-pane-create-starter-view-picker-heading {
   margin: 0 0 18px;
   color: var(--solid-ui-color-slate-400, #94A3B8);
-  font-size: 12px;
+  font-size: var(--solid-ui-font-size-xs, 0.75rem);
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -151,7 +151,7 @@
 }
 
 .questionaire-pane-create-starter-view-picker-card:hover {
-  border-color: #c4b5fd;
+  border-color: var(--solid-ui-color-lavender-400, #c4b5fd);
   box-shadow: 0 10px 30px rgba(99, 102, 241, 0.08);
 }
 
@@ -162,9 +162,9 @@
   width: 40px;
   height: 40px;
   border-radius: 12px;
-  background: #ede9fe;
-  color: #7c3aed;
-  font-size: 12px;
+  background: var(--solid-ui-color-violet-50, #ede9fe);
+  color: var(--solid-ui-color-primary, #7c3aed);
+  font-size: var(--solid-ui-font-size-xs, 0.75rem);
   font-weight: 600;
   flex-shrink: 0;
 }
@@ -179,13 +179,13 @@
 
 .questionaire-pane-create-starter-view-picker-card-title {
   color: var(--solid-ui-color-slate-900, #1E293B);
-  font-size: 18px;
+  font-size: var(--solid-ui-font-size-lg, 1.125rem);
   font-weight: 500;
 }
 
 .questionaire-pane-create-starter-view-picker-card-description {
   color: var(--solid-ui-color-slate-400, #94A3B8);
-  font-size: 14px;
+  font-size: var(--solid-ui-font-size-sm, 0.875rem);
 }
 
 .questionaire-pane-create-starter-view-picker-card-plus {
@@ -206,11 +206,11 @@
   }
 
   .questionaire-pane-create-starter-view-card h2 {
-    font-size: 24px;
+    font-size: var(--solid-ui-font-size-2xl, 1.5rem);
   }
 
   .questionaire-pane-create-starter-view-card p {
-    font-size: 14px;
+    font-size: var(--solid-ui-font-size-sm, 0.875rem);
   }
 
   .questionaire-pane-create-starter-view-picker-grid {
@@ -223,10 +223,10 @@
   }
 
   .questionaire-pane-create-starter-view-picker-card-title {
-    font-size: 16px;
+    font-size: var(--solid-ui-font-size-md, 1rem);
   }
 
   .questionaire-pane-create-starter-view-picker-card-description {
-    font-size: 12px;
+    font-size: var(--solid-ui-font-size-xs, 0.75rem);
   }
 }

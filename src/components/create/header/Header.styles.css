@@ -65,7 +65,7 @@
 .questionaire-pane-create-header-title-row h1 {
   margin: 0;
   color: var(--solid-ui-color-slate-900, #1e293b);
-  font-size: 16px;
+  font-size: var(--solid-ui-font-size-md, 1rem);
   font-weight: 500;
   line-height: 1.15;
   letter-spacing: -0.02em;
@@ -147,7 +147,7 @@
   border-radius: 10px;
   background: var(--solid-ui-color-white, #fff);
   color: var(--solid-ui-color-slate-700, #334155);
-  font-size: 12px;
+  font-size: var(--solid-ui-font-size-xs, 0.75rem);
   font-weight: 500;
   line-height: 1;
   cursor: pointer;
@@ -185,7 +185,7 @@
   background: transparent;
   color: var(--solid-ui-color-slate-900, #1e293b);
   font: inherit;
-  font-size: 16px;
+  font-size: var(--solid-ui-font-size-md, 1rem);
   font-weight: 500;
   line-height: 1.15;
   letter-spacing: -0.02em;
@@ -225,7 +225,7 @@
 
 .questionaire-pane-create-header-action--primary {
   border-color: transparent;
-  background: #6d5ce7;
+  background: var(--solid-ui-color-primary, #6d5ce7);
   color: var(--solid-ui-color-white, #fff);
 }
 

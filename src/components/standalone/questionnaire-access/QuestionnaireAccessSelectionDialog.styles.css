@@ -19,7 +19,7 @@ solid-ui-dialog-content {
   gap: 0;
   padding: 0;
   color: var(--access-text);
-  font-size: 14px;
+  font-size: var(--solid-ui-font-size-sm, 0.875rem);
 }
 
 solid-ui-dialog-header {
@@ -36,7 +36,7 @@ solid-ui-dialog-header {
   height: 44px;
   place-items: center;
   border-radius: 13px;
-  color: #fff;
+  color: var(--solid-ui-color-white, #fff);
   background: var(--access-primary);
 }
 
@@ -61,7 +61,7 @@ solid-ui-dialog-header {
 .access-header-copy h1 {
   margin: 0;
   color: var(--access-text);
-  font-size: 20px;
+  font-size: var(--solid-ui-font-size-xl, 1.25rem);
   font-weight: 500;
 }
 
@@ -92,7 +92,7 @@ solid-ui-dialog-header {
   margin: 0;
   padding: 18px 20px 12px;
   color: var(--access-muted);
-  font-size: 12px;
+  font-size: var(--solid-ui-font-size-xs, 0.75rem);
 }
 
 .tabs {
@@ -120,7 +120,7 @@ solid-ui-dialog-header {
   outline: 2px solid color-mix(in srgb, var(--access-primary) 30%, transparent);
   outline-offset: 2px;
   color: var(--access-primary);
-  background: #f0edff;
+  background: var(--solid-ui-color-violet-50, #f0edff);
 }
 
 .tab b {
@@ -203,7 +203,7 @@ solid-ui-dialog-header {
   place-items: center;
   border-radius: 11px;
   color: var(--access-primary);
-  background: #eeeaff;
+  background: var(--solid-ui-color-violet-50, #eeeaff);
 }
 
 .entry-art--1 {
@@ -265,7 +265,7 @@ input[type='checkbox'] {
 }
 
 .selection-summary strong {
-  font-size: 12px;
+  font-size: var(--solid-ui-font-size-xs, 0.75rem);
 }
 
 .selection-summary small,

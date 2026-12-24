@@ -1,7 +1,7 @@
 questionaire-pane-formatted-text-editor {
   display: block;
   box-sizing: border-box;
-  border: 1px solid #e2e5ea;
+  border: 1px solid var(--solid-ui-color-gray-200, #e2e5ea);
   border-radius: 12px;
   background: white;
   outline: none;
@@ -9,7 +9,7 @@ questionaire-pane-formatted-text-editor {
 
 questionaire-pane-formatted-text-editor:focus,
 questionaire-pane-formatted-text-editor:focus-within {
-  border: 1px solid #e2e5ea !important;
+  border: 1px solid var(--solid-ui-color-gray-200, #e2e5ea) !important;
   box-shadow: none !important;
   outline: none !important;
 }

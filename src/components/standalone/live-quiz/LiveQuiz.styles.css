@@ -1,6 +1,6 @@
 :host {
   display: block;
-  color: #17213a;
+  color: var(--solid-ui-color-gray-900, #17213a);
   font-family: Inter, ui-sans-serif, system-ui, sans-serif;
 }
 .live-quiz-shell {
@@ -11,7 +11,7 @@
   padding: 24px;
   border: 0;
   border-radius: 0;
-  background: linear-gradient(145deg, #fff 0%, #fbfaff 100%);
+  background: linear-gradient(145deg, var(--solid-ui-color-white, #fff) 0%, #fbfaff 100%);
   box-shadow: none;
   box-sizing: border-box;
 }
@@ -23,16 +23,16 @@
 }
 h1 {
   margin: 4px 0;
-  font-size: 24px;
+  font-size: var(--solid-ui-font-size-2xl, 1.5rem);
   font-weight: 500;
 }
 header p {
   margin: 0 0 20px;
-  color: #667085;
-  font-size: 16px;
+  color: var(--solid-ui-color-gray-500, #667085);
+  font-size: var(--solid-ui-font-size-md, 1rem);
 }
 .eyebrow {
-  color: #6c5ce7;
+  color: var(--solid-ui-color-primary, #6c5ce7);
   font-size: 10px;
   letter-spacing: 1px;
   text-transform: uppercase;
@@ -53,39 +53,39 @@ header p {
   display: grid;
   gap: 5px;
   margin-top: 12px;
-  color: #667085;
-  font-size: 16px;
+  color: var(--solid-ui-color-gray-500, #667085);
+  font-size: var(--solid-ui-font-size-md, 1rem);
 }
 .endpoint input,
 .live-quiz-form input {
-  font-size: 16px;
+  font-size: var(--solid-ui-font-size-md, 1rem);
 }
 input {
   width: 100%;
   padding: 8px 10px;
-  border: 1px solid #c8cedb;
+  border: 1px solid var(--solid-ui-color-gray-300, #c8cedb);
   border-radius: 7px;
   color: inherit;
-  background: #fff;
+  background: var(--solid-ui-color-white, #fff);
 }
 .live-quiz-tabs {
   display: flex;
   gap: 4px;
   margin-top: 20px;
-  border-bottom: 1px solid #dfe3ea;
+  border-bottom: 1px solid var(--solid-ui-color-gray-200, #dfe3ea);
 }
 .live-quiz-tabs button {
   padding: 8px 12px;
   border: 0;
   border-bottom: 2px solid transparent;
-  color: #667085;
+  color: var(--solid-ui-color-gray-500, #667085);
   background: transparent;
   cursor: pointer;
-  font-size: 16px;
+  font-size: var(--solid-ui-font-size-md, 1rem);
 }
 .live-quiz-tabs button.active {
-  border-bottom-color: #6c5ce7;
-  color: #6c5ce7;
+  border-bottom-color: var(--solid-ui-color-primary, #6c5ce7);
+  color: var(--solid-ui-color-primary, #6c5ce7);
 }
 .live-quiz-form {
   display: grid;
@@ -100,11 +100,11 @@ button {
   width: max-content;
   margin-top: 16px;
   padding: 8px 12px;
-  border: 1px solid #6c5ce7;
+  border: 1px solid var(--solid-ui-color-primary, #6c5ce7);
   border-radius: 7px;
-  color: #fff;
-  background: #6c5ce7;
-  font-size: 16px;
+  color: var(--solid-ui-color-white, #fff);
+  background: var(--solid-ui-color-primary, #6c5ce7);
+  font-size: var(--solid-ui-font-size-md, 1rem);
 }
 .live-quiz-error {
   display: flex;
@@ -116,19 +116,19 @@ button {
   border-radius: 7px;
   color: #9b1c1c;
   background: #fff7f7;
-  font-size: 16px;
+  font-size: var(--solid-ui-font-size-md, 1rem);
 }
 .live-quiz-error button {
   border: 0;
   color: inherit;
   background: transparent;
   text-decoration: underline;
-  font-size: 16px;
+  font-size: var(--solid-ui-font-size-md, 1rem);
 }
 .live-quiz-lobby {
   margin-top: 24px;
   padding-top: 18px;
-  border-top: 1px solid #dfe3ea;
+  border-top: 1px solid var(--solid-ui-color-gray-200, #dfe3ea);
 }
 .live-quiz-lobby-heading {
   display: flex;
@@ -137,11 +137,11 @@ button {
 }
 .live-quiz-lobby h2 {
   margin: 4px 0;
-  font-size: 20px;
+  font-size: var(--solid-ui-font-size-xl, 1.25rem);
 }
 .live-quiz-lobby-code {
   margin: 0;
-  color: #667085;
+  color: var(--solid-ui-color-gray-500, #667085);
   font-size: 13px;
 }
 .live-quiz-lobby-actions {
@@ -153,19 +153,19 @@ button {
 .secondary {
   margin-top: 16px;
   padding: 8px 12px;
-  border: 1px solid #c8cedb;
+  border: 1px solid var(--solid-ui-color-gray-300, #c8cedb);
   border-radius: 7px;
-  color: #17213a;
-  background: #fff;
+  color: var(--solid-ui-color-gray-900, #17213a);
+  background: var(--solid-ui-color-white, #fff);
 }
 .status,
 .live-quiz-connected {
   color: #087c67;
-  font-size: 12px;
+  font-size: var(--solid-ui-font-size-xs, 0.75rem);
 }
 .live-quiz-meta {
-  color: #667085;
-  font-size: 12px;
+  color: var(--solid-ui-color-gray-500, #667085);
+  font-size: var(--solid-ui-font-size-xs, 0.75rem);
 }
 .live-quiz-players {
   padding: 0;
@@ -179,7 +179,7 @@ button {
   font-size: 13px;
 }
 .live-quiz-players li span + span {
-  color: #667085;
+  color: var(--solid-ui-color-gray-500, #667085);
   font-size: 11px;
 }
 .live-quiz-connected {
@@ -195,33 +195,33 @@ button {
 .live-quiz-question,
 .live-quiz-results {
   border: 1px solid #ebe8fa;
-  background: #fff;
+  background: var(--solid-ui-color-white, #fff);
   box-shadow: 0 8px 20px rgba(52, 45, 114, 0.05);
 }
 .live-quiz-question h3,
 .live-quiz-results h3 {
   margin: 5px 0;
-  font-size: 20px;
+  font-size: var(--solid-ui-font-size-xl, 1.25rem);
 }
 .live-quiz-question p {
-  color: #667085;
-  font-size: 16px;
+  color: var(--solid-ui-color-gray-500, #667085);
+  font-size: var(--solid-ui-font-size-md, 1rem);
 }
 .live-quiz-hint {
   padding: 10px 12px;
-  border-left: 3px solid #a78bfa;
-  color: #4b3fb7 !important;
+  border-left: 3px solid var(--solid-ui-color-lavender-400, #a78bfa);
+  color: var(--solid-ui-color-primary, #4b3fb7) !important;
   background: #f8f5ff;
 }
 .live-quiz-hint-toggle {
   width: max-content;
   margin: 8px 0;
   padding: 6px 10px;
-  border: 1px solid #c4b5fd;
+  border: 1px solid var(--solid-ui-color-lavender-400, #c4b5fd);
   border-radius: 7px;
-  color: #4b3fb7;
+  color: var(--solid-ui-color-primary, #4b3fb7);
   background: #faf8ff;
-  font-size: 16px;
+  font-size: var(--solid-ui-font-size-md, 1rem);
 }
 .live-quiz-answer-form {
   display: flex;
@@ -238,8 +238,8 @@ button {
   flex: 1;
   display: grid;
   gap: 5px;
-  color: #667085;
-  font-size: 16px;
+  color: var(--solid-ui-color-gray-500, #667085);
+  font-size: var(--solid-ui-font-size-md, 1rem);
 }
 .live-quiz-answer-form .primary {
   margin-top: 0;
@@ -254,15 +254,15 @@ button {
 }
 .live-quiz-answer-form legend {
   margin-bottom: 5px;
-  color: #667085;
-  font-size: 16px;
+  color: var(--solid-ui-color-gray-500, #667085);
+  font-size: var(--solid-ui-font-size-md, 1rem);
 }
 .live-quiz-answer-form fieldset label {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #17213a;
-  font-size: 16px;
+  color: var(--solid-ui-color-gray-900, #17213a);
+  font-size: var(--solid-ui-font-size-md, 1rem);
 }
 .live-quiz-answer-form fieldset input[type='radio'] {
   width: auto;
@@ -284,22 +284,22 @@ button {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  color: #17213a;
-  font-size: 16px;
+  color: var(--solid-ui-color-gray-900, #17213a);
+  font-size: var(--solid-ui-font-size-md, 1rem);
   line-height: 1.5;
 }
 .live-quiz-blank {
   width: 140px;
   min-height: 44px;
   padding: 6px 8px;
-  font-size: 16px;
+  font-size: var(--solid-ui-font-size-md, 1rem);
 }
 .live-quiz-chat {
   margin-top: 20px;
   padding: 16px;
   border: 1px solid #ebe8fa;
   border-radius: 8px;
-  background: #fff;
+  background: var(--solid-ui-color-white, #fff);
 }
 .live-quiz-chat-toggle {
   display: inline-flex;
@@ -307,12 +307,12 @@ button {
   gap: 8px;
   margin-top: 20px;
   padding: 9px 13px;
-  border: 1px solid #dfe3ea;
+  border: 1px solid var(--solid-ui-color-gray-200, #dfe3ea);
   border-radius: 999px;
-  color: #4b3fb7;
-  background: #fff;
+  color: var(--solid-ui-color-primary, #4b3fb7);
+  background: var(--solid-ui-color-white, #fff);
   cursor: pointer;
-  font-size: 12px;
+  font-size: var(--solid-ui-font-size-xs, 0.75rem);
 }
 .live-quiz-chat-toggle icon-lucide-message-circle-more {
   width: 18px;
@@ -322,8 +322,8 @@ button {
   min-width: 18px;
   padding: 2px 5px;
   border-radius: 999px;
-  color: #fff;
-  background: #6c5ce7;
+  color: var(--solid-ui-color-white, #fff);
+  background: var(--solid-ui-color-primary, #6c5ce7);
   font-size: 10px;
 }
 .live-quiz-chat-heading {
@@ -337,13 +337,13 @@ button {
 }
 .live-quiz-chat-heading button {
   border: 0;
-  color: #667085;
+  color: var(--solid-ui-color-gray-500, #667085);
   background: transparent;
   cursor: pointer;
   font-size: 11px;
 }
 .live-quiz-chat-heading span {
-  color: #667085;
+  color: var(--solid-ui-color-gray-500, #667085);
   font-size: 11px;
 }
 .live-quiz-chat ol {
@@ -358,10 +358,10 @@ button {
 .live-quiz-chat li {
   display: flex;
   gap: 8px;
-  font-size: 12px;
+  font-size: var(--solid-ui-font-size-xs, 0.75rem);
 }
 .live-quiz-chat li strong {
-  color: #6c5ce7;
+  color: var(--solid-ui-color-primary, #6c5ce7);
 }
 .live-quiz-chat form {
   display: flex;

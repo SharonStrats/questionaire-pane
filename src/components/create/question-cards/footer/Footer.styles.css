@@ -8,7 +8,7 @@
   justify-content: space-between;
   gap: 16px;
   padding-top: 12px;
-  border-top: 1px solid #f4f5f7;
+  border-top: 1px solid var(--solid-ui-color-gray-100, #f4f5f7);
 }
 
 .questionaire-pane-create-question-footer-left {
@@ -28,18 +28,18 @@
 .questionaire-pane-create-question-footer-cancel {
   min-height: 34px;
   padding: 0 12px;
-  border: 1px solid #e2e5ea;
+  border: 1px solid var(--solid-ui-color-gray-200, #e2e5ea);
   border-radius: 10px;
   background: white;
-  color: #64748b;
-  font-size: 12px;
+  color: var(--solid-ui-color-gray-500, #64748b);
+  font-size: var(--solid-ui-font-size-xs, 0.75rem);
   font-weight: 500;
   cursor: pointer;
 }
 
 .questionaire-pane-create-question-footer-cancel:hover {
-  background: #f8fafc;
-  color: #1a2235;
+  background: var(--solid-ui-color-slate-50, #f8fafc);
+  color: var(--solid-ui-color-gray-900, #1a2235);
 }
 
 .questionaire-pane-create-question-footer-cancel:disabled {
@@ -52,7 +52,7 @@
   align-items: center;
   gap: 8px;
   color: #b45309;
-  font-size: 12px;
+  font-size: var(--solid-ui-font-size-xs, 0.75rem);
   font-weight: 600;
 }
 
@@ -70,14 +70,14 @@
   align-items: center;
   gap: 10px;
   padding: 6px 12px;
-  border: 1px solid #e2e5ea;
+  border: 1px solid var(--solid-ui-color-gray-200, #e2e5ea);
   border-radius: 10px;
   background: white;
 }
 
 .questionaire-pane-create-question-footer-points-label {
-  color: #64748b;
-  font-size: 12px;
+  color: var(--solid-ui-color-gray-500, #64748b);
+  font-size: var(--solid-ui-font-size-xs, 0.75rem);
   font-weight: 600;
 }
 
@@ -85,7 +85,7 @@
   width: 40px;
   border: 0;
   background: transparent;
-  color: #1a2235;
+  color: var(--solid-ui-color-gray-900, #1a2235);
   font: inherit;
   font-size: 13px;
   text-align: center;
@@ -103,16 +103,16 @@
   padding: 0 16px;
   border: 0;
   border-radius: 10px;
-  background: #6c5ce7;
-  color: #fff;
-  font-size: 12px;
+  background: var(--solid-ui-color-primary, #6c5ce7);
+  color: var(--solid-ui-color-white, #fff);
+  font-size: var(--solid-ui-font-size-xs, 0.75rem);
   font-weight: 500;
   cursor: pointer;
   box-shadow: 0 1px 1.5px rgba(0, 0, 0, 0.1), 0 1px 1px rgba(0, 0, 0, 0.1);
 }
 
 .questionaire-pane-create-question-footer-save:hover {
-  background: #5b4fd6;
+  background: var(--solid-ui-color-primary, #5b4fd6);
 }
 
 .questionaire-pane-create-question-footer-save:disabled {
