@@ -21,6 +21,8 @@ describe('study tracker persistence', () => {
       date: '2026-12-18',
       text: 'Review vocabulary',
       completed: true,
+      subject: 'English',
+      reminderTime: '09:00',
       resource: sym('https://pod.example/quizzes/vocabulary.ttl#this')
     }])
 
@@ -31,6 +33,9 @@ describe('study tracker persistence', () => {
     expect(payload).toContain('wf:Closed')
     expect(payload).toContain('dc:title "Review vocabulary"')
     expect(payload).toContain('dc:date "2026-12-18"')
+    expect(payload).toContain('dateDue "2026-12-18"')
+    expect(payload).toContain('dc:subject "English"')
+    expect(payload).toContain('reminderTime "09:00"')
     expect(payload).toContain('dc:relation')
     expect(payload).toContain('/quizzes/vocabulary.ttl#')
     expect(webOperation.mock.calls[0][2].contentType).toBe('text/turtle')

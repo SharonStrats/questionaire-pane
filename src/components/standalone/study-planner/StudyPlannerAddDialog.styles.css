@@ -1,0 +1,79 @@
+:host {
+  display: block;
+  color: var(--solid-ui-color-text, #1d2433);
+
+  .study-planner-dialog-intro {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  .study-planner-dialog-intro icon-lucide-calendar-plus {
+    flex: 0 0 24px;
+    width: 24px;
+    height: 24px;
+    color: var(--solid-ui-color-primary, #5b4bb7);
+  }
+
+  .study-planner-dialog-intro p {
+    margin: 4px 0 0;
+  }
+
+  label {
+    display: block;
+    margin-bottom: 6px;
+    font-weight: 600;
+  }
+
+  input {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 42px;
+    padding: 8px 10px;
+    border: 1px solid var(--solid-ui-color-gray-200, #d6dbe5);
+    border-radius: 6px;
+    font: inherit;
+  }
+
+  .study-planner-task-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+    margin-top: 20px;
+  }
+
+  .study-planner-task-fields label {
+    margin-bottom: 8px;
+  }
+
+  .study-planner-reminder-help {
+    margin-top: 20px;
+    color: var(--solid-ui-color-gray-600, #625e73);
+  }
+
+  .study-planner-dialog-error {
+    color: var(--solid-ui-color-danger, #a32626);
+  }
+  solid-ui-dialog-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    padding: 20px 25px;
+    border-top: 1px solid var(--solid-ui-color-gray-200, #d6dbe5);
+  }
+}
+
+@media (max-width: 768px) {
+  .study-planner-task-fields {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+}
+
+:host([layout='mobile']) {
+  .study-planner-task-fields {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+}

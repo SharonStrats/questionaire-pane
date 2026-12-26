@@ -87,7 +87,7 @@ export default class QuestionaireSidebar extends WebComponent {
               <icon-lucide-list-checks slot="left-icon" aria-hidden="true"></icon-lucide-list-checks>Review results
             </solid-ui-menu-item>
             <solid-ui-menu-item ?selected=${this.activeNav === 'tracker'} @solid-ui-select=${selectTracker}>
-              <icon-lucide-list-checks slot="left-icon" aria-hidden="true"></icon-lucide-list-checks>My tracker
+              <icon-lucide-list-checks slot="left-icon" aria-hidden="true"></icon-lucide-list-checks>Study Planner
             </solid-ui-menu-item>
             <solid-ui-menu-item ?selected=${this.activeNav === 'questionnaires'} @solid-ui-select=${selectQuestionnaires}>
               <icon-lucide-file-text slot="left-icon" aria-hidden="true"></icon-lucide-file-text>My questionnaires
@@ -134,7 +134,7 @@ export default class QuestionaireSidebar extends WebComponent {
           </button>
           <button class="questionaire-home-sidebar-item ${this.activeNav === 'tracker' ? 'questionaire-home-sidebar-item--active' : ''}" type="button"
             @click=${selectTracker}>
-            <icon-lucide-list-checks aria-hidden="true"></icon-lucide-list-checks> My tracker
+            <icon-lucide-list-checks aria-hidden="true"></icon-lucide-list-checks> Study Planner
           </button>
           <button class="questionaire-home-sidebar-item ${this.activeNav === 'questionnaires' ? 'questionaire-home-sidebar-item--active' : ''}" type="button"
             @click=${selectQuestionnaires}>

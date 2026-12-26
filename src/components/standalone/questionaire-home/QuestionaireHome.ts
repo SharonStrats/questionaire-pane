@@ -18,8 +18,8 @@ import './my-quizzes'
 import './my-study-cards'
 import './my-questionnaires'
 import './my-surveys'
-import '../questionaire-tracker/QuestionaireTracker'
-import QuestionaireTrackerAddDialog from '../questionaire-tracker/QuestionaireTrackerAddDialog'
+import '../study-planner/StudyPlanner'
+import StudyPlannerAddDialog from '../study-planner/StudyPlannerAddDialog'
 import type { InboxItem } from './inboxTypes'
 import { buildInboxItems } from './buildInboxItems'
 import { getInboxCounts } from './inboxCounts'
@@ -251,7 +251,7 @@ export default class QuestionaireHome extends WebComponent {
 
   private openTrackerDialog (entry: QuestionnaireEntry): void {
     if (!this.store || !this.resultsUser) return
-    showDialog<QuestionaireTrackerAddDialog>(QuestionaireTrackerAddDialog, {
+    showDialog<StudyPlannerAddDialog>(StudyPlannerAddDialog, {
       props: {
         entry,
         store: this.store,
@@ -313,7 +313,7 @@ export default class QuestionaireHome extends WebComponent {
                 .addingShared=${this.addingShared}
               ></questionaire-home-access-actions>
             ` : nothing}
-            ${showingResults ? html`<questionaire-results-page .user=${this.resultsUser} .store=${this.store}></questionaire-results-page>` : showingTracker ? html`<questionaire-tracker .user=${this.resultsUser} .store=${this.store}></questionaire-tracker>` : showingMyQuizzes ? html`
+            ${showingResults ? html`<questionaire-results-page .user=${this.resultsUser} .store=${this.store}></questionaire-results-page>` : showingTracker ? html`<study-planner .user=${this.resultsUser} .store=${this.store}></study-planner>` : showingMyQuizzes ? html`
               <questionaire-my-quizzes
                 .entries=${this.quizzesToTake}
                 .publishedEntries=${this.publishedEntries}

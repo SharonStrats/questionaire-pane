@@ -860,12 +860,14 @@ export async function findQuestionnaireWorkspace (store: LiveStore, me: NamedNod
     const existing = (store.each(me, space('workspace'), undefined, preferences.doc()) as any[])
       .find(workspace => {
         const prefix = store.any(workspace, space('uriPrefix'), undefined, preferences.doc()) as NamedNode | undefined
-        const title = store.any(workspace, dct('title'), undefined, preferences.doc()) ?? store.any(workspace, rdfs('label'), undefined, preferences.doc())
-        return (prefix?.termType === 'NamedNode' && /\/questionnaires\/?$/i.test(prefix.uri)) ||
-          (title?.termType === 'Literal' && title.value.toLowerCase() === 'questionnaires')
+        const prefixUri = prefix?.value
+        if (!prefixUri) return false
+        const path = prefixUri.split('#', 1)[0].replace(/\/+$/, '')
+        const workspaceName = decodeURIComponent(path.slice(path.lastIndexOf('/') + 1))
+        return workspaceName.toLowerCase() === 'questionnaires'
       })
     const existingPrefix = existing && store.any(existing, space('uriPrefix'), undefined, preferences.doc()) as NamedNode | undefined
-    if (existingPrefix?.termType === 'NamedNode') return trailingSlash(existingPrefix.uri)
+    if (existingPrefix?.value) return trailingSlash(existingPrefix.value)
   }
   return undefined
 }
@@ -885,9 +887,7 @@ export async function ensureQuestionnaireWorkspace (store: LiveStore, me: NamedN
     const workspace = sym(`${preferences.doc().uri}#questionnaires-workspace`)
     const insertions = [
       st(me, space('workspace'), workspace, preferences.doc()),
-      st(workspace, rdf('type'), space('Workspace'), preferences.doc()),
-      st(workspace, space('uriPrefix'), sym(container), preferences.doc()),
-      st(workspace, dct('title'), literal('Questionnaires'), preferences.doc())
+      st(workspace, space('uriPrefix'), literal(container), preferences.doc())
     ].filter(statement => !store.holds(statement.subject, statement.predicate, statement.object, statement.why))
     if (insertions.length) await store.updater.update([], insertions)
   }

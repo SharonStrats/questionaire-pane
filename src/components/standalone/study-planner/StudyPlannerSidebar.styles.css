@@ -1,0 +1,72 @@
+:host {
+  display: block;
+
+  .sidebar {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  margin-top: 32px;
+}
+
+  .side-card {
+  border: 1px solid var(--solid-ui-color-gray-200, #ddd9e8);
+  border-radius: 20px;
+  padding: 20px;
+  background: var(--solid-ui-color-white, #fff);
+}
+
+  .side-card-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+  .side-card-heading h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+  .side-card-heading icon-lucide-arrow-up-right {
+  width: 20px;
+  height: 20px;
+  color: var(--solid-ui-color-purple-700, #5b3f9f);
+}
+
+  .side-card-heading icon-lucide-bell {
+  width: 24px;
+  height: 24px;
+  padding: 10px;
+  color: #9a6811;
+  border-radius: 12px;
+  background: #fff0d7;
+}
+
+  .side-card p {
+  margin: 8px 0 0;
+  color: var(--solid-ui-color-gray-600, #625e73);
+}
+
+  .side-card > strong {
+  display: block;
+  margin-top: 12px;
+}
+
+  .side-card > button {
+  width: 100%;
+  margin-top: 16px;
+  border: 0;
+  border-radius: 10px;
+  padding: 10px 12px;
+  color: var(--solid-ui-color-purple-700, #5b3f9f);
+  background: var(--solid-ui-color-purple-100, #eee8ff);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+  .side-card > button span {
+  float: right;
+  font-size: 1.25rem;
+}
+}

@@ -1,0 +1,168 @@
+:host {
+  display: block;
+  color: var(--solid-ui-color-gray-900, #242236);
+  font-size: 1rem;
+
+  .study-planner {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 48px 32px 64px;
+  }
+
+  .study-planner-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 24px;
+  }
+
+  .study-planner-header > icon-lucide-calendar-days {
+    width: 42px;
+    height: 42px;
+    padding: 10px;
+    color: var(--solid-ui-color-purple-700, #5b3f9f);
+    background: var(--solid-ui-color-purple-100, #eee8ff);
+    border-radius: 12px;
+  }
+
+  .study-planner-kicker {
+    color: var(--solid-ui-color-purple-700, #5b3f9f);
+    font-size: 0.875rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  h1,
+  h2,
+  p {
+    margin: 0;
+  }
+
+  h1 {
+    margin-top: 6px;
+    font-size: 2rem;
+  }
+
+  .study-planner-header p {
+    margin-top: 8px;
+    color: var(--solid-ui-color-gray-600, #625e73);
+  }
+
+  .study-planner-header solid-ui-button {
+    margin-top: 24px;
+  }
+
+  .study-planner-tabs {
+    display: flex;
+    gap: 8px;
+    margin-top: 36px;
+    border-bottom: 1px solid var(--solid-ui-color-gray-200, #ddd9e8);
+  }
+
+  .study-planner-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 42px;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    padding: 8px 16px;
+    color: var(--solid-ui-color-gray-600, #625e73);
+    background: transparent;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .study-planner-tab icon-lucide-list-checks,
+  .study-planner-tab icon-lucide-arrow-up-right {
+    width: 18px;
+    height: 18px;
+  }
+
+  .study-planner-tab:hover,
+  .study-planner-tab:focus-visible {
+    color: var(--solid-ui-color-purple-700, #5b3f9f);
+  }
+
+  .study-planner-tab--active {
+    border-bottom-color: var(--solid-ui-color-purple-700, #5b3f9f);
+    color: var(--solid-ui-color-purple-700, #5b3f9f);
+  }
+
+  .study-planner-selected-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: 32px;
+  }
+
+  .study-planner-selected-heading h2 {
+    font-size: 1.5rem;
+  }
+
+  .study-planner-selected-heading p {
+    margin-top: 6px;
+    color: var(--solid-ui-color-gray-600, #625e73);
+  }
+
+  .study-planner-selection-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 12px;
+  }
+
+  .study-planner-content {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 280px;
+    gap: 20px;
+  }
+
+  .study-planner-status {
+    margin-top: 16px;
+    color: var(--solid-ui-color-red-700, #a23e3e);
+  }
+
+  .study-planner-loading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--solid-ui-color-gray-600, #625e73);
+  }
+
+  .study-planner-loading solid-ui-spinner {
+    --solid-ui-spinner-size: 16px;
+  }
+}
+
+@media (max-width: 768px) {
+  .study-planner {
+    padding: 32px 20px 48px;
+  }
+
+  .study-planner-content {
+    grid-template-columns: 1fr;
+  }
+
+  .study-planner-selection-actions {
+    justify-content: flex-start;
+  }
+}
+
+:host([layout='mobile']) {
+  .study-planner {
+    padding: 32px 20px 48px;
+  }
+
+  .study-planner-content {
+    grid-template-columns: 1fr;
+  }
+
+  .study-planner-selection-actions {
+    justify-content: flex-start;
+  }
+}

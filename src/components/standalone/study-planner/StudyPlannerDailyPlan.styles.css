@@ -1,0 +1,252 @@
+:host {
+  display: block;
+
+  h2,
+  p {
+    margin: 0;
+  }
+
+  .date-row,
+  .add,
+  .list {
+  margin-top: 32px;
+}
+
+  .date-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+  .date-row label,
+  .add label {
+  font-weight: 600;
+}
+
+  .date-row input,
+  .add input {
+  min-height: 42px;
+  border: 1px solid var(--solid-ui-color-gray-200, #ddd9e8);
+  border-radius: 8px;
+  padding: 8px 12px;
+  color: inherit;
+  background: var(--solid-ui-color-white, #fff);
+  font: inherit;
+}
+
+  .date-row span {
+  color: var(--solid-ui-color-gray-600, #625e73);
+}
+
+  .add > div {
+  display: flex;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+  .add input {
+  flex: 1;
+}
+
+  .list {
+  border: 1px solid var(--solid-ui-color-gray-200, #ddd9e8);
+  border-radius: 16px;
+  padding: 24px;
+  background: var(--solid-ui-color-white, #fff);
+}
+
+  .list-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+  .list-heading span {
+  color: var(--solid-ui-color-gray-600, #625e73);
+  font-size: 0.875rem;
+}
+
+  .list ul {
+  display: grid;
+  gap: 8px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+  .task {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  border-bottom: 1px solid var(--solid-ui-color-gray-200, #ddd9e8);
+}
+
+  .task-main,
+  .task-main label,
+  .task-edit-fields,
+  .task-actions {
+  display: flex;
+  align-items: center;
+}
+
+  .task-main,
+  .task-main label,
+  .task-edit-fields {
+  min-width: 0;
+  flex: 1;
+  gap: 12px;
+}
+
+  .task-main label {
+  width: 100%;
+}
+
+  .task-main input {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+}
+
+  .task-text {
+  display: block;
+  min-width: 0;
+  border: 0;
+  padding: 8px 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: text;
+}
+
+  .task-text:hover,
+  .task-text:focus-visible {
+  color: var(--solid-ui-color-purple-700, #5b3f9f);
+  text-decoration: underline;
+}
+
+  .task-edit {
+  min-width: 0;
+  flex: 1;
+  min-height: 36px;
+  border: 1px solid var(--solid-ui-color-purple-500, #8064c7);
+  border-radius: 6px;
+  padding: 6px 8px;
+  color: inherit;
+  background: var(--solid-ui-color-white, #fff);
+  font: inherit;
+}
+
+  .task-date-edit {
+  display: grid;
+  flex: 0 0 auto;
+  gap: 2px;
+  color: var(--solid-ui-color-gray-600, #625e73);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+  .task-date-edit input {
+  min-height: 34px;
+  border: 1px solid var(--solid-ui-color-purple-500, #8064c7);
+  border-radius: 6px;
+  padding: 4px 6px;
+  color: inherit;
+  background: var(--solid-ui-color-white, #fff);
+  font: inherit;
+}
+
+  .task-actions {
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+  .task-actions button {
+  min-height: 34px;
+  padding: 4px 8px;
+  color: var(--solid-ui-color-purple-700, #5b3f9f);
+  font-size: 0.875rem;
+}
+
+  .task--complete .task-text {
+  color: var(--solid-ui-color-gray-500, #817d8e);
+  text-decoration: line-through;
+}
+
+  .task > button {
+  display: grid;
+  flex: 0 0 42px;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--solid-ui-color-gray-600, #625e73);
+  background: transparent;
+  cursor: pointer;
+}
+
+  .task > button:hover,
+  .task > button:focus-visible {
+  color: var(--solid-ui-color-red-700, #a23e3e);
+  background: var(--solid-ui-color-red-100, #fff0f0);
+}
+
+  .task > button icon-lucide-trash-2 {
+  width: 18px;
+  height: 18px;
+}
+
+  .empty {
+  margin-top: 20px;
+  color: var(--solid-ui-color-gray-600, #625e73);
+}
+
+  .selected-day-list {
+  display: grid;
+  gap: 16px;
+  margin-top: 32px;
+}
+
+  .selected-day-card {
+  margin: 0;
+}
+
+  .selected-day-date {
+  margin-top: 4px;
+  color: var(--solid-ui-color-gray-600, #625e73);
+}
+
+  .add-day {
+  align-self: flex-start;
+  margin-top: 20px;
+  border: 0;
+  padding: 6px 0;
+  color: var(--solid-ui-color-purple-700, #5b3f9f);
+  background: transparent;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+  .add-day:hover,
+  .add-day:focus-visible {
+  text-decoration: underline;
+  }
+
+@media (max-width: 768px) {
+  .task-edit-fields {
+    flex-wrap: wrap;
+  }
+}
+
+:host([layout='mobile']) {
+  .task-edit-fields {
+    flex-wrap: wrap;
+  }
+}

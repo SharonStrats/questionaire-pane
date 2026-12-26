@@ -5,12 +5,15 @@ import { createContainerIfMissing, ensureTrailingSlash } from './types'
 const wf = Namespace('http://www.w3.org/2005/01/wf/flow#')
 const dc = Namespace('http://purl.org/dc/elements/1.1/')
 const rdf = Namespace('http://www.w3.org/1999/02/22-rdf-syntax-ns#')
+const questionnaire = Namespace('https://solidos.org/ns/questionnaire#')
 
 export interface StudyTrackerTask {
   id: string
   date: string
   text: string
   completed: boolean
+  subject?: string
+  reminderTime?: string
   /** Resource associated with the task, such as the quiz it opens. */
   resource?: NamedNode
 }
@@ -71,8 +74,11 @@ function readTasks (store: LiveStore, document: NamedNode): StudyTrackerTask[] {
   return store.each(tracker, wf('task'), undefined, document)
     .filter((subject): subject is NamedNode => subject.termType === 'NamedNode')
     .map(subject => {
-    const date = store.any(subject, dc('date'), undefined, document)?.value
+    const date = store.any(subject, wf('dateDue'), undefined, document)?.value ??
+      store.any(subject, dc('date'), undefined, document)?.value
     const text = store.any(subject, dc('title'), undefined, document)?.value
+    const taskSubject = store.any(subject, dc('subject'), undefined, document)?.value
+    const reminderTime = store.any(subject, questionnaire('reminderTime'), undefined, document)?.value
     const resource = store.any(subject, dc('relation'), undefined, document)
     const state = store.any(subject, wf('state'), undefined, document)
     if (!date || !text || !state) throw new Error('Invalid study tracker task data.')
@@ -81,6 +87,8 @@ function readTasks (store: LiveStore, document: NamedNode): StudyTrackerTask[] {
       date,
       text,
       completed: state.equals(wf('Closed')),
+      ...(taskSubject ? { subject: taskSubject } : {}),
+      ...(reminderTime ? { reminderTime } : {}),
       ...(resource?.termType === 'NamedNode' ? { resource: sym(resource.value) } : {})
     }
     })
@@ -125,7 +133,10 @@ function serializeTracker (
     target.add(subject, rdf('type'), wf('Task'), document)
     target.add(subject, wf('tracker'), tracker, document)
     target.add(subject, dc('title'), literal(task.text), document)
+    target.add(subject, wf('dateDue'), literal(task.date), document)
     target.add(subject, dc('date'), literal(task.date), document)
+    if (task.subject) target.add(subject, dc('subject'), literal(task.subject), document)
+    if (task.reminderTime) target.add(subject, questionnaire('reminderTime'), literal(task.reminderTime), document)
     if (task.resource) target.add(subject, dc('relation'), task.resource, document)
     target.add(subject, wf('state'), task.completed ? wf('Closed') : wf('Open'), document)
   })

@@ -7,6 +7,8 @@ import {
   discoverInboxSharedStudyDecks,
   discoverInboxQuestionnaireAccessRequests,
   discoverSharedQuestionnaires,
+  ensureQuestionnaireWorkspace,
+  findQuestionnaireWorkspace,
   loadStoredQuestionnaireUris,
   loadStoredStudyDeckUris,
   loadQuestionnaireMetrics,
@@ -39,6 +41,60 @@ describe('questionnaire access targets', () => {
       .toBe('https://pod.example/quiz/published/v2/')
     expect(questionnaireAccessContainerUri('https://pod.example/quiz/published/v2/'))
       .toBe('https://pod.example/quiz/published/v2/')
+  })
+})
+
+describe('questionnaire workspace registration', () => {
+  const pim = Namespace('http://www.w3.org/ns/pim/space#')
+
+  it('writes the generic workspace registration without questionnaire-specific metadata', async () => {
+    const store = graph() as any
+    const me = sym('https://pod.example/profile/card#me')
+    const preferences = sym('https://pod.example/settings/prefs.ttl')
+    const storage = sym('https://pod.example/')
+    const inserted: any[] = []
+    store.add(st(me, pim('preferencesFile'), preferences, me.doc()))
+    store.add(st(me, pim('storage'), storage, me.doc()))
+    store.fetcher = {
+      load: vi.fn().mockResolvedValue(undefined),
+      _fetch: vi.fn().mockResolvedValue(new Response(null, { status: 201 }))
+    }
+    store.updater = {
+      update: vi.fn(async (_deletions: unknown[], additions: any[]) => {
+        inserted.push(...additions)
+        additions.forEach(statement => store.add(statement))
+      })
+    }
+
+    await expect(ensureQuestionnaireWorkspace(store, me)).resolves.toBe('https://pod.example/Questionnaires/')
+
+    expect(inserted).toHaveLength(2)
+    expect(inserted).toEqual(expect.arrayContaining([
+      expect.objectContaining({ predicate: pim('workspace'), object: sym(`${preferences.uri}#questionnaires-workspace`) }),
+      expect.objectContaining({ predicate: pim('uriPrefix'), object: literal('https://pod.example/Questionnaires/') })
+    ]))
+    expect(inserted.some(statement => statement.predicate.equals(rdf('type')))).toBe(false)
+    expect(inserted.some(statement => statement.predicate.equals(dct('title')))).toBe(false)
+  })
+
+  it('reads legacy named-node prefixes and new literal prefixes by URI name', async () => {
+    const me = sym('https://pod.example/profile/card#me')
+    const preferences = sym('https://pod.example/settings/prefs.ttl')
+    const store = graph() as any
+    store.add(st(me, pim('preferencesFile'), preferences, me.doc()))
+    store.add(st(me, pim('workspace'), sym(`${preferences.uri}#legacy`), preferences))
+    store.add(st(sym(`${preferences.uri}#legacy`), pim('uriPrefix'), sym('https://pod.example/Questionnaires/'), preferences))
+    store.fetcher = { load: vi.fn().mockResolvedValue(undefined) }
+
+    await expect(findQuestionnaireWorkspace(store, me)).resolves.toBe('https://pod.example/Questionnaires/')
+
+    const newStore = graph() as any
+    newStore.add(st(me, pim('preferencesFile'), preferences, me.doc()))
+    newStore.add(st(me, pim('workspace'), sym(`${preferences.uri}#new`), preferences))
+    newStore.add(st(sym(`${preferences.uri}#new`), pim('uriPrefix'), literal('https://pod.example/Questionnaires/'), preferences))
+    newStore.fetcher = { load: vi.fn().mockResolvedValue(undefined) }
+
+    await expect(findQuestionnaireWorkspace(newStore, me)).resolves.toBe('https://pod.example/Questionnaires/')
   })
 })
 
