@@ -236,8 +236,9 @@
 
   .add-day:hover,
   .add-day:focus-visible {
-  text-decoration: underline;
+    text-decoration: underline;
   }
+}
 
 @media (max-width: 768px) {
   .task-edit-fields {
