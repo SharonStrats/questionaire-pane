@@ -1,0 +1,111 @@
+:host {
+  display: block;
+
+  .week-card {
+    margin-top: 32px;
+    padding: 28px 32px 32px;
+    border: 1px solid var(--solid-ui-color-gray-200, #ddd9e8);
+    border-radius: 28px;
+    background: var(--solid-ui-color-white, #fff);
+  }
+
+  .week-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 24px;
+  }
+
+  h2,
+  p {
+    margin: 0;
+  }
+
+  h2 {
+    color: var(--solid-ui-color-gray-900, #242236);
+    font-size: 1.5rem;
+  }
+
+  .week-heading p,
+  .week-help {
+    margin-top: 8px;
+    color: var(--solid-ui-color-gray-600, #625e73);
+  }
+
+  .week-actions {
+    display: flex;
+    gap: 8px;
+  }
+
+  .days {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 24px;
+  }
+
+  .day {
+    display: flex;
+    min-height: 116px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border: 1px solid var(--solid-ui-color-gray-200, #e5e0f0);
+    border-radius: 18px;
+    color: var(--solid-ui-color-gray-600, #625e73);
+    background: var(--solid-ui-color-gray-50, #fbfaff);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .day:hover,
+  .day:focus-visible,
+  .day--selected {
+    border-color: var(--solid-ui-color-purple-600, #6941c6);
+    color: var(--solid-ui-color-purple-700, #52389f);
+  }
+
+  .day--selected {
+    background: var(--solid-ui-color-purple-100, #eee8ff);
+  }
+
+  .day strong {
+    font-size: 1.5rem;
+  }
+
+  .day small {
+    min-height: 18px;
+    font-size: 1rem;
+  }
+
+  @media (max-width: 768px) {
+    .week-card {
+      padding: 20px;
+    }
+
+    .week-heading {
+      flex-direction: column;
+    }
+
+    .days {
+      overflow-x: auto;
+      grid-template-columns: repeat(7, minmax(72px, 1fr));
+    }
+  }
+}
+
+:host([layout='mobile']) {
+  .week-card {
+    padding: 20px;
+  }
+
+  .week-heading {
+    flex-direction: column;
+  }
+
+  .days {
+    overflow-x: auto;
+    grid-template-columns: repeat(7, minmax(72px, 1fr));
+  }
+}

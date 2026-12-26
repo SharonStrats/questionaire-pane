@@ -1,0 +1,185 @@
+import { html, nothing } from 'lit'
+import { property } from 'lit/decorators.js'
+import { customElement, WebComponent } from 'solid-ui'
+import type { StudyPlannerDay, StudyPlannerTask } from './studyPlannerTypes'
+import styles from './StudyPlannerDailyPlan.styles.css'
+
+import 'solid-ui/components/button'
+import '~icons/lucide/trash-2'
+
+@customElement('study-planner-daily-plan')
+export default class StudyPlannerDailyPlan extends WebComponent {
+  static styles = styles
+
+  @property({ attribute: false })
+  accessor days: StudyPlannerDay[] = []
+
+  @property()
+  accessor selectedDate = ''
+
+  @property()
+  accessor taskText = ''
+
+  @property()
+  accessor editingTask: string | null = null
+
+  @property()
+  accessor editingText = ''
+
+  @property()
+  accessor editingDate = ''
+
+  @property({ attribute: false })
+  accessor onDateChange: (date: string) => void = () => {}
+
+  @property({ attribute: false })
+  accessor onTaskTextChange: (text: string) => void = () => {}
+
+  @property({ attribute: false })
+  accessor onAddTask: (event: SubmitEvent) => void = () => {}
+
+  @property({ attribute: false })
+  accessor onToggleTask: (date: string, task: StudyPlannerTask, completed: boolean) => void = () => {}
+
+  @property({ attribute: false })
+  accessor onBeginEditing: (task: StudyPlannerTask, date: string) => void = () => {}
+
+  @property({ attribute: false })
+  accessor onSaveEditing: (date: string, task: StudyPlannerTask) => void = () => {}
+
+  @property({ attribute: false })
+  accessor onCancelEditing: () => void = () => {}
+
+  @property({ attribute: false })
+  accessor onRemoveTask: (date: string, id: string) => void = () => {}
+
+  @property({ attribute: false })
+  accessor onEditText: (text: string) => void = () => {}
+
+  @property({ attribute: false })
+  accessor onEditDate: (date: string) => void = () => {}
+
+  @property({ attribute: false })
+  accessor onEditingKeydown: (event: KeyboardEvent, date: string, task: StudyPlannerTask) => void = () => {}
+
+  @property({ attribute: false })
+  accessor onAddForDate: (date: string) => void = () => {}
+
+  private renderTask (task: StudyPlannerTask, date: string, removable: boolean) {
+    const editing = this.editingTask === this.taskKey(date, task.id)
+    return html`
+      <li class=${task.completed ? 'task task--complete' : 'task'}>
+        ${editing
+          ? html`
+            <div class="task-edit-fields">
+              <input class="task-edit" aria-label=${`Edit ${task.text}`} .value=${this.editingText}
+                @input=${(event: Event) => this.onEditText((event.target as HTMLInputElement).value)}
+                @keydown=${(event: KeyboardEvent) => this.onEditingKeydown(event, date, task)}>
+              <label class="task-date-edit">Due date
+                <input type="date" aria-label=${`Due date for ${task.text}`} .value=${this.editingDate}
+                  @change=${(event: Event) => this.onEditDate((event.target as HTMLInputElement).value)}>
+              </label>
+              <div class="task-actions">
+                <button type="button" aria-label="Save task" @click=${() => this.onSaveEditing(date, task)}>Save</button>
+                <button type="button" aria-label="Cancel editing task" @click=${this.onCancelEditing}>Cancel</button>
+              </div>
+            </div>
+          `
+          : html`
+            <div class="task-main">
+              <label>
+                <input type="checkbox" .checked=${task.completed}
+                  @change=${(event: Event) => this.onToggleTask(date, task, (event.target as HTMLInputElement).checked)}>
+              </label>
+              <button type="button" class="task-text" aria-label=${`Edit ${task.text}`}
+                @click=${() => this.onBeginEditing(task, date)}>${task.text}</button>
+            </div>
+            ${removable
+              ? html`<button type="button" aria-label=${`Remove ${task.text}`}
+                  @click=${() => this.onRemoveTask(date, task.id)}>
+                  <icon-lucide-trash-2 aria-hidden="true"></icon-lucide-trash-2>
+                </button>`
+              : nothing}
+          `}
+      </li>
+    `
+  }
+
+  private taskKey (date: string, id: string): string {
+    return `${date}:${id}`
+  }
+
+  private formatDate (date: string): string {
+    return new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
+      .format(new Date(`${date}T00:00:00`))
+  }
+
+  private listHeading (): string {
+    const current = new Date().toISOString().slice(0, 10)
+    const yesterday = new Date(`${current}T12:00:00`)
+    yesterday.setDate(yesterday.getDate() - 1)
+    const tomorrow = new Date(`${current}T12:00:00`)
+    tomorrow.setDate(tomorrow.getDate() + 1)
+    const format = (date: Date): string => date.toISOString().slice(0, 10)
+    if (this.selectedDate === current) return 'Today’s list'
+    if (this.selectedDate === format(yesterday)) return 'Yesterday’s list'
+    if (this.selectedDate === format(tomorrow)) return 'Tomorrow’s list'
+    return `${this.formatDate(this.selectedDate)} list`
+  }
+
+  protected render () {
+    const selectedDays = [...this.days].sort((left, right) => left.date.localeCompare(right.date))
+    if (selectedDays.length === 1) {
+      const day = selectedDays[0]
+      const completed = day.tasks.filter(task => task.completed).length
+      return html`
+        <div class="date-row">
+          <label for="study-planner-date">Day</label>
+          <input id="study-planner-date" type="date" .value=${this.selectedDate}
+            @change=${(event: Event) => this.onDateChange((event.target as HTMLInputElement).value)}>
+          <span>${this.formatDate(this.selectedDate)}</span>
+        </div>
+        <form class="add" @submit=${this.onAddTask}>
+          <label for="study-planner-task">Add something to study</label>
+          <div>
+            <input id="study-planner-task" .value=${this.taskText} maxlength="160"
+              @input=${(event: Event) => this.onTaskTextChange((event.target as HTMLInputElement).value)}
+              placeholder="Read ten pages, revise vocabulary…" autocomplete="off">
+            <solid-ui-button type="submit" variant="primary">Add</solid-ui-button>
+          </div>
+        </form>
+        <section class="list" aria-labelledby="study-planner-list-heading">
+          <div class="list-heading">
+            <h2 id="study-planner-list-heading">${this.listHeading()}</h2>
+            <span>${completed} of ${day.tasks.length} complete</span>
+          </div>
+          ${day.tasks.length
+            ? html`<ul>${day.tasks.map(task => this.renderTask(task, day.date, true))}</ul>`
+            : html`<p class="empty">Add your first study task for this day.</p>`}
+        </section>
+      `
+    }
+    return html`
+      <div class="selected-day-list">
+        ${selectedDays.length
+          ? selectedDays.map(day => {
+            const completed = day.tasks.filter(task => task.completed).length
+            return html`
+              <article class="list selected-day-card" data-date=${day.date}>
+                <div class="list-heading">
+                  <div><h2>${day.date === new Date().toISOString().slice(0, 10) ? 'Today’s tasks' : `${this.formatDate(day.date)}’s tasks`}</h2>
+                    <p class="selected-day-date">${this.formatDate(day.date)}</p></div>
+                  <span>${completed} of ${day.tasks.length} done</span>
+                </div>
+                ${day.tasks.length
+                  ? html`<ul>${day.tasks.map(task => this.renderTask(task, day.date, true))}</ul>`
+                  : html`<p class="empty">Nothing planned for this day yet.</p>`}
+                <button type="button" class="add-day" @click=${() => this.onAddForDate(day.date)}>+ <span>Add a task</span></button>
+              </article>
+            `
+          })
+          : html`<p class="empty">Select at least one day to see its plan.</p>`}
+      </div>
+    `
+  }
+}

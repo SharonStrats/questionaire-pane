@@ -27,7 +27,7 @@ import {
   type EnglishPracticeDraft,
   type EnglishPracticeType
 } from '../../../service/englishPracticePersistence'
-import QuestionaireTrackerAddDialog from '../questionaire-tracker/QuestionaireTrackerAddDialog'
+import StudyPlannerAddDialog from '../study-planner/StudyPlannerAddDialog'
 
 import '~icons/lucide/book-open'
 import '~icons/lucide/sparkles'
@@ -850,7 +850,7 @@ export default class EnglishPractice extends WebComponent {
     }
     const prompt = this.selectedPrompt.prompt.trim()
     const label = this.practiceType === 'essay' ? 'essay' : 'paragraph'
-    showDialog(QuestionaireTrackerAddDialog, {
+    showDialog(StudyPlannerAddDialog, {
       props: {
         store: this.store,
         user: this.user,
