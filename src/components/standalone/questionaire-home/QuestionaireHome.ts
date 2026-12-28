@@ -174,10 +174,13 @@ export default class QuestionaireHome extends WebComponent {
   private contactsDialog: QuestionaireContacts | undefined
 
   @state()
-  private accessor activeNav: 'home' | 'friends' | 'contacts' | 'writing-assignments' | 'writing-practice' | 'study-modules' | 'documents' | 'catalog' | 'inbox' | 'quizzes' | 'study-cards' | 'questionnaires' | 'surveys' | 'results' | 'tracker' = 'home'
+  private accessor activeNav: 'home' | 'friends' | 'contacts' | 'writing-assignments' | 'writing-practice' | 'study-modules' | 'documents' | 'inbox' | 'quizzes' | 'study-cards' | 'questionnaires' | 'surveys' | 'results' | 'tracker' = 'home'
 
   @state()
   private accessor area: QuestionaireSidebarArea = 'learning'
+
+  @state()
+  private accessor catalogOpen = false
 
   @state()
   private accessor inboxOpen = false
@@ -254,6 +257,7 @@ export default class QuestionaireHome extends WebComponent {
 
   private handleSidebarSelection (event: CustomEvent<QuestionaireSidebarSelection>): void {
     const { nav, activity } = event.detail
+    this.catalogOpen = false
     if (nav === 'home') {
       this.activeNav = 'home'
       this.section = 'mine'
@@ -279,9 +283,6 @@ export default class QuestionaireHome extends WebComponent {
       this.section = 'mine'
     } else if (nav === 'documents') {
       this.activeNav = 'documents'
-      this.section = 'mine'
-    } else if (nav === 'catalog') {
-      this.activeNav = 'catalog'
       this.section = 'mine'
     } else if (nav === 'inbox') {
       this.activeNav = 'inbox'
@@ -326,6 +327,7 @@ export default class QuestionaireHome extends WebComponent {
     this.area = area
     this.activeNav = 'home'
     this.section = 'mine'
+    this.catalogOpen = false
     this.friendsOpen = false
     this.inboxOpen = false
   }
@@ -333,6 +335,12 @@ export default class QuestionaireHome extends WebComponent {
   showStudyModules (): void {
     this.activeNav = 'study-modules'
     this.section = 'mine'
+  }
+
+  showCatalog (): void {
+    this.activeNav = 'home'
+    this.section = 'mine'
+    this.catalogOpen = true
   }
 
   private openTrackerDialog (entry: QuestionnaireEntry): void {
@@ -381,7 +389,7 @@ export default class QuestionaireHome extends WebComponent {
     const showingMyStudyCards = !showingShared && this.activeNav === 'study-cards'
     const showingMyQuestionnaires = !showingShared && this.activeNav === 'questionnaires'
     const showingMyDocuments = !showingShared && this.activeNav === 'documents'
-    const showingCatalog = !showingShared && this.activeNav === 'catalog'
+    const showingCatalog = !showingShared && this.catalogOpen
     const showingMySurveys = !showingShared && this.activeNav === 'surveys'
     const showingWritingAssignments = !showingShared && this.activeNav === 'writing-assignments'
     const showingWritingPractice = !showingShared && this.activeNav === 'writing-practice'
@@ -435,7 +443,7 @@ export default class QuestionaireHome extends WebComponent {
               .studyModules=${this.studyModules}
               .writingPracticeEntries=${this.writingPracticeEntries}
               @questionaire-home-open-study-module-creator=${this.openStudyModuleCreator}
-            ></questionaire-content-studio-home>                                                ` : showingMyDocuments ? html`<questionaire-documents .documents=${this.documents} .loading=${this.loadingDocuments}></questionaire-documents>` : showingCatalog ? html`<questionaire-catalog-manager .store=${this.store} .user=${this.resultsUser} .workspaceUrl=${this.workspaceUrl}></questionaire-catalog-manager>` : showingResults ? html`<questionaire-results-page .user=${this.resultsUser} .store=${this.store}></questionaire-results-page>` : showingTracker ? html`<study-planner .user=${this.resultsUser} .store=${this.store}></study-planner>` : showingStudyModules ? html`
+            ></questionaire-content-studio-home>                                                                        ` : showingCatalog ? html`<questionaire-catalog-manager .store=${this.store} .user=${this.resultsUser} .workspaceUrl=${this.workspaceUrl}></questionaire-catalog-manager>` : showingMyDocuments ? html`<questionaire-documents .documents=${this.documents} .loading=${this.loadingDocuments}></questionaire-documents>` : showingResults ? html`<questionaire-results-page .user=${this.resultsUser} .store=${this.store}></questionaire-results-page>` : showingTracker ? html`<study-planner .user=${this.resultsUser} .store=${this.store}></study-planner>` : showingStudyModules ? html`
               <questionaire-study-modules
                 .modules=${this.studyModules}
                 .entries=${this.filteredEntries}

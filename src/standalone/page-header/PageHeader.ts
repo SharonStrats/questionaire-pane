@@ -9,6 +9,7 @@ import 'solid-ui/components/login-button'
 import 'solid-ui/components/provider'
 import '~icons/lucide/book-open'
 import '~icons/lucide/square-pen'
+import '~icons/lucide/settings-2'
 
 @customElement('questionaire-standalone-page-header')
 export default class PageHeader extends WebComponent {
@@ -22,6 +23,13 @@ export default class PageHeader extends WebComponent {
       bubbles: true,
       composed: true,
       detail: area
+    }))
+  }
+
+  private selectCatalog (): void {
+    document.querySelector('#app')?.dispatchEvent(new CustomEvent('questionaire-standalone-catalog-select', {
+      bubbles: true,
+      composed: true
     }))
   }
 
@@ -43,6 +51,10 @@ export default class PageHeader extends WebComponent {
                 {
                   label: html`<icon-lucide-square-pen slot="left-icon" aria-hidden="true"></icon-lucide-square-pen>Content Studio`,
                   onSelected: () => this.selectArea('content')
+                },
+                {
+                  label: html`<icon-lucide-settings-2 slot="left-icon" aria-hidden="true"></icon-lucide-settings-2>Manage catalog`,
+                  onSelected: () => this.selectCatalog()
                 }
               ]}></solid-ui-account>`
             : html`

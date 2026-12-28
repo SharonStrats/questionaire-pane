@@ -140,6 +140,20 @@ app.addEventListener('questionaire-standalone-area-select', event => {
   if (me) void renderLibrary(me).then(() => {
     applyArea()
   })
+  app.addEventListener('questionaire-standalone-catalog-select', () => {
+    const showCatalog = (): boolean => {
+      const home = app.querySelector<QuestionaireHome>('questionaire-home')
+      if (!home) return false
+      home.showCatalog()
+      return true
+    }
+
+    if (showCatalog()) return
+    const me = authn.currentUser()
+    if (me) void renderLibrary(me).then(() => {
+      showCatalog()
+    })
+  })
 })
 
 function getQuizGameEndpoint (): string {

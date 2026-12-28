@@ -17,9 +17,8 @@ import '~icons/lucide/list-checks'
 import '~icons/lucide/flame'
 import '~icons/lucide/pen-line'
 import '~icons/lucide/layers-3'
-import '~icons/lucide/settings-2'
 
-export type QuestionaireSidebarNav = 'home' | 'friends' | 'contacts' | 'writing-assignments' | 'writing-practice' | 'study-modules' | 'documents' | 'catalog' | 'inbox' | 'quizzes' | 'study-cards' | 'questionnaires' | 'surveys' | 'results' | 'tracker'
+export type QuestionaireSidebarNav = 'home' | 'friends' | 'contacts' | 'writing-assignments' | 'writing-practice' | 'study-modules' | 'documents' | 'inbox' | 'quizzes' | 'study-cards' | 'questionnaires' | 'surveys' | 'results' | 'tracker'
 export type QuestionaireSidebarArea = 'learning' | 'content'
 export type QuestionaireSidebarSelection = QuestionaireSidebarItemSelection
 
@@ -114,7 +113,6 @@ export default class QuestionaireSidebar extends WebComponent {
       ${render('results', 'Review results', html`<icon-lucide-list-checks aria-hidden="true"></icon-lucide-list-checks>`)}
       ${render('tracker', 'Study Planner', html`<icon-lucide-list-checks aria-hidden="true"></icon-lucide-list-checks>`)}
       ${render('documents', 'My Documents', html`<icon-lucide-file-text aria-hidden="true"></icon-lucide-file-text>`)}
-      ${render('catalog', 'Manage catalog', html`<icon-lucide-settings-2 aria-hidden="true"></icon-lucide-settings-2>`)}
       <div class="questionaire-home-sidebar-group">
         <div class="questionaire-home-sidebar-group-title"><span>English</span></div>
         ${render('writing-practice', 'My Writing Practice', html`<icon-lucide-square-pen aria-hidden="true"></icon-lucide-square-pen>`)}
