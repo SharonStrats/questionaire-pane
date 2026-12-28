@@ -44,6 +44,9 @@ export default class QuestionaireContentStudioHome extends WebComponent {
         .showEmpty=${false}
         .pokemonProgress=${this.pokemonProgress}
         .showCreateQuestionnaire=${true}
+        .showPokemon=${false}
+        kicker="Your content studio"
+        description="Create questionnaires, organise your content, and prepare learning materials for learners."
       ></questionaire-learning-space-header>
       <questionaire-my-questionnaires
         .entries=${this.entries}

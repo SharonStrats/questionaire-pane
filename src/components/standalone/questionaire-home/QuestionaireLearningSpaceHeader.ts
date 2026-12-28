@@ -19,6 +19,15 @@ export default class QuestionaireLearningSpaceHeader extends WebComponent {
   @property({ type: Boolean })
   accessor showCreateQuestionnaire = true
 
+  @property({ type: Boolean })
+  accessor showPokemon = true
+
+  @property({ type: String })
+  accessor kicker = 'Your learning space'
+
+  @property({ type: String })
+  accessor description = 'Take a quiz, make one of your own, or turn your notes into study cards.'
+
   protected createRenderRoot (): HTMLElement {
     return this
   }
@@ -34,8 +43,8 @@ export default class QuestionaireLearningSpaceHeader extends WebComponent {
     return html`
       <div class="questionaire-home-heading-row">
         <div>
-          <span class="questionaire-home-kicker">Your learning space</span>
-          <p class="questionaire-home-description">Take a quiz, make one of your own, or turn your notes into study cards.</p>
+          <span class="questionaire-home-kicker">${this.kicker}</span>
+          <p class="questionaire-home-description">${this.description}</p>
         </div>
         <div class="questionaire-home-heading-actions">
           <button class="questionaire-home-button" type="button"
@@ -51,7 +60,7 @@ export default class QuestionaireLearningSpaceHeader extends WebComponent {
             </button>
           ` : nothing}
         </div>
-        ${companion ? html`
+        ${companion && this.showPokemon ? html`
           <button class="questionaire-home-pokemon" type="button"
             ?disabled=${pendingChoices.length === 0}
             aria-label=${pendingChoices.length
