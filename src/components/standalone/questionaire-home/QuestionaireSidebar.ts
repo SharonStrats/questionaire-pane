@@ -95,7 +95,10 @@ export default class QuestionaireSidebar extends WebComponent {
         ${render('home', 'Home', html`<icon-lucide-house aria-hidden="true"></icon-lucide-house>`)}
         ${render('questionnaires', 'Questionnaires', html`<icon-lucide-file-text aria-hidden="true"></icon-lucide-file-text>`)}
         ${render('contacts', 'Contacts', html`<icon-lucide-users aria-hidden="true"></icon-lucide-users>`)}
-        ${render('writing-assignments', 'Writing assignments', html`<icon-lucide-pen-line aria-hidden="true"></icon-lucide-pen-line>`)}
+        <div class="questionaire-home-sidebar-group">
+          <div class="questionaire-home-sidebar-group-title"><span>English</span></div>
+          ${render('writing-assignments', 'Writing assignments', html`<icon-lucide-pen-line aria-hidden="true"></icon-lucide-pen-line>`, { subitem: true })}
+        </div>
       `
     }
 

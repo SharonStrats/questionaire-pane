@@ -80,6 +80,7 @@ import './live-quiz'
 import './english-practice'
 import type StandalonePageHeader from './page-header'
 import './page-header'
+import WorkspaceConsentDialog from './WorkspaceConsentDialog'
 import { renderStudyDeck } from './studyCards'
 import { renderDocumentGeneration } from './documentGeneration'
 import type QuestionaireStandaloneApp from './app'
@@ -500,6 +501,50 @@ async function createQuestionnaire (
   if (catalogError && app.currentViewKey === 'questionnaire') {
     app.view = html`<questionaire-standalone-questionnaire .subject=${created.newInstance} .warning=${catalogError}></questionaire-standalone-questionnaire>`
   }
+
+}
+
+function requestQuestionnaireWorkspaceConsent (): Promise<boolean> {
+  return new Promise(resolve => {
+    const dialog = new WorkspaceConsentDialog()
+    let settled = false
+    const settle = (accepted: boolean) => {
+      if (settled) return
+      settled = true
+      resolve(accepted)
+    }
+    dialog.onContinue = () => settle(true)
+    dialog.onDecline = () => settle(false)
+    dialog.onClose = () => {
+      settle(false)
+      dialog.remove()
+    }
+    document.body.appendChild(dialog)
+  })
+}
+
+async function ensureQuestionnaireWorkspaceWithConsent (me: NamedNode): Promise<string | undefined> {
+  const existing = await findQuestionnaireWorkspace(store, me)
+  if (existing) {
+    const catalog = await readWorkspaceCatalog(store, me, existing)
+    if (catalog.exists) return existing
+  }
+  const accepted = await requestQuestionnaireWorkspaceConsent()
+  if (!accepted) return undefined
+  const workspace = existing ?? await ensureQuestionnaireWorkspace(store, me)
+  const catalog = await readWorkspaceCatalog(store, me, workspace)
+  if (!catalog.exists) {
+    await writeWorkspaceCatalog(
+      store,
+      me,
+      workspace,
+      catalog,
+      { entries: [], publishedEntries: [] },
+      {},
+      solidLogicSingleton.acl
+    )
+  }
+  return workspace
 }
 
 function renderLiveQuiz (
@@ -531,7 +576,11 @@ async function renderEnglishPractice (
   initialPromptId = '',
   initialPromptText = ''
 ): Promise<void> {
-  const workspaceUrl = await ensureQuestionnaireWorkspace(store, me)
+  const workspaceUrl = await ensureQuestionnaireWorkspaceWithConsent(me)
+  if (!workspaceUrl) {
+    message('A Questionnaires workspace is required for English practice.')
+    return
+  }
   setPageHeaderHidden(true)
   app.classList.add('app-home')
   app.showView(
@@ -1054,7 +1103,14 @@ async function renderLibrary (me: NamedNode): Promise<void> {
     const entry = (event as CustomEvent<SharedStudyDeckEntry>).detail
     if (!entry) return
     void (async () => {
-      workspaceUrl ||= await ensureQuestionnaireWorkspace(store, me)
+      if (!workspaceUrl) {
+        workspaceUrl = await ensureQuestionnaireWorkspaceWithConsent(me) ?? ''
+      }
+      if (!workspaceUrl) {
+        home.status = 'Create your Questionnaires workspace before saving shared study cards.'
+        home.statusKind = 'info'
+        return
+      }
       home.workspaceReady = true
       await storeSharedStudyDeck(store, me, workspaceUrl, entry)
       await deleteInboxNotification(store, me, entry.notification)
@@ -1101,7 +1157,14 @@ async function renderLibrary (me: NamedNode): Promise<void> {
   home.addEventListener('questionaire-home-create', event => {
     const format = (event as CustomEvent<{ format?: 'quiz' | 'survey' | 'learning-module' }>).detail?.format ?? 'quiz'
     void (async () => {
-      workspaceUrl ||= await ensureQuestionnaireWorkspace(store, me)
+      if (!workspaceUrl) {
+        workspaceUrl = await ensureQuestionnaireWorkspaceWithConsent(me) ?? ''
+      }
+      if (!workspaceUrl) {
+        home.status = 'Create your Questionnaires workspace before creating content.'
+        home.statusKind = 'info'
+        return
+      }
       home.workspaceReady = Boolean(workspaceUrl)
       home.workspaceUrl = workspaceUrl
       await renderContainerPicker(me, workspaceUrl, format)
@@ -1337,6 +1400,9 @@ async function renderLibrary (me: NamedNode): Promise<void> {
   try {
     const foundWorkspace = await findQuestionnaireWorkspace(store, me)
     workspaceUrl ||= foundWorkspace ?? ''
+    if (!workspaceUrl) {
+      workspaceUrl = await ensureQuestionnaireWorkspaceWithConsent(me) ?? ''
+    }
     home.workspaceReady = Boolean(workspaceUrl)
   } catch (error) {
     if (!workspaceUrl) {

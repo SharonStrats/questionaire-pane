@@ -156,6 +156,11 @@ export default class QuestionairePaneCreateMainView extends WebComponent {
     this.questionListStatus = 'populated'
   }
 
+  private startLearningModule () {
+    this.showQuestionArea = true
+    this.questionListStatus = 'populated'
+  }
+
   private handleFormatChanged () {
     this.questionAreaRefreshToken++
   }
@@ -469,6 +474,7 @@ export default class QuestionairePaneCreateMainView extends WebComponent {
                   ? html`
                       <questionaire-pane-create-starter-view
                         @questionaire-question-created=${this.showQuestions}
+                        @questionaire-learning-module-started=${this.startLearningModule}
                       ></questionaire-pane-create-starter-view>
                     `
                   : isQuestionArea

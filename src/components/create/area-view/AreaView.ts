@@ -310,7 +310,7 @@ export default class QuestionairePaneCreateQuestionAreaView extends WebComponent
       ? this.sections.map(section => ({
           uri: section.value,
           title: store.any(section, questionairePredicates.questionnaire.title, undefined, section.doc())?.value ?? '',
-          information: store.any(section, questionairePredicates.questionnaire.information, undefined, section.doc())?.value ?? ''
+          information: store.any(section, questionairePredicates.questionnaire.information, undefined, section.doc())?.value ?? '',
         }))
       : []
     const learningSidebar = html`

@@ -80,7 +80,7 @@ export async function loadQuestionaireQuestionSummaries (store: LiveStore, subje
           return parent?.termType === 'NamedNode'
             ? store.any(parent as NamedNode, questionairePredicates.questionnaire.information, undefined, (parent as NamedNode).doc())?.value
             : undefined
-        })()
+        })(),
       }
     })
   )

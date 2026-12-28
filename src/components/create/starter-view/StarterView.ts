@@ -47,7 +47,11 @@ export default class QuestionairePaneCreateStarterView extends WebComponent {
       const draft = sym(`${baseUrl}draft.ttl`)
       const sections = store.each(draft, questionairePredicates.questionnaire.section, undefined, draft.doc()) as NamedNode[]
       if (sections.length === 0) {
-        const result = await questionaireLogic.addLearningSection({ baseUrl })
+        const result = await questionaireLogic.addLearningSection({
+          baseUrl,
+          title: '',
+          information: ''
+        })
         sectionUri = result.section.value
       } else {
         sectionUri = sections[0].value
@@ -66,6 +70,13 @@ export default class QuestionairePaneCreateStarterView extends WebComponent {
         questionUri: result.question.uri,
         questionTypeUri
       }
+    }))
+  }
+
+  private startLearningModule () {
+    this.dispatchEvent(new CustomEvent('questionaire-learning-module-started', {
+      bubbles: true,
+      composed: true
     }))
   }
 
@@ -152,25 +163,39 @@ export default class QuestionairePaneCreateStarterView extends WebComponent {
           ` : ''}
         </div>
 
-        <div class="questionaire-pane-create-starter-view-picker">
-          <p class="questionaire-pane-create-starter-view-picker-heading">Choose a question type</p>
-          <div class="questionaire-pane-create-starter-view-picker-grid">
-            ${availableQuestionTypes.map((questionType) => html`
-              <button
-                class="questionaire-pane-create-starter-view-picker-card ${questionType.accentClass}"
-                type="button"
-                @click=${() => { void this.createStarterQuestion(questionType.questionTypeUri, '') }}
-              >
-                <span class="questionaire-pane-create-starter-view-picker-card-icon">${questionType.label.slice(0, 2)}</span>
-                <span class="questionaire-pane-create-starter-view-picker-card-copy">
-                  <span class="questionaire-pane-create-starter-view-picker-card-title">${questionType.label}</span>
-                  <span class="questionaire-pane-create-starter-view-picker-card-description">${questionType.description}</span>
-                </span>
-                <span class="questionaire-pane-create-starter-view-picker-card-plus">+</span>
-              </button>
-            `)}
-          </div>
-        </div>
+        ${format === 'learning-module'
+          ? html`
+              <div class="questionaire-pane-create-starter-view-passage-action">
+                <button type="button" @click=${this.startLearningModule}>
+                  <span class="questionaire-pane-create-starter-view-passage-action-icon">+</span>
+                  <span>
+                    <strong>Create your first passage</strong>
+                    <small>Add the passage or text that will introduce your first group of questions.</small>
+                  </span>
+                </button>
+              </div>
+            `
+          : html`
+              <div class="questionaire-pane-create-starter-view-picker">
+                <p class="questionaire-pane-create-starter-view-picker-heading">Choose a question type</p>
+                <div class="questionaire-pane-create-starter-view-picker-grid">
+                  ${availableQuestionTypes.map((questionType) => html`
+                    <button
+                      class="questionaire-pane-create-starter-view-picker-card ${questionType.accentClass}"
+                      type="button"
+                      @click=${() => { void this.createStarterQuestion(questionType.questionTypeUri, '') }}
+                    >
+                      <span class="questionaire-pane-create-starter-view-picker-card-icon">${questionType.label.slice(0, 2)}</span>
+                      <span class="questionaire-pane-create-starter-view-picker-card-copy">
+                        <span class="questionaire-pane-create-starter-view-picker-card-title">${questionType.label}</span>
+                        <span class="questionaire-pane-create-starter-view-picker-card-description">${questionType.description}</span>
+                      </span>
+                      <span class="questionaire-pane-create-starter-view-picker-card-plus">+</span>
+                    </button>
+                  `)}
+                </div>
+              </div>
+            `}
       </section>
     `
   }
