@@ -339,7 +339,11 @@ export default class QuestionaireHome extends WebComponent {
               ></questionaire-home-access-actions>
             ` : nothing}
             ${showingContentHome ? html`<questionaire-content-studio-home
-              @questionaire-content-studio-create-questionnaire=${() => { this.activeNav = 'questionnaires' }}
+              .entries=${this.filteredEntries}
+              .quizAverages=${this.quizAverages}
+              .loadingCreatedQuizzes=${this.loadingCreatedQuizzes}
+              .status=${this.status}
+              .statusKind=${this.statusKind}
             ></questionaire-content-studio-home>` : showingResults ? html`<questionaire-results-page .user=${this.resultsUser} .store=${this.store}></questionaire-results-page>` : showingTracker ? html`<study-planner .user=${this.resultsUser} .store=${this.store}></study-planner>` : showingMyQuizzes ? html`
               <questionaire-my-quizzes
                 .entries=${this.quizzesToTake}

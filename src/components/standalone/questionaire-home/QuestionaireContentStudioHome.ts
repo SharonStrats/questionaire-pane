@@ -1,25 +1,40 @@
 import { html } from 'lit'
+import { property } from 'lit/decorators.js'
 import { customElement, WebComponent } from 'solid-ui'
+import type { QuestionnaireEntry } from '../../../standalone/library'
+
+import './my-questionnaires/QuestionaireMyQuestionnaires'
 
 @customElement('questionaire-content-studio-home')
 export default class QuestionaireContentStudioHome extends WebComponent {
+  @property({ attribute: false })
+  accessor entries: QuestionnaireEntry[] = []
+
+  @property({ attribute: false })
+  accessor quizAverages: Record<string, number> = {}
+
+  @property({ type: Boolean })
+  accessor loadingCreatedQuizzes = false
+
+  @property({ type: String })
+  accessor status = ''
+
+  @property({ type: String })
+  accessor statusKind: 'info' | 'error' = 'info'
+
   protected createRenderRoot (): HTMLElement {
     return this
   }
 
   render () {
     return html`
-      <section class="questionaire-content-studio-home" aria-labelledby="content-studio-heading">
-        <span class="questionaire-home-eyebrow">Content Studio</span>
-        <h1 id="content-studio-heading">Create learning content</h1>
-        <p>Build questionnaires, surveys, and guided learning modules for others to use.</p>
-        <button type="button" @click=${() => {
-          this.dispatchEvent(new CustomEvent('questionaire-content-studio-create-questionnaire', {
-            bubbles: true,
-            composed: true
-          }))
-        }}>Create Questionnaire</button>
-      </section>
+      <questionaire-my-questionnaires
+        .entries=${this.entries}
+        .quizAverages=${this.quizAverages}
+        .loadingCreatedQuizzes=${this.loadingCreatedQuizzes}
+        .status=${this.status}
+        .statusKind=${this.statusKind}
+      ></questionaire-my-questionnaires>
     `
   }
 }
