@@ -1,6 +1,7 @@
 import { graph, parse, sym, type Fetcher, type LiveStore } from 'rdflib'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  createWritingPracticeResource,
   loadEnglishPracticeAttempts,
   loadEnglishPracticeDraft,
   loadEnglishPracticeDrafts,
@@ -50,6 +51,17 @@ function fixture () {
     }
     const etag = `"${Number(saved?.etag.replace(/"/g, '') ?? 0) + 1}"`
     documents.set(uri, { data: options.data, etag })
+    if (uri.includes('/english-practice/attempts/') && uri.endsWith('.ttl')) {
+      const container = uri.slice(0, uri.lastIndexOf('/') + 1)
+      const members = [...documents.keys()]
+        .filter(member => member.startsWith(container) && member.endsWith('.ttl'))
+        .map(member => `<${member}>`)
+        .join(', ')
+      documents.set(container, {
+        data: `@prefix ldp: <http://www.w3.org/ns/ldp#>. <> ldp:contains ${members}.`,
+        etag: '"1"'
+      })
+    }
     return new Response('', { status: 201, headers: { etag } })
   })
   store.fetcher = { load, webOperation } as unknown as Fetcher
@@ -92,6 +104,21 @@ describe('English practice Pod persistence', () => {
     expect(webOperation.mock.calls[1]?.[2].headers).toEqual({ 'If-Match': '"1"' })
     await expect(loadEnglishPracticeDraft(store, user, workspace, 'essay', 'persuasive-argumentative-1'))
       .resolves.toBeUndefined()
+  })
+
+  it('creates a Writing Practice resource in the selected folder', async () => {
+    const { store, documents } = fixture()
+    const folder = `${workspace}Writing/Animal-Farm/`
+
+    await expect(createWritingPracticeResource(store, user, folder, 'Animal Farm', 'essay')).resolves.toEqual({
+      resource: sym(`${folder}animal-farm.ttl`),
+      folderUrl: folder,
+      title: 'Animal Farm',
+      practiceType: 'essay'
+    })
+
+    expect(documents.get(`${folder}animal-farm.ttl`)?.data).toContain('WritingPractice')
+    expect(documents.get(`${folder}animal-farm.ttl`)?.data).toContain('Animal Farm')
   })
 
   it('round-trips an optional custom question alongside the essay draft', async () => {
@@ -175,10 +202,12 @@ describe('English practice Pod persistence', () => {
     await saveEnglishPracticeAttempt(store, user, workspace, newer)
 
     await expect(loadEnglishPracticeAttempts(store, user, workspace)).resolves.toEqual([newer, older])
-    const saved = documents.get(`${workspace}english-practice/attempts.ttl`)
-    expect(saved?.data).toContain('Attempt older')
-    expect(saved?.data).toContain('Attempt newer')
-    expect(saved?.data).toContain('Good use of evidence.')
+    expect(documents.get(`${workspace}english-practice/attempts/paragraph-older.ttl`)?.
+      data).toContain('Attempt older')
+    expect(documents.get(`${workspace}english-practice/attempts/paragraph-newer.ttl`)?.
+      data).toContain('Attempt newer')
+    expect(documents.get(`${workspace}english-practice/attempts/paragraph-newer.ttl`)?.
+      data).toContain('Good use of evidence.')
   })
 
   it('rejects history that belongs to another Pod user', async () => {

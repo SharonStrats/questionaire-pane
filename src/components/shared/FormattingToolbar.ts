@@ -1,5 +1,7 @@
-import { html } from 'lit'
+import { html, nothing } from 'lit'
+import { property } from 'lit/decorators.js'
 import { customElement, WebComponent } from 'solid-ui'
+import 'solid-ui/components/button'
 import styles from './FormattingToolbar.styles.css'
 import { applyTextFormat, type TextFormat } from './formatting'
 import FormattedTextEditor from './FormattedTextEditor'
@@ -7,6 +9,9 @@ import FormattedTextEditor from './FormattedTextEditor'
 @customElement('questionaire-pane-formatting-toolbar')
 export default class FormattingToolbar extends WebComponent {
   static styles = styles
+
+  @property({ attribute: false })
+  accessor formats: TextFormat[] = ['bold', 'italic', 'bullet', 'subscript', 'superscript']
 
   private format (format: TextFormat) {
     const editor = this.editor
@@ -28,8 +33,11 @@ export default class FormattingToolbar extends WebComponent {
     return html`
       <div class="questionaire-pane-formatting-toolbar" role="toolbar" aria-label="Text formatting">
         <span class="questionaire-pane-formatting-toolbar-label">Format selection:</span>
-        <button type="button" aria-label="Subscript" title="Subscript" aria-pressed=${this.editor?.isFormatActive?.('subscript') ?? false} @mousedown=${(event: MouseEvent) => event.preventDefault()} @click=${() => this.format('subscript')}>x<sub>2</sub></button>
-        <button type="button" aria-label="Superscript" title="Superscript" aria-pressed=${this.editor?.isFormatActive?.('superscript') ?? false} @mousedown=${(event: MouseEvent) => event.preventDefault()} @click=${() => this.format('superscript')}>x<sup>2</sup></button>
+        ${this.formats.includes('bold') ? html`<solid-ui-button class="format-button" variant="ghost" aria-label="Bold" title="Bold" @mousedown=${(event: MouseEvent) => event.preventDefault()} @click=${() => this.format('bold')}><strong>B</strong></solid-ui-button>` : nothing}
+        ${this.formats.includes('italic') ? html`<solid-ui-button class="format-button" variant="ghost" aria-label="Italic" title="Italic" @mousedown=${(event: MouseEvent) => event.preventDefault()} @click=${() => this.format('italic')}><em>I</em></solid-ui-button>` : nothing}
+        ${this.formats.includes('bullet') ? html`<solid-ui-button class="format-button" variant="ghost" aria-label="Bullet list" title="Bullet list" @mousedown=${(event: MouseEvent) => event.preventDefault()} @click=${() => this.format('bullet')}>•</solid-ui-button>` : nothing}
+        ${this.formats.includes('subscript') ? html`<solid-ui-button class="format-button" variant="ghost" aria-label="Subscript" title="Subscript" aria-pressed=${this.editor?.isFormatActive?.('subscript') ?? false} @mousedown=${(event: MouseEvent) => event.preventDefault()} @click=${() => this.format('subscript')}>x<sub>2</sub></solid-ui-button>` : nothing}
+        ${this.formats.includes('superscript') ? html`<solid-ui-button class="format-button" variant="ghost" aria-label="Superscript" title="Superscript" aria-pressed=${this.editor?.isFormatActive?.('superscript') ?? false} @mousedown=${(event: MouseEvent) => event.preventDefault()} @click=${() => this.format('superscript')}>x<sup>2</sup></solid-ui-button>` : nothing}
       </div>
     `
   }

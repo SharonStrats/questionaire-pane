@@ -28,6 +28,11 @@ import {
   type EnglishPracticeType
 } from '../../../service/englishPracticePersistence'
 import StudyPlannerAddDialog from '../study-planner/StudyPlannerAddDialog'
+import './EnglishPracticeHistory'
+import { writingPracticeRubric } from './writingPracticeRubrics'
+import type { EnglishSourceFocus, PracticePrompt } from './writingPracticeTypes'
+import '../../shared/FormattedTextEditor'
+import '../../shared/FormattingToolbar'
 
 import '~icons/lucide/book-open'
 import '~icons/lucide/sparkles'
@@ -39,19 +44,6 @@ import '~icons/lucide/calendar-plus'
 
 const customEssayPromptId = 'custom'
 const customParagraphPromptId = 'custom-paragraph'
-type EnglishSourceFocus = 'generic' | 'animal-farm'
-type PracticePrompt = {
-  id: string
-  category: string
-  title?: string
-  prompt: string
-  suggestedWordRange: string
-  suggestedMinutes: string
-  requiresSourceText: boolean
-  readingId?: 'the-open-window' | 'the-telltale-heart'
-  theme?: string
-}
-
 @customElement('questionaire-english-practice')
 export default class EnglishPractice extends WebComponent {
   static styles = styles
@@ -68,6 +60,9 @@ export default class EnglishPractice extends WebComponent {
   @property({ type: String })
   accessor workspaceUrl = ''
 
+  @property({ attribute: false })
+  accessor practiceResource: NamedNode | undefined
+
   @property({ type: String })
   accessor initialPracticeType: EnglishPracticeType = 'paragraph'
 
@@ -76,6 +71,12 @@ export default class EnglishPractice extends WebComponent {
 
   @property({ type: String })
   accessor initialPromptText = ''
+
+  @property({ attribute: false })
+  accessor initialAttempt: EnglishPracticeAttempt | undefined
+
+  @property({ type: Boolean })
+  accessor initialShowHistory = false
 
   @state()
   private accessor practiceType: EnglishPracticeType = 'paragraph'
@@ -173,16 +174,35 @@ export default class EnglishPractice extends WebComponent {
 
   connectedCallback (): void {
     super.connectedCallback()
+  }
+
+  protected async firstUpdated (): Promise<void> {
     this.practiceType = this.initialPracticeType
     if (this.initialPromptId === customParagraphPromptId && this.initialPromptText) {
       this.customParagraphPrompt = this.initialPromptText
     }
-    const isCustomPrompt = this.initialPromptId === customParagraphPromptId || this.initialPromptId === customEssayPromptId
-    this.selectedPromptId = this.initialPromptId && (isCustomPrompt || this.prompts.some(prompt => prompt.id === this.initialPromptId))
-      ? this.initialPromptId
-      : this.prompts[0].id
+    this.selectedPromptId = this.initialPromptId || this.prompts[0].id
     this.peelDismissed = localStorage.getItem('english-peel-instructions-dismissed') === 'true'
-    void this.loadCurrentDraft()
+    await this.loadCurrentDraft()
+    if (this.initialAttempt) {
+      this.practiceType = this.initialAttempt.practiceType
+      this.grade = this.initialAttempt.grade ?? 9
+      this.selectedPromptId = this.initialAttempt.promptId
+      if (this.initialAttempt.practiceType === 'essay' && this.initialAttempt.promptId === customEssayPromptId) {
+        this.customEssayPrompt = this.initialAttempt.prompt
+      }
+      if (this.initialAttempt.practiceType === 'paragraph' && this.initialAttempt.promptId === customParagraphPromptId) {
+        this.customParagraphPrompt = this.initialAttempt.prompt
+      }
+      this.feedbackAttempt = this.initialAttempt
+      this.feedback = this.initialAttempt.feedback
+      this.showHistory = false
+    }
+    if (this.initialShowHistory && !this.initialAttempt) await this.showAttempts()
+  }
+
+  private get promptLocked (): boolean {
+    return Boolean(this.initialPromptId)
   }
 
   disconnectedCallback (): void {
@@ -192,26 +212,12 @@ export default class EnglishPractice extends WebComponent {
     this.draftLoadGeneration++
   }
 
-  private get filteredAttempts (): EnglishPracticeAttempt[] {
-    return this.historyFilter === 'all'
-      ? this.attempts
-      : this.attempts.filter(attempt => attempt.practiceType === this.historyFilter)
-  }
-
   private feedbackScore (feedback: EssayFeedback): number | undefined {
     const scores = feedback.criterionFeedback
       ?.map(item => item.score)
       .filter((score): score is number => score !== undefined)
     if (!scores?.length) return undefined
     return Math.round(scores.reduce((total, score) => total + score, 0) / scores.length * 20)
-  }
-
-  private attemptWordCount (attempt: EnglishPracticeAttempt): number {
-    return attempt.response.trim() ? attempt.response.trim().split(/\s+/).length : 0
-  }
-
-  private draftWordCount (draft: EnglishPracticeDraft): number {
-    return draft.response.trim() ? draft.response.trim().split(/\s+/).length : 0
   }
 
   private get prompts (): PracticePrompt[] {
@@ -241,6 +247,16 @@ export default class EnglishPractice extends WebComponent {
         prompt: this.customEssayPrompt,
         suggestedWordRange: '400–700 words',
         suggestedMinutes: '30–45 minutes',
+        requiresSourceText: false
+      }
+    }
+    if (this.promptLocked && this.initialPromptText) {
+      return {
+        id: this.initialPromptId,
+        category: 'assigned',
+        prompt: this.initialPromptText,
+        suggestedWordRange: this.practiceType === 'essay' ? '400–700 words' : '100–180 words',
+        suggestedMinutes: this.practiceType === 'essay' ? '30–45 minutes' : '10–20 minutes',
         requiresSourceText: false
       }
     }
@@ -396,9 +412,12 @@ export default class EnglishPractice extends WebComponent {
         : undefined
     const updatedAt = new Date().toISOString()
     this.draftStatus = 'Saving to your Pod…'
-    const operation = saveEnglishPracticeDraft(this.store, this.user, this.workspaceUrl, {
+    const draft = {
       practiceType, promptId, response, updatedAt, ...(prompt === undefined ? {} : { prompt })
-    })
+    }
+    const operation = promptId === customEssayPromptId || promptId === customParagraphPromptId
+      ? saveEnglishPracticeDraft(this.store, this.user, this.workspaceUrl, draft, this.practiceResource)
+      : saveEnglishPracticeDraft(this.store, this.user, this.workspaceUrl, draft)
     this.pendingDraftSave = operation
     try {
       await operation
@@ -438,7 +457,8 @@ export default class EnglishPractice extends WebComponent {
     this.error = ''
     try {
       const draft = await loadEnglishPracticeDraft(
-        this.store, this.user, this.workspaceUrl, practiceType, promptId
+        this.store, this.user, this.workspaceUrl, practiceType, promptId,
+        (promptId === customEssayPromptId || promptId === customParagraphPromptId) ? this.practiceResource : undefined
       )
       if (generation !== this.draftLoadGeneration) return
       this.responseText = draft?.response ?? ''
@@ -649,27 +669,11 @@ export default class EnglishPractice extends WebComponent {
       const response = this.responseText
       const paragraphCount = response.trim().split(/\n\s*\n/).filter(Boolean).length || 1
       const sourceText = await this.ensureReadingText()
-      const rubric = this.practiceType === 'essay'
-        ? [
-            { criterion: 'Ideas and content: a clear, thoughtful contention that responds directly to the task', points: 5 },
-            { criterion: 'Structure: a logical introduction, developed body paragraphs and effective conclusion', points: 5 },
-            { criterion: 'Evidence and examples: relevant evidence is integrated, explained and connected to the argument', points: 5 },
-            { criterion: 'Vocabulary: precise, varied language appropriate to the audience and purpose', points: 5 },
-            { criterion: 'Sentence construction: clear, controlled and appropriately varied sentences', points: 5 },
-            { criterion: 'Grammar and punctuation: accurate spelling, grammar, punctuation and sentence conventions', points: 5 },
-            { criterion: 'Critical thinking: insightful explanation, analysis and evaluation of the topic or text', points: 5 }
-          ]
-        : [
-            { criterion: 'Ideas and content: relevant, clear and sufficiently developed ideas', points: 5 },
-            this.isAnimalFarmParagraph
-              ? { criterion: animalFarmParagraphStructureCriterion, points: 5 }
-              : { criterion: 'Structure: logical organisation appropriate to the requested writing format', points: 5 },
-            { criterion: 'Evidence and examples: relevant support that is specific and explained', points: 5 },
-            { criterion: 'Vocabulary: appropriate, precise and varied language', points: 5 },
-            { criterion: 'Sentence construction: clear, effective and appropriately varied sentences', points: 5 },
-            { criterion: 'Grammar and punctuation: accurate spelling, grammar, punctuation and sentence conventions', points: 5 },
-            { criterion: 'Critical thinking: explanation, analysis and evaluation appropriate to the task', points: 5 }
-          ]
+      const rubric = writingPracticeRubric(
+        this.practiceType,
+        this.isAnimalFarmParagraph,
+        animalFarmParagraphStructureCriterion
+      )
       const feedback = await new EssayFeedbackClient({ endpoint: this.endpoint }).assess({
         essay: response,
         assignment: [
@@ -714,140 +718,6 @@ export default class EnglishPractice extends WebComponent {
     }
   }
 
-  private renderHistory () {
-    const filteredAttempts = this.filteredAttempts
-    const scoredAttempts = this.attempts
-      .map(attempt => this.feedbackScore(attempt.feedback))
-      .filter((score): score is number => score !== undefined)
-    const averageScore = scoredAttempts.length
-      ? Math.round(scoredAttempts.reduce((total, score) => total + score, 0) / scoredAttempts.length)
-      : undefined
-    return html`
-      <section class="english-practice-history" aria-labelledby="english-attempts-heading">
-        <div class="english-practice-history-heading">
-          <div>
-            <span class="english-practice-label">English learning history</span>
-            <h2 id="english-attempts-heading">My English attempts</h2>
-            <p>See what is improving and choose a response to revisit.</p>
-          </div>
-          <button type="button" @click=${() => { this.showHistory = false }}>Back to practice</button>
-        </div>
-        <div class="english-practice-history-stats" aria-label="English practice summary">
-          <div>
-            <strong>${this.attempts.length}</strong>
-            <span>Total attempts</span>
-          </div>
-          <div>
-            <strong>${averageScore ?? '—'}</strong>
-            <span>Average score</span>
-          </div>
-          <div>
-            <strong>${new Set(this.attempts.map(attempt => attempt.practiceType)).size}</strong>
-            <span>Practice types</span>
-          </div>
-        </div>
-        <div class="english-practice-history-toolbar">
-          <div>
-            <h3>Recent feedback</h3>
-            <p>Your saved writing and feedback, stored privately in your Pod.</p>
-          </div>
-          <div class="english-practice-history-filters" role="group" aria-label="Filter attempts">
-            ${(['all', 'paragraph', 'essay'] as const).map(filter => html`
-              <button type="button" ?aria-pressed=${this.historyFilter === filter}
-                class=${this.historyFilter === filter ? 'selected' : ''}
-                @click=${() => { this.historyFilter = filter }}>
-                ${filter === 'all' ? 'All' : filter === 'paragraph' ? 'Paragraph' : 'Essay'}
-              </button>
-            `)}
-          </div>
-        </div>
-        ${this.loadingAttempts ? html`<p role="status">Loading your English attempts…</p>` : nothing}
-        ${!this.loadingAttempts && this.attempts.length === 0
-          ? html`<p>You do not have any saved English attempts yet. Get AI feedback on a paragraph or essay to start your history.</p>`
-          : nothing}
-        ${!this.loadingAttempts && this.attempts.length > 0 && filteredAttempts.length === 0
-          ? html`<p>No attempts match this filter.</p>`
-          : nothing}
-        <div class="english-practice-attempt-list">
-          ${filteredAttempts.map(attempt => {
-            const score = this.feedbackScore(attempt.feedback)
-            const strength = attempt.feedback.strengths[0] ?? 'Keep developing your response.'
-            const nextStep = attempt.feedback.nextChallenge ??
-              attempt.feedback.areasToImprove[0] ??
-              'Review the feedback and try one more improvement.'
-            return html`
-              <article class="english-practice-attempt">
-                <div class="english-practice-attempt-score" aria-label=${score === undefined ? 'Score unavailable' : `Score ${score} out of 100`}>
-                  <strong>${score ?? '—'}</strong>
-                  ${score === undefined ? nothing : html`<small>/100</small>`}
-                </div>
-                <div class="english-practice-attempt-main">
-                  <div class="english-practice-attempt-meta">
-                    <span class="english-practice-attempt-chip">${attempt.practiceType === 'paragraph' ? 'Paragraph practice' : 'Essay practice'}</span>
-                    ${attempt.grade === undefined ? nothing : html`<span class="english-practice-attempt-chip">${`Grade ${attempt.grade}`}</span>`}
-                    <span class="english-practice-attempt-chip">${this.attemptWordCount(attempt)} words</span>
-                    <time datetime=${attempt.createdAt}>${new Date(attempt.createdAt).toLocaleString()}</time>
-                  </div>
-                  <h3>${attempt.prompt}</h3>
-                  <div class="english-practice-attempt-insights">
-                    <div class="strength">
-                      <span>✧ Strength</span>
-                      <p>${strength}</p>
-                    </div>
-                    <div class="next-step">
-                      <span>♧ Next step</span>
-                      <p>${nextStep}</p>
-                    </div>
-                  </div>
-                </div>
-                <button type="button" class="english-practice-review-button"
-                  @click=${() => { void this.continueAttempt(attempt) }}>
-                  Review feedback <span aria-hidden="true">›</span>
-                </button>
-              </article>
-            `
-          })}
-        </div>
-      </section>
-    `
-  }
-
-  private renderDrafts () {
-    return html`
-      <section class="english-practice-history" aria-labelledby="english-drafts-heading">
-        <div class="english-practice-history-heading">
-          <div>
-            <span class="english-practice-label">English learning drafts</span>
-            <h2 id="english-drafts-heading">Saved drafts</h2>
-            <p>Continue a paragraph or essay whenever you are ready.</p>
-          </div>
-          <button type="button" @click=${() => { this.showDrafts = false }}>Back to practice</button>
-        </div>
-        ${this.loadingDrafts ? html`<p role="status">Loading your saved drafts…</p>` : nothing}
-        ${!this.loadingDrafts && this.drafts.length === 0
-          ? html`<p>You do not have any saved drafts yet.</p>`
-          : nothing}
-        <div class="english-practice-attempt-list">
-          ${this.drafts.map(draft => html`
-            <article class="english-practice-attempt english-practice-draft">
-              <div class="english-practice-attempt-main">
-                <div class="english-practice-attempt-meta">
-                  <span class="english-practice-attempt-chip">${draft.practiceType === 'paragraph' ? 'Paragraph draft' : 'Essay draft'}</span>
-                  <span class="english-practice-attempt-chip">${this.draftWordCount(draft)} words</span>
-                  <time datetime=${draft.updatedAt}>${new Date(draft.updatedAt).toLocaleString()}</time>
-                </div>
-                <h3>${draft.prompt ?? this.promptForDraft(draft)}</h3>
-              </div>
-              <button type="button" class="english-practice-review-button" @click=${() => { void this.continueDraft(draft) }}>
-                Continue <span aria-hidden="true">›</span>
-              </button>
-            </article>
-          `)}
-        </div>
-      </section>
-    `
-  }
-
   private promptForDraft (draft: EnglishPracticeDraft): string {
     const prompts: PracticePrompt[] = draft.practiceType === 'paragraph'
       ? [...englishParagraphPrompts, ...animalFarmParagraphPrompts]
@@ -860,6 +730,7 @@ export default class EnglishPractice extends WebComponent {
       this.error = 'Sign in to assign English practice to your study tracker.'
       return
     }
+
     const prompt = this.selectedPrompt.prompt.trim()
     const label = this.practiceType === 'essay' ? 'essay' : 'paragraph'
     showDialog(StudyPlannerAddDialog, {
@@ -873,6 +744,28 @@ export default class EnglishPractice extends WebComponent {
         )
       }
     })
+  }
+
+  private renderHistoryModule (view: 'history' | 'drafts') {
+    return html`
+      <questionaire-english-practice-history
+        .view=${view}
+        .attempts=${this.attempts}
+        .drafts=${this.drafts}
+        .loadingAttempts=${this.loadingAttempts}
+        .loadingDrafts=${this.loadingDrafts}
+        .historyFilter=${this.historyFilter}
+        .feedbackScore=${(feedback: EssayFeedback) => this.feedbackScore(feedback)}
+        .promptForDraft=${(draft: EnglishPracticeDraft) => this.promptForDraft(draft)}
+        .onBack=${() => {
+          this.showHistory = false
+          this.showDrafts = false
+        }}
+        .onFilter=${(filter: 'all' | EnglishPracticeType) => { this.historyFilter = filter }}
+        .onReview=${(attempt: EnglishPracticeAttempt) => { void this.continueAttempt(attempt) }}
+        .onContinue=${(draft: EnglishPracticeDraft) => { void this.continueDraft(draft) }}
+      ></questionaire-english-practice-history>
+    `
   }
 
   private renderReadingPromptCard () {
@@ -930,12 +823,14 @@ export default class EnglishPractice extends WebComponent {
             <h1>Your own question</h1>
             <label class="english-custom-prompt">
               <span>Paragraph question</span>
-              <textarea rows="3" placeholder="Enter your paragraph question" .value=${this.customParagraphPrompt}
-                ?disabled=${this.loading || this.loadingDraft || this.customDraftLoadFailed}
-                @input=${(event: Event) => {
-                  this.customParagraphPrompt = (event.target as HTMLTextAreaElement).value
+              <questionaire-pane-formatted-text-editor .value=${this.customParagraphPrompt}
+                placeholder="Enter your paragraph question"
+                .disabled=${this.loading || this.loadingDraft || this.customDraftLoadFailed}
+                @questionaire-formatted-text-input=${(event: CustomEvent<{ value: string }>) => {
+                  this.customParagraphPrompt = event.detail.value
                   this.scheduleDraftSave()
-                }}></textarea>
+                }}></questionaire-pane-formatted-text-editor>
+              <questionaire-pane-formatting-toolbar .formats=${['bold', 'italic', 'bullet']}></questionaire-pane-formatting-toolbar>
             </label>
             <p>Your question and paragraph share one custom draft, saved to your Pod.</p>
           ` : html`<h1>${this.selectedPrompt.prompt}</h1>`}
@@ -944,14 +839,14 @@ export default class EnglishPractice extends WebComponent {
             <span>${this.selectedPromptCategory}</span>
             <span>${this.selectedPrompt.suggestedWordRange}</span>
             <select class="english-paragraph-grade-select" aria-label="Grade" .value=${String(this.grade)}
-              ?disabled=${this.loading || this.loadingDraft}
+              ?disabled=${this.loading || this.loadingDraft || this.promptLocked}
               @change=${(event: Event) => this.setGrade((event.target as HTMLSelectElement).value)}>
               ${[7, 8, 9, 10, 11, 12].map(grade => html`
                 <option value=${String(grade)}>Grade ${grade}</option>
               `)}
             </select>
             <select class="english-paragraph-grade-select" aria-label="Question source" .value=${this.sourceFocus}
-              ?disabled=${this.loading || this.loadingDraft || this.loadingGeneratedPrompts}
+              ?disabled=${this.loading || this.loadingDraft || this.loadingGeneratedPrompts || this.promptLocked}
               @change=${(event: Event) => { void this.setSourceFocus((event.target as HTMLSelectElement).value) }}>
               <option value="generic">Generic</option>
               ${this.grade === 10 ? html`<option value="animal-farm">Animal Farm</option>` : nothing}
@@ -973,16 +868,14 @@ export default class EnglishPractice extends WebComponent {
             <li><span>✓</span>At least two supporting reasons</li>
             <li><span>✓</span>A strong closing sentence</li>
           </ul>
-          <button type="button" class="english-paragraph-prompt-button" ?disabled=${this.loading || this.loadingDraft}
-            @click=${this.chooseDifferentPrompt}>↻ <span>Generate a different prompt</span></button>
-          ${this.selectedPromptId === customParagraphPromptId ? nothing : html`
+          ${this.promptLocked ? nothing : html`
+            <button type="button" class="english-paragraph-prompt-button" ?disabled=${this.loading || this.loadingDraft}
+              @click=${this.chooseDifferentPrompt}>↻ <span>Generate a different prompt</span></button>
+          `}
+          ${this.selectedPromptId === customParagraphPromptId || this.promptLocked ? nothing : html`
             <button type="button" class="english-paragraph-prompt-button" ?disabled=${this.loading || this.loadingDraft}
               @click=${() => { void this.changePrompt(customParagraphPromptId) }}>✎ <span>Use your own question</span></button>
           `}
-          <button type="button" class="english-practice-history-button english-paragraph-history-button"
-            ?disabled=${this.loadingAttempts} @click=${this.showAttempts}>
-            ${this.loadingAttempts ? 'Loading attempts…' : `My English attempts${this.attempts.length ? ` (${this.attempts.length})` : ''}`}
-          </button>
           <button type="button" class="english-practice-history-button english-paragraph-history-button"
             ?disabled=${this.loadingDrafts} @click=${this.showSavedDrafts}>
             ${this.loadingDrafts ? 'Loading drafts…' : `Saved drafts${this.drafts.length ? ` (${this.drafts.length})` : ''}`}
@@ -1033,7 +926,7 @@ export default class EnglishPractice extends WebComponent {
               <span>Target ${this.selectedPrompt.suggestedWordRange}</span>
             </div>
             <div class="english-paragraph-editor-actions">
-            <button type="button" class="english-paragraph-save" ?disabled=${this.loading || this.loadingDraft || Boolean(this.pendingAttempt) || !this.responseText.trim()}
+            <button type="button" class="english-paragraph-save" ?disabled=${this.loading || this.loadingDraft || Boolean(this.pendingAttempt)}
               @click=${this.saveForLater}>
               Save for later
             </button>
@@ -1195,12 +1088,14 @@ export default class EnglishPractice extends WebComponent {
             <h1>Your own question</h1>
             <label class="english-custom-prompt">
               <span>Essay question</span>
-              <textarea rows="3" placeholder="Enter your essay question" .value=${this.customEssayPrompt}
-                ?disabled=${this.loading || this.loadingDraft || this.customDraftLoadFailed}
-                @input=${(event: Event) => {
-                  this.customEssayPrompt = (event.target as HTMLTextAreaElement).value
+              <questionaire-pane-formatted-text-editor .value=${this.customEssayPrompt}
+                placeholder="Enter your essay question"
+                .disabled=${this.loading || this.loadingDraft || this.customDraftLoadFailed}
+                @questionaire-formatted-text-input=${(event: CustomEvent<{ value: string }>) => {
+                  this.customEssayPrompt = event.detail.value
                   this.scheduleDraftSave()
-                }}></textarea>
+                }}></questionaire-pane-formatted-text-editor>
+              <questionaire-pane-formatting-toolbar .formats=${['bold', 'italic', 'bullet']}></questionaire-pane-formatting-toolbar>
             </label>
             <p>Your question and essay share one custom draft, saved to your Pod.</p>
           ` : html`<h1>${this.selectedPrompt.prompt}</h1>`}
@@ -1209,12 +1104,12 @@ export default class EnglishPractice extends WebComponent {
             <span>${this.selectedPromptCategory}</span>
             <span>${this.selectedPrompt.suggestedWordRange}</span>
             <select class="english-paragraph-grade-select" aria-label="Grade" .value=${String(this.grade)}
-              ?disabled=${this.loading || this.loadingDraft}
+              ?disabled=${this.loading || this.loadingDraft || this.promptLocked}
               @change=${(event: Event) => this.setGrade((event.target as HTMLSelectElement).value)}>
               ${[7, 8, 9, 10, 11, 12].map(grade => html`<option value=${String(grade)}>Grade ${grade}</option>`)}
             </select>
             <select class="english-paragraph-grade-select" aria-label="Question source" .value=${this.sourceFocus}
-              ?disabled=${this.loading || this.loadingDraft || this.loadingGeneratedPrompts}
+              ?disabled=${this.loading || this.loadingDraft || this.loadingGeneratedPrompts || this.promptLocked}
               @change=${(event: Event) => { void this.setSourceFocus((event.target as HTMLSelectElement).value) }}>
               <option value="generic">Generic</option>
               ${this.grade === 10 ? html`<option value="animal-farm">Animal Farm</option>` : nothing}
@@ -1236,16 +1131,14 @@ export default class EnglishPractice extends WebComponent {
             <li><span>✓</span>Organised paragraphs with evidence and explanation</li>
             <li><span>✓</span>A conclusion that reinforces your main ideas</li>
           </ul>
-          <button type="button" class="english-paragraph-prompt-button" ?disabled=${this.loading || this.loadingDraft}
-            @click=${this.chooseDifferentPrompt}>↻ <span>Generate a different prompt</span></button>
-          ${this.selectedPromptId === customEssayPromptId ? nothing : html`
+          ${this.promptLocked ? nothing : html`
+            <button type="button" class="english-paragraph-prompt-button" ?disabled=${this.loading || this.loadingDraft}
+              @click=${this.chooseDifferentPrompt}>↻ <span>Generate a different prompt</span></button>
+          `}
+          ${this.selectedPromptId === customEssayPromptId || this.promptLocked ? nothing : html`
             <button type="button" class="english-paragraph-prompt-button" ?disabled=${this.loading || this.loadingDraft}
               @click=${() => { void this.changePrompt(customEssayPromptId) }}>✎ <span>Use your own question</span></button>
           `}
-          <button type="button" class="english-practice-history-button english-paragraph-history-button"
-            ?disabled=${this.loadingAttempts} @click=${this.showAttempts}>
-            ${this.loadingAttempts ? 'Loading attempts…' : `My English attempts${this.attempts.length ? ` (${this.attempts.length})` : ''}`}
-          </button>
           <button type="button" class="english-practice-history-button english-paragraph-history-button"
             ?disabled=${this.loadingDrafts} @click=${this.showSavedDrafts}>
             ${this.loadingDrafts ? 'Loading drafts…' : `Saved drafts${this.drafts.length ? ` (${this.drafts.length})` : ''}`}
@@ -1295,7 +1188,7 @@ export default class EnglishPractice extends WebComponent {
               <span>Target ${this.selectedPrompt.suggestedWordRange}</span>
             </div>
             <div class="english-paragraph-editor-actions">
-            <button type="button" class="english-paragraph-save" ?disabled=${this.loading || this.loadingDraft || (this.selectedPromptId === customEssayPromptId && this.customDraftLoadFailed) || Boolean(this.pendingAttempt) || !this.responseText.trim()}
+            <button type="button" class="english-paragraph-save" ?disabled=${this.loading || this.loadingDraft || (this.selectedPromptId === customEssayPromptId && this.customDraftLoadFailed) || Boolean(this.pendingAttempt)}
               @click=${this.saveForLater}>
               Save for later
             </button>
@@ -1326,17 +1219,13 @@ export default class EnglishPractice extends WebComponent {
               <h1>Practice English</h1>
               <p>Build confidence with short, focused practice sessions.</p>
             </div>
-            <button type="button" class="english-practice-history-button" ?disabled=${this.loadingAttempts}
-              @click=${this.showAttempts}>
-              ${this.loadingAttempts ? 'Loading attempts…' : `My English attempts${this.attempts.length ? ` (${this.attempts.length})` : ''}`}
-            </button>
           </header>
         `}
 
         ${this.showDrafts
-          ? this.renderDrafts()
+          ? this.renderHistoryModule('drafts')
           : this.showHistory
-            ? this.renderHistory()
+            ? this.renderHistoryModule('history')
           : this.practiceType === 'paragraph'
             ? (this.feedback ? this.renderParagraphFeedback(this.feedback) : this.renderParagraphPractice())
             : (this.feedback ? this.renderParagraphFeedback(this.feedback) : this.renderEssayPractice())}

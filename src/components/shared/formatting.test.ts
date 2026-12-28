@@ -34,7 +34,7 @@ describe('questionaire text formatting', () => {
     selection.addRange(range)
     let draftInput = false
     editor.addEventListener('input', () => { draftInput = true })
-    toolbar.shadowRoot!.querySelector<HTMLButtonElement>('button[aria-label="Subscript"]')!.click()
+    toolbar.shadowRoot!.querySelector<HTMLElement>('solid-ui-button[aria-label="Subscript"]')!.click()
     await editor.updateComplete
     expect(editor.value).toBe('H[[sub:2]]O')
     expect(draftInput).toBe(true)
@@ -236,6 +236,19 @@ describe('questionaire text formatting', () => {
       start: 1,
       end: 2
     })
+  })
+
+  it('supports Markdown-style bold, italic, and bullet-list formatting', () => {
+    expect(applyTextFormat('hello', 0, 5, 'bold').value).toBe('**hello**')
+    expect(applyTextFormat('hello', 0, 5, 'italic').value).toBe('*hello*')
+    expect(applyTextFormat('one\ntwo', 0, 7, 'bullet').value).toBe('- one\n- two')
+    const container = document.createElement('div')
+    document.body.append(container)
+    render(html`${renderFormattedText('**Bold** and *italic*\n- One\n- Two')}`, container)
+    expect(container.querySelector('strong')?.textContent).toBe('Bold')
+    expect(container.querySelector('em')?.textContent).toBe('italic')
+    expect(container.textContent).toContain('One')
+    container.remove()
   })
 
   it('does not change the value when there is no selection', () => {

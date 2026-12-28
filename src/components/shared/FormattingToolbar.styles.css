@@ -7,14 +7,9 @@
   color: var(--solid-ui-color-gray-500, #667085);
   font-size: 0.75rem;
 }
-.questionaire-pane-formatting-toolbar button {
-  min-width: 2rem;
-  min-height: 1.8rem;
-  border: 1px solid #d0d5dd;
-  border-radius: 0.35rem;
-  background: var(--solid-ui-color-white, #fff);
-  color: var(--solid-ui-color-gray-700, #344054);
-  cursor: pointer;
+.questionaire-pane-formatting-toolbar solid-ui-button.format-button {
+  min-width: 32px;
+  min-height: 30px;
+  --solid-ui-button-padding: 0 8px;
+  --solid-ui-button-font-size: 0.875rem;
 }
-.questionaire-pane-formatting-toolbar button:hover,
-.questionaire-pane-formatting-toolbar button:focus-visible { background: var(--solid-ui-color-gray-100, #f2f4f7); }

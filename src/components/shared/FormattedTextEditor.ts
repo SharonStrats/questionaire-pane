@@ -23,7 +23,13 @@ function valueToHtml (value: string) {
     result += `<${tag}>${escapeHtml(match[2] ?? '')}</${tag}>`
     cursor = index + match[0].length
   }
-  return result + escapeHtml(value.slice(cursor)).replace(/\n/g, '<br>')
+  result += escapeHtml(value.slice(cursor))
+  const formatted = result
+    .replace(/\*\*(.+?)\*\*/gs, '<strong>$1</strong>')
+    .replace(/(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)/gs, '<em>$1</em>')
+  return formatted.split('\n').map(line => line.startsWith('- ')
+    ? `<li>${line.slice(2)}</li>`
+    : line).join('<br>')
 }
 
 function htmlToValue (root: Node): string {
@@ -36,6 +42,12 @@ function htmlToValue (root: Node): string {
     }
     if (node.nodeType === Node.TEXT_NODE) {
       result += node.textContent ?? ''
+    } else if (node.nodeName === 'STRONG' || node.nodeName === 'B') {
+      result += `**${htmlToValue(node)}**`
+    } else if (node.nodeName === 'EM' || node.nodeName === 'I') {
+      result += `*${htmlToValue(node)}*`
+    } else if (node.nodeName === 'LI') {
+      result += `- ${htmlToValue(node)}`
     } else if (node.nodeName === 'BR') {
       result += '\n'
     } else if (node.nodeName === 'SUB' || node.nodeName === 'SUP') {
@@ -123,6 +135,9 @@ export default class FormattedTextEditor extends WebComponent {
   @property({ type: Boolean, attribute: 'single-line' })
   accessor singleLine = false
 
+  @property({ type: Boolean })
+  accessor disabled = false
+
   private activeFormat: TextFormat | null = null
   private savedSelection: Range | null = null
 
@@ -164,6 +179,7 @@ export default class FormattedTextEditor extends WebComponent {
   }
 
   private handleInput (event?: Event) {
+    if (this.disabled) return
     const editable = this.editable
     if (!editable) return
     this.value = htmlToValue(editable)
@@ -176,6 +192,10 @@ export default class FormattedTextEditor extends WebComponent {
   }
 
   private handleBeforeInput (event: InputEvent) {
+    if (this.disabled) {
+      event.preventDefault()
+      return
+    }
     if (event.inputType !== 'insertText' || !event.data) return
     if (this.activeFormat !== null || this.caretTouchesFormatting()) {
       event.preventDefault()
@@ -193,6 +213,7 @@ export default class FormattedTextEditor extends WebComponent {
   }
 
   private handleKeyDown (event: KeyboardEvent) {
+    if (this.disabled) return
     if (this.singleLine && event.key === 'Enter') {
       event.preventDefault()
     }
@@ -373,7 +394,8 @@ export default class FormattedTextEditor extends WebComponent {
       <!-- Light-DOM rendering does not adopt Lit's static styles. -->
       <style>${styles}</style>
       <div
-        contenteditable="true"
+        contenteditable=${this.disabled ? 'false' : 'true'}
+        aria-disabled=${String(this.disabled)}
         role="textbox"
         aria-multiline=${String(!this.singleLine)}
         data-placeholder=${this.placeholder}

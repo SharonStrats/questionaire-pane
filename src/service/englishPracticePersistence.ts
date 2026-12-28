@@ -17,6 +17,12 @@ export interface EnglishPracticeDraft {
   prompt?: string
 }
 
+function resourceFilename (title: string): string {
+  const slug = title.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+  if (!slug) throw new Error('Writing practice requires a name containing letters or numbers.')
+  return `${slug}.ttl`
+}
+
 export interface EnglishPracticeAttempt {
   id: string
   practiceType: EnglishPracticeType
@@ -26,6 +32,20 @@ export interface EnglishPracticeAttempt {
   response: string
   feedback: EssayFeedback
   createdAt: string
+}
+
+export interface WritingPracticeResource {
+  resource: NamedNode
+  folderUrl: string
+  title: string
+  practiceType: EnglishPracticeType
+}
+
+export interface WritingPracticeEntry {
+  resource: NamedNode
+  title: string
+  practiceType: EnglishPracticeType
+  prompt?: string
 }
 
 function isEnglishPracticeType (value: string): value is EnglishPracticeType {
@@ -147,8 +167,16 @@ function practicePaths (workspaceUrl: string, practiceType: EnglishPracticeType,
   return {
     root,
     draft: sym(`${root}drafts/${practiceType}-${promptId}.ttl`),
-    attempts: sym(`${root}attempts.ttl`)
+    attempts: sym(`${root}attempts/`)
   }
+}
+
+export function englishPracticeAttemptResource (
+  workspaceUrl: string,
+  attempt: Pick<EnglishPracticeAttempt, 'id' | 'practiceType'>
+): NamedNode {
+  const root = `${ensureTrailingSlash(validHttpUri(workspaceUrl))}english-practice/attempts/`
+  return sym(`${root}${attempt.practiceType}-${attempt.id}.ttl`)
 }
 
 /** Stable Pod resource used as the tracker relation for a prompt or its draft. */
@@ -158,14 +186,95 @@ export function englishPracticeDraftResource (
   return practicePaths(workspaceUrl, practiceType, promptId).draft
 }
 
+export async function createWritingPracticeResource (
+  store: LiveStore,
+  user: NamedNode,
+  folderUrl: string,
+  title: string,
+  practiceType: EnglishPracticeType
+): Promise<WritingPracticeResource> {
+  const base = ensureTrailingSlash(validHttpUri(folderUrl))
+  const trimmedTitle = title.trim()
+  if (!trimmedTitle) throw new Error('Writing practice requires a name.')
+  const resource = sym(`${base}${resourceFilename(trimmedTitle)}`)
+  const promptId = practiceType === 'paragraph' ? 'custom-paragraph' : 'custom'
+  const updatedAt = new Date().toISOString()
+  await putDocument(store, user, resource, false, target => {
+    const subject = rootFor(resource)
+    target.add(subject, rdf('type'), quiz('WritingPractice'), resource)
+    target.add(subject, dct('creator'), user, resource)
+    target.add(subject, dct('title'), literal(trimmedTitle), resource)
+    target.add(subject, quiz('practiceType'), literal(practiceType), resource)
+    target.add(subject, quiz('status'), literal('Draft'), resource)
+    target.add(subject, quiz('promptId'), literal(promptId), resource)
+    target.add(subject, quiz('prompt'), literal(''), resource)
+    target.add(subject, quiz('response'), literal(''), resource)
+    target.add(subject, quiz('updatedAt'), literal(updatedAt), resource)
+  })
+  return { resource, folderUrl: base, title: trimmedTitle, practiceType }
+}
+
+export async function loadWritingPracticeResources (
+  store: LiveStore,
+  user: NamedNode,
+  workspaceUrl: string
+): Promise<WritingPracticeEntry[]> {
+  if (!store.fetcher) throw new Error('Unable to load Writing Practice resources: no Pod fetcher.')
+  const found = new Map<string, WritingPracticeEntry>()
+  const visited = new Set<string>()
+  const crawl = async (containerUrl: string, depth: number): Promise<void> => {
+    if (depth > 8 || visited.has(containerUrl)) return
+    visited.add(containerUrl)
+    const container = sym(ensureTrailingSlash(validHttpUri(containerUrl)))
+    const loaded = await loadDocument(store, container)
+    if (!loaded.exists) return
+    const children = store.each(container, ldp('contains'), undefined, container)
+      .filter((child): child is NamedNode => child.termType === 'NamedNode')
+    for (const child of children) {
+      if (child.uri.endsWith('/')) {
+        await crawl(child.uri, depth + 1)
+      } else if (child.uri.endsWith('/index.ttl') || child.uri.endsWith('.ttl')) {
+        const resource = await loadDocument(store, child)
+        if (resource.exists) {
+          const subject = rootFor(child)
+          const creator = store.any(subject, dct('creator'), undefined, child)
+          const practiceType = store.anyValue(subject, quiz('practiceType'), undefined, child)
+          const title = store.anyValue(subject, dct('title'), undefined, child)
+          if (store.holds(subject, rdf('type'), quiz('WritingPractice'), child) &&
+              creator?.equals(user) && title && isEnglishPracticeType(practiceType ?? '')) {
+            const type = practiceType as EnglishPracticeType
+            const folderUrl = child.uri.endsWith('/index.ttl')
+              ? child.uri.replace(/index\.ttl$/, '')
+              : containerUrl
+            const customPromptId = type === 'paragraph' ? 'custom-paragraph' : 'custom'
+            const draft = await loadEnglishPracticeDraft(
+              store, user, folderUrl, type, customPromptId,
+              child.uri.endsWith('/index.ttl') ? undefined : child
+            )
+            found.set(child.uri, {
+              resource: child,
+              title,
+              practiceType: type,
+              ...(draft?.prompt ? { prompt: draft.prompt } : {})
+            })
+          }
+        }
+      }
+    }
+  }
+  await crawl(workspaceUrl, 0)
+  return [...found.values()].sort((left, right) => left.title.localeCompare(right.title))
+}
+
 export async function loadEnglishPracticeDraft (
   store: LiveStore,
   user: NamedNode,
   workspaceUrl: string,
   practiceType: EnglishPracticeType,
-  promptId: string
+  promptId: string,
+  resource?: NamedNode
 ): Promise<EnglishPracticeDraft | undefined> {
-  const { draft } = practicePaths(workspaceUrl, practiceType, promptId)
+  const draft = resource ?? practicePaths(workspaceUrl, practiceType, promptId).draft
   const loaded = await loadDocument(store, draft)
   if (!loaded.exists) return undefined
   assertOwner(store, draft, user)
@@ -188,22 +297,32 @@ export async function saveEnglishPracticeDraft (
   store: LiveStore,
   user: NamedNode,
   workspaceUrl: string,
-  draft: EnglishPracticeDraft
+  draft: EnglishPracticeDraft,
+  resource?: NamedNode
 ): Promise<void> {
   const paths = practicePaths(workspaceUrl, draft.practiceType, draft.promptId)
   if (!Number.isFinite(Date.parse(draft.updatedAt))) throw new Error('English practice draft time must be a valid date.')
-  await createContainerIfMissing(store, paths.root)
-  await createContainerIfMissing(store, `${paths.root}drafts/`)
-  await serializeWrite(store, paths.draft.uri, async () => {
-    await putDocument(store, user, paths.draft, false, target => {
-      const root = rootFor(paths.draft)
-      target.add(root, rdf('type'), quiz('EnglishPracticeDraft'), paths.draft)
-      target.add(root, dct('creator'), user, paths.draft)
-      target.add(root, quiz('practiceType'), literal(draft.practiceType), paths.draft)
-      target.add(root, quiz('promptId'), literal(draft.promptId), paths.draft)
-      if (draft.prompt !== undefined) target.add(root, quiz('prompt'), literal(draft.prompt), paths.draft)
-      target.add(root, quiz('response'), literal(draft.response), paths.draft)
-      target.add(root, quiz('updatedAt'), literal(draft.updatedAt), paths.draft)
+  const targetResource = resource ?? paths.draft
+  if (!resource) {
+    await createContainerIfMissing(store, paths.root)
+    await createContainerIfMissing(store, `${paths.root}drafts/`)
+  }
+  await serializeWrite(store, targetResource.uri, async () => {
+    await putDocument(store, user, targetResource, Boolean(resource), target => {
+      const root = rootFor(targetResource)
+      if (resource) {
+        target.removeMatches(root, quiz('promptId'))
+        target.removeMatches(root, quiz('prompt'))
+        target.removeMatches(root, quiz('response'))
+        target.removeMatches(root, quiz('updatedAt'))
+      }
+      if (!resource) target.add(root, rdf('type'), quiz('EnglishPracticeDraft'), targetResource)
+      target.add(root, dct('creator'), user, targetResource)
+      target.add(root, quiz('practiceType'), literal(draft.practiceType), targetResource)
+      target.add(root, quiz('promptId'), literal(draft.promptId), targetResource)
+      if (draft.prompt !== undefined) target.add(root, quiz('prompt'), literal(draft.prompt), targetResource)
+      target.add(root, quiz('response'), literal(draft.response), targetResource)
+      target.add(root, quiz('updatedAt'), literal(draft.updatedAt), targetResource)
     })
   })
 }
@@ -269,22 +388,21 @@ export async function saveEnglishPracticeAttempt (
     throw new Error('English practice attempt metadata or feedback is invalid.')
   }
   await createContainerIfMissing(store, paths.root)
-  return await serializeWrite(store, paths.attempts.uri, async () => {
-    await putDocument(store, user, paths.attempts, true, target => {
-      const root = rootFor(paths.attempts)
-      const subject = sym(`${paths.attempts.uri}#attempt-${attempt.id}`)
-      target.add(root, rdf('type'), quiz('EnglishPracticeHistory'), paths.attempts)
-      target.add(root, dct('creator'), user, paths.attempts)
-      target.add(root, quiz('englishAttempt'), subject, paths.attempts)
-      target.add(subject, rdf('type'), quiz('EnglishPracticeAttempt'), paths.attempts)
-      target.add(subject, dct('creator'), user, paths.attempts)
-      target.add(subject, quiz('practiceType'), literal(attempt.practiceType), paths.attempts)
-      if (attempt.grade !== undefined) target.add(subject, quiz('grade'), literal(String(attempt.grade)), paths.attempts)
-      target.add(subject, quiz('promptId'), literal(attempt.promptId), paths.attempts)
-      target.add(subject, quiz('prompt'), literal(attempt.prompt), paths.attempts)
-      target.add(subject, quiz('response'), literal(attempt.response), paths.attempts)
-      target.add(subject, quiz('feedback'), literal(JSON.stringify(attempt.feedback)), paths.attempts)
-      target.add(subject, quiz('createdAt'), literal(attempt.createdAt), paths.attempts)
+  await createContainerIfMissing(store, paths.attempts.uri)
+  const document = englishPracticeAttemptResource(workspaceUrl, attempt)
+  return await serializeWrite(store, document.uri, async () => {
+    await putDocument(store, user, document, false, target => {
+      const root = rootFor(document)
+      target.add(root, rdf('type'), quiz('EnglishPracticeAttempt'), document)
+      target.add(root, dct('creator'), user, document)
+      target.add(root, quiz('attemptId'), literal(attempt.id), document)
+      target.add(root, quiz('practiceType'), literal(attempt.practiceType), document)
+      if (attempt.grade !== undefined) target.add(root, quiz('grade'), literal(String(attempt.grade)), document)
+      target.add(root, quiz('promptId'), literal(attempt.promptId), document)
+      target.add(root, quiz('prompt'), literal(attempt.prompt), document)
+      target.add(root, quiz('response'), literal(attempt.response), document)
+      target.add(root, quiz('feedback'), literal(JSON.stringify(attempt.feedback)), document)
+      target.add(root, quiz('createdAt'), literal(attempt.createdAt), document)
     })
     return attempt
   })
@@ -296,19 +414,17 @@ export async function loadEnglishPracticeAttempts (
   workspaceUrl: string
 ): Promise<EnglishPracticeAttempt[]> {
   const root = `${ensureTrailingSlash(validHttpUri(workspaceUrl))}english-practice/`
-  const document = sym(`${root}attempts.ttl`)
-  const loaded = await loadDocument(store, document)
+  const container = sym(`${root}attempts/`)
+  const loaded = await loadDocument(store, container)
   if (!loaded.exists) return []
-  assertOwner(store, document, user)
-
-  const history = rootFor(document)
-  const attempts = store.each(history, quiz('englishAttempt'), undefined, document)
-  const results: EnglishPracticeAttempt[] = attempts.map(term => {
-    if (term.termType !== 'NamedNode') throw new Error('Invalid English practice attempt resource.')
-    const subject = term as NamedNode
-    const id = subject.uri.startsWith(`${document.uri}#attempt-`)
-      ? subject.uri.slice(`${document.uri}#attempt-`.length)
-      : ''
+  const documents = store.each(container, ldp('contains'), undefined, container)
+    .filter((term): term is NamedNode => term.termType === 'NamedNode')
+  const results = (await Promise.all(documents.map(async document => {
+    const attemptLoaded = await loadDocument(store, document)
+    if (!attemptLoaded.exists) return undefined
+    assertOwner(store, document, user)
+    const subject = rootFor(document)
+    const id = requiredLiteral(store, subject, 'attemptId', document)
     const practiceType = requiredLiteral(store, subject, 'practiceType', document)
     const gradeTerm = store.any(subject, quiz('grade'), undefined, document)
     const grade = gradeTerm?.termType === 'Literal' ? Number(gradeTerm.value) : undefined
@@ -334,6 +450,6 @@ export async function loadEnglishPracticeAttempts (
       ...(grade === undefined ? {} : { grade }),
       prompt, response, feedback, createdAt
     }
-  })
+  }))).filter((attempt): attempt is EnglishPracticeAttempt => attempt !== undefined)
   return results.sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt))
 }
