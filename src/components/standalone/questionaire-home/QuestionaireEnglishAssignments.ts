@@ -7,6 +7,7 @@ import { englishPracticeDraftResource } from '../../../service/englishPracticePe
 import { englishParagraphPrompts } from '../../../data/englishParagraphPrompts'
 import { englishEssayPrompts } from '../../../data/englishEssayPrompts'
 import StudyPlannerAddDialog from '../study-planner/StudyPlannerAddDialog'
+import styles from './QuestionaireEnglishAssignments.styles.css'
 
 import 'solid-ui/components/button'
 import 'solid-ui/components/combobox'
@@ -24,6 +25,8 @@ type Prompt = {
 
 @customElement('questionaire-english-assignments')
 export default class QuestionaireEnglishAssignments extends WebComponent {
+  static styles = styles
+
   @property({ type: String })
   accessor practiceType: EnglishPracticeType = 'paragraph'
 
