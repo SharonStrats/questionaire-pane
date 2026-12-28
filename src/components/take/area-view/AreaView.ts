@@ -8,7 +8,6 @@ import styles from './AreaView.styles.css'
 import { questionaireContext, type QuestionaireContext } from '../../../context'
 import { calculateQuestionnaireScore } from '../../../service/questionScoring'
 import type { ShortAnswerEvaluation } from '../../../service/quizAiService'
-import { loadQuizAiService } from '../../../service/quizAiService'
 import { questionairePredicates } from '../../../service/predicates'
 import { getQuestionnaireFormat } from '../../../service/questionQueries'
 import { loadQuestionaireQuestionSummaries, type QuestionaireQuestionSummary } from '../../../service/questionQueries'
@@ -114,15 +113,6 @@ export default class QuestionairePaneTakeQuestionAreaView extends WebComponent {
       ? questions
       : shuffleDifferent(questions)
     this.questionsLoading = false
-    const isQuiz = getQuestionnaireFormat(store, subject) === 'quiz'
-    if (isQuiz && questions.some((question) => question.typeUri === questionairePredicates.question.questionType.shortAnswer.value)) {
-      try {
-        const service = await loadQuizAiService()
-        await service.ensureSemanticModel()
-      } catch (error) {
-        console.error('Unable to preload short-answer checking', error)
-      }
-    }
     if (questions.length === 0) {
       this.activeQuestionIndex = 0
       this.completed = false

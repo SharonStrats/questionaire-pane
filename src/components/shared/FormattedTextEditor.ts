@@ -29,6 +29,11 @@ function valueToHtml (value: string) {
 function htmlToValue (root: Node): string {
   let result = ''
   for (const node of Array.from(root.childNodes)) {
+    const isBlockElement = node.nodeType === Node.ELEMENT_NODE &&
+      /^(DIV|P|LI)$/.test((node as Element).tagName)
+    if (isBlockElement && result && !result.endsWith('\n')) {
+      result += '\n'
+    }
     if (node.nodeType === Node.TEXT_NODE) {
       result += node.textContent ?? ''
     } else if (node.nodeName === 'BR') {

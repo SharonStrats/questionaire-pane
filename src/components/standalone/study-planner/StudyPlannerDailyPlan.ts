@@ -5,7 +5,15 @@ import type { StudyPlannerDay, StudyPlannerTask } from './studyPlannerTypes'
 import styles from './StudyPlannerDailyPlan.styles.css'
 
 import 'solid-ui/components/button'
+import '~icons/lucide/pencil'
 import '~icons/lucide/trash-2'
+
+const localDate = (date: Date): string => {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
 
 @customElement('study-planner-daily-plan')
 export default class StudyPlannerDailyPlan extends WebComponent {
@@ -65,8 +73,29 @@ export default class StudyPlannerDailyPlan extends WebComponent {
   @property({ attribute: false })
   accessor onAddForDate: (date: string) => void = () => {}
 
+  private taskResourceLabel (task: StudyPlannerTask): { prefix: string, label: string } {
+    const match = task.text.match(/^(Complete [^:]+:\s*)(.+)$/)
+    return match
+      ? { prefix: match[1], label: match[2] }
+      : { prefix: '', label: task.text }
+  }
+
+  private openTaskResource (event: MouseEvent, task: StudyPlannerTask): void {
+    event.stopPropagation()
+    if (!task.resource) return
+    this.dispatchEvent(new CustomEvent('questionaire-home-open', {
+      bubbles: true,
+      composed: true,
+      detail: {
+        resource: task.resource,
+        label: this.taskResourceLabel(task).label
+      }
+    }))
+  }
+
   private renderTask (task: StudyPlannerTask, date: string, removable: boolean) {
     const editing = this.editingTask === this.taskKey(date, task.id)
+    const resourceLabel = task.resource ? this.taskResourceLabel(task) : null
     return html`
       <li class=${task.completed ? 'task task--complete' : 'task'}>
         ${editing
@@ -91,8 +120,22 @@ export default class StudyPlannerDailyPlan extends WebComponent {
                 <input type="checkbox" .checked=${task.completed}
                   @change=${(event: Event) => this.onToggleTask(date, task, (event.target as HTMLInputElement).checked)}>
               </label>
-              <button type="button" class="task-text" aria-label=${`Edit ${task.text}`}
-                @click=${() => this.onBeginEditing(task, date)}>${task.text}</button>
+              ${resourceLabel
+                ? html`
+                  <div class="task-content">
+                    <span class="task-prefix">${resourceLabel.prefix}</span>
+                    <button type="button" class="task-resource-link" aria-label=${`Open ${resourceLabel.label}`}
+                      @click=${(event: MouseEvent) => this.openTaskResource(event, task)}>${resourceLabel.label}</button>
+                    <button type="button" class="task-edit-trigger" aria-label=${`Edit ${task.text}`}
+                      @click=${() => this.onBeginEditing(task, date)}>
+                      <icon-lucide-pencil aria-hidden="true"></icon-lucide-pencil>
+                    </button>
+                  </div>
+                `
+                : html`
+                  <button type="button" class="task-text" aria-label=${`Edit ${task.text}`}
+                    @click=${() => this.onBeginEditing(task, date)}>${task.text}</button>
+                `}
             </div>
             ${removable
               ? html`<button type="button" aria-label=${`Remove ${task.text}`}
@@ -115,7 +158,7 @@ export default class StudyPlannerDailyPlan extends WebComponent {
   }
 
   private listHeading (): string {
-    const current = new Date().toISOString().slice(0, 10)
+    const current = localDate(new Date())
     const yesterday = new Date(`${current}T12:00:00`)
     yesterday.setDate(yesterday.getDate() - 1)
     const tomorrow = new Date(`${current}T12:00:00`)
@@ -167,7 +210,7 @@ export default class StudyPlannerDailyPlan extends WebComponent {
             return html`
               <article class="list selected-day-card" data-date=${day.date}>
                 <div class="list-heading">
-                  <div><h2>${day.date === new Date().toISOString().slice(0, 10) ? 'Today’s tasks' : `${this.formatDate(day.date)}’s tasks`}</h2>
+                  <div><h2>${day.date === localDate(new Date()) ? 'Today’s tasks' : `${this.formatDate(day.date)}’s tasks`}</h2>
                     <p class="selected-day-date">${this.formatDate(day.date)}</p></div>
                   <span>${completed} of ${day.tasks.length} done</span>
                 </div>

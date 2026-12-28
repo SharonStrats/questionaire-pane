@@ -88,6 +88,26 @@ describe('questionnaire tracker add dialog', () => {
     expect(loadStudyTracker).toHaveBeenCalled()
   })
 
+  it('prefills quiz task details and defaults assignment to me', async () => {
+    const dialog = new StudyPlannerAddDialog()
+    dialog.entry = {
+      subject: sym('https://pod.example/quizzes/quiz.ttl#this'),
+      title: 'Vocabulary review',
+      description: '',
+      kind: 'quiz',
+      questionCount: 5,
+      indexes: { public: false, private: true }
+    }
+    dialog.store = {} as never
+    dialog.user = sym('https://pod.example/profile/card#me')
+    document.body.append(dialog)
+    await dialog.updateComplete
+
+    const root = dialog.shadowRoot!
+    expect(root.querySelector<HTMLInputElement>('#study-planner-task-name')?.value).toBe('Vocabulary review')
+    expect(root.querySelector<HTMLInputElement>('#study-planner-task-subject')).not.toBeNull()
+  })
+
   it('assigns an English activity with a human-readable title and relation', async () => {
     const dialog = new StudyPlannerAddDialog()
     dialog.activityLabel = 'English paragraph'

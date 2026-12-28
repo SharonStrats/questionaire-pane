@@ -72,6 +72,8 @@ import QuestionnaireAccessControlModal from '../components/standalone/questionna
 import QuestionnaireAccessSelectionDialog from '../components/standalone/questionnaire-access/QuestionnaireAccessSelectionDialog'
 import { loadChatInboxNotifications, sendChatInboxNotifications, type ChatInboxNotification } from '../service/chatNotifications'
 import { markInboxNotificationRead } from '../service/inboxNotifications'
+import { loadStudyTaskAssignments, type StudyTaskAssignment } from '../service/studyTaskNotifications'
+import { loadStudyTracker, saveStudyTracker } from '../service/studyTrackerPersistence'
 import './welcome'
 import './questionnaire'
 import './live-quiz'
@@ -194,6 +196,12 @@ function renderWelcome (): void {
   app.classList.remove('app-home', 'app-loading')
   app.classList.add('app-welcome')
   app.showView('welcome', html`<questionaire-standalone-welcome-view></questionaire-standalone-welcome-view>`)
+}
+
+function parseEnglishPracticeResource (uri: string): { practiceType: 'paragraph' | 'essay', promptId: string } | undefined {
+  const match = uri.match(/\/english-practice\/drafts\/(paragraph|essay)-([^/]+)\.ttl$/)
+  if (!match) return undefined
+  return { practiceType: match[1] as 'paragraph' | 'essay', promptId: match[2] }
 }
 
 
@@ -504,7 +512,9 @@ function renderLiveQuiz (
 
 async function renderEnglishPractice (
   me: NamedNode,
-  initialPracticeType: 'paragraph' | 'essay'
+  initialPracticeType: 'paragraph' | 'essay',
+  initialPromptId = '',
+  initialPromptText = ''
 ): Promise<void> {
   const workspaceUrl = await ensureQuestionnaireWorkspace(store, me)
   setPageHeaderHidden(true)
@@ -522,6 +532,8 @@ async function renderEnglishPractice (
         .user=${me}
         .workspaceUrl=${workspaceUrl}
         .initialPracticeType=${initialPracticeType}
+        .initialPromptId=${initialPromptId}
+        .initialPromptText=${initialPromptText}
       ></questionaire-standalone-english-practice>
     `,
     app.currentViewKey === 'library'
@@ -574,6 +586,7 @@ async function renderLibrary (me: NamedNode): Promise<void> {
   }
   home.chatInboxStatus = ''
   home.accessRequestNotifications = []
+  home.studyTaskNotifications = []
   let copiedRequesterWebId = ''
   if (friendChatClient?.webId !== me.uri) {
     friendChatClient?.disconnect()
@@ -596,6 +609,19 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       console.info(`[questionaire-performance] ${label}: ${Math.round(performance.now() - startedAt)}ms`)
     }
   }
+  const loadStudyTasksWithoutBlockingInbox = async (): Promise<StudyTaskAssignment[]> => {
+    let timeout: ReturnType<typeof setTimeout> | undefined
+    try {
+      return await Promise.race([
+        loadStudyTaskAssignments(store, me),
+        new Promise<StudyTaskAssignment[]>((_, reject) => {
+          timeout = setTimeout(() => reject(new Error('Study task notifications timed out while loading.')), 10000)
+        })
+      ])
+    } finally {
+      if (timeout) clearTimeout(timeout)
+    }
+  }
   const refreshInbox = (): void => {
     if (inboxRefreshInFlight) {
       inboxRefreshQueued = true
@@ -607,12 +633,13 @@ async function renderLibrary (me: NamedNode): Promise<void> {
     home.chatInboxStatus = 'Refreshing inbox…'
     void (async () => {
       // Individual loaders report their own failures below.
-      const [chatResult, accessRequestResult, questionnaireResult, deckResult, storedQuestionnaireResult, storedDeckResult] =
+      const [chatResult, accessRequestResult, questionnaireResult, deckResult, studyTaskResult, storedQuestionnaireResult, storedDeckResult] =
         await Promise.allSettled([
           loadChatInboxNotifications(store, me),
           discoverInboxQuestionnaireAccessRequests(store, me),
           discoverInboxSharedQuestionnaires(store, me),
           discoverInboxSharedStudyDecks(store, me),
+          loadStudyTasksWithoutBlockingInbox(),
           workspaceUrl ? loadStoredQuestionnaireUris(store, workspaceUrl) : Promise.resolve(new Set<string>()),
           workspaceUrl ? loadStoredStudyDeckUris(store, workspaceUrl) : Promise.resolve(new Set<string>())
         ])
@@ -637,6 +664,11 @@ async function renderLibrary (me: NamedNode): Promise<void> {
         warnings.push(...chatWarnings)
       } else {
         warnings.push(chatResult.reason instanceof Error ? chatResult.reason.message : 'Unable to load chat inbox notifications.')
+      }
+      if (studyTaskResult.status === 'fulfilled') {
+        home.studyTaskNotifications = studyTaskResult.value
+      } else {
+        warnings.push(studyTaskResult.reason instanceof Error ? studyTaskResult.reason.message : 'Unable to load study task notifications.')
       }
 
       const publicEntries = home.sharedEntries.filter(entry => !entry.notification)
@@ -822,6 +854,8 @@ async function renderLibrary (me: NamedNode): Promise<void> {
         entry.notification.uri === sym(uri).uri ? { ...entry, read: true } : entry)
       home.accessRequestNotifications = home.accessRequestNotifications.map(notification =>
         notification.uri === sym(uri).uri ? { ...notification, read: true } : notification)
+      home.studyTaskNotifications = home.studyTaskNotifications.map(notification =>
+        notification.uri === sym(uri).uri ? { ...notification, read: true } : notification)
     }).catch(error => {
       const failure = error instanceof Error ? error.message : 'Unable to mark the inbox item as read.'
       home.chatInboxStatus = failure
@@ -841,9 +875,32 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       home.sharedEntries = home.sharedEntries.filter(entry => entry.notification?.uri !== uri)
       home.sharedStudyDecks = home.sharedStudyDecks.filter(entry => entry.notification.uri !== uri)
       home.accessRequestNotifications = home.accessRequestNotifications.filter(item => item.uri !== uri)
+      home.studyTaskNotifications = home.studyTaskNotifications.filter(item => item.uri !== uri)
       home.chatInboxStatus = 'Notification removed from your inbox.'
     }).catch(error => {
       const failure = error instanceof Error ? error.message : 'Unable to remove the inbox item.'
+      home.chatInboxStatus = failure
+      setStatus(failure, 'error')
+    })
+  })
+  home.addEventListener('questionaire-home-accept-study-task', event => {
+    const task = (event as CustomEvent<StudyTaskAssignment>).detail
+    if (!task) return
+    void (async () => {
+      const tracker = await loadStudyTracker(store, me)
+      await saveStudyTracker(store, me, tracker, [...tracker.tasks, {
+        id: `assigned-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        date: task.date,
+        text: task.title,
+        completed: false,
+        ...(task.subject ? { subject: task.subject } : {}),
+        ...(task.resource ? { resource: task.resource } : {})
+      }])
+      await deleteInboxNotification(store, me, sym(task.uri))
+      home.studyTaskNotifications = home.studyTaskNotifications.filter(item => item.uri !== task.uri)
+      home.chatInboxStatus = 'Study task added to your planner.'
+    })().catch(error => {
+      const failure = error instanceof Error ? error.message : 'Unable to add the study task to your planner.'
       home.chatInboxStatus = failure
       setStatus(failure, 'error')
     })
@@ -1019,8 +1076,19 @@ async function renderLibrary (me: NamedNode): Promise<void> {
     })
   })
   home.addEventListener('questionaire-home-open', (event) => {
-    const subject = (event as CustomEvent<NamedNode>).detail
+    const detail = (event as CustomEvent<NamedNode | { resource?: NamedNode, label?: string }>).detail
+    const subject: NamedNode | undefined = detail && 'resource' in detail
+      ? detail.resource
+      : detail as NamedNode | undefined
     if (subject?.uri) {
+      const englishPractice = parseEnglishPracticeResource(subject.uri)
+      if (englishPractice) {
+        const promptText = detail && 'resource' in detail ? detail.label ?? '' : ''
+        void renderEnglishPractice(me, englishPractice.practiceType, englishPractice.promptId, promptText).catch(error => {
+          message(error instanceof Error ? error.message : 'Unable to open English practice.', 'error')
+        })
+        return
+      }
       const open = home.section === 'shared' ? openSharedSubject : openSubject
       void open(subject.uri).catch(error => message(error instanceof Error ? error.message : 'Unable to open questionnaire.', 'error'))
     }

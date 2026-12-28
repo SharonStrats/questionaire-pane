@@ -755,6 +755,33 @@ h1 {
   width: 14px;
   height: 14px;
 }
+.questionaire-home-area-switcher {
+  display: grid;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--solid-ui-color-gray-50, #f8f8fc);
+}
+.questionaire-home-area-switcher button {
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 7px;
+  color: var(--solid-ui-color-gray-500, #77758b);
+  background: transparent;
+  font-size: 11px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.questionaire-home-area-switcher button:focus-visible {
+  outline: 2px solid var(--solid-ui-color-primary, #6656d1);
+  outline-offset: 2px;
+}
+.questionaire-home-area-switcher__item--active {
+  color: var(--solid-ui-color-primary, #5e4bd5) !important;
+  background: var(--solid-ui-color-white, #fff) !important;
+  box-shadow: 0 1px 3px rgb(44 38 91 / 12%);
+}
 .questionaire-home-sidebar-nav {
   display: flex;
   flex-direction: column;
@@ -876,6 +903,42 @@ h1 {
   border-radius: 8px;
   color: #e8a82c;
   background: #ffedc5;
+}
+.questionaire-content-studio-home {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 56px 24px;
+  border-radius: 16px;
+  background: var(--solid-ui-color-white, #fff);
+  box-shadow: 0 8px 30px rgb(44 38 91 / 6%);
+}
+.questionaire-content-studio-home .questionaire-home-eyebrow {
+  color: var(--solid-ui-color-primary, #5e4bd5);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+.questionaire-content-studio-home h1 {
+  margin: 10px 0 8px;
+  color: var(--solid-ui-color-gray-900, #24233a);
+  font-size: 28px;
+}
+.questionaire-content-studio-home p {
+  margin: 0 0 24px;
+  color: var(--solid-ui-color-gray-500, #77758b);
+  line-height: 1.5;
+}
+.questionaire-content-studio-home button {
+  min-height: 42px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--solid-ui-color-white, #fff);
+  background: var(--solid-ui-color-primary, #6c5ce7);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
 }
 .questionaire-home-streak > span icon-lucide-flame {
   width: 15px;
@@ -2078,7 +2141,8 @@ h1 {
 }
 .questionaire-home-take-actions icon-lucide-play,
 .questionaire-home-take-actions icon-lucide-users,
-.questionaire-home-take-actions icon-lucide-share-2 {
+.questionaire-home-take-actions icon-lucide-share-2,
+.questionaire-home-take-actions icon-lucide-calendar-plus {
   width: 20px;
   height: 20px;
 }

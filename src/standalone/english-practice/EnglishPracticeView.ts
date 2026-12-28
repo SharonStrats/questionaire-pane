@@ -28,6 +28,12 @@ export default class EnglishPracticeView extends WebComponent {
   @property()
   accessor initialPracticeType: EnglishPracticeType = 'paragraph'
 
+  @property()
+  accessor initialPromptId = ''
+
+  @property()
+  accessor initialPromptText = ''
+
   private async returnHome (): Promise<void> {
     const practice = this.renderRoot.querySelector<HTMLElement & { flushPendingSave: () => Promise<boolean> }>(
       'questionaire-english-practice'
@@ -54,6 +60,8 @@ export default class EnglishPracticeView extends WebComponent {
               .user=${this.user}
               .workspaceUrl=${this.workspaceUrl}
               .initialPracticeType=${this.initialPracticeType}
+              .initialPromptId=${this.initialPromptId}
+              .initialPromptText=${this.initialPromptText}
             ></questionaire-english-practice>
           `
           : html``}

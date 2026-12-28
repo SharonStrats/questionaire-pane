@@ -273,7 +273,11 @@ export default class StudyPlanner extends WebComponent {
         ...(date ? { initialDate: date } : {}),
         store: this.store,
         user: this.user,
-        onSaved: () => { void this.load() }
+        onSaved: (data: StudyTrackerData) => {
+          this.trackerData = data
+          this.days = this.daysFromTasks(data.tasks)
+          this.error = ''
+        }
       }
     })
   }

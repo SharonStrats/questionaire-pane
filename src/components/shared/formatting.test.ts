@@ -63,6 +63,24 @@ describe('questionaire text formatting', () => {
     card.remove()
   })
 
+  it('preserves line breaks from contenteditable block elements', async () => {
+    const container = document.createElement('div')
+    document.body.append(container)
+    render(html`<questionaire-pane-formatted-text-editor></questionaire-pane-formatted-text-editor>`, container)
+    const editor = container.firstElementChild as HTMLElement & {
+      value: string
+      updateComplete: Promise<void>
+    }
+    await editor.updateComplete
+
+    const editable = editor.querySelector<HTMLElement>('[contenteditable="true"]')!
+    editable.innerHTML = '<div>First line</div><div>Second line</div>'
+    editable.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }))
+
+    expect(editor.value).toBe('First line\nSecond line')
+    container.remove()
+  })
+
   it('supports a compact single-line mode', async () => {
     const container = document.createElement('div')
     document.body.append(container)

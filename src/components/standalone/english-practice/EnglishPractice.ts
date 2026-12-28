@@ -71,6 +71,12 @@ export default class EnglishPractice extends WebComponent {
   @property({ type: String })
   accessor initialPracticeType: EnglishPracticeType = 'paragraph'
 
+  @property({ type: String })
+  accessor initialPromptId = ''
+
+  @property({ type: String })
+  accessor initialPromptText = ''
+
   @state()
   private accessor practiceType: EnglishPracticeType = 'paragraph'
 
@@ -168,7 +174,13 @@ export default class EnglishPractice extends WebComponent {
   connectedCallback (): void {
     super.connectedCallback()
     this.practiceType = this.initialPracticeType
-    this.selectedPromptId = this.prompts[0].id
+    if (this.initialPromptId === customParagraphPromptId && this.initialPromptText) {
+      this.customParagraphPrompt = this.initialPromptText
+    }
+    const isCustomPrompt = this.initialPromptId === customParagraphPromptId || this.initialPromptId === customEssayPromptId
+    this.selectedPromptId = this.initialPromptId && (isCustomPrompt || this.prompts.some(prompt => prompt.id === this.initialPromptId))
+      ? this.initialPromptId
+      : this.prompts[0].id
     this.peelDismissed = localStorage.getItem('english-peel-instructions-dismissed') === 'true'
     void this.loadCurrentDraft()
   }
@@ -1237,6 +1249,11 @@ export default class EnglishPractice extends WebComponent {
           <button type="button" class="english-practice-history-button english-paragraph-history-button"
             ?disabled=${this.loadingDrafts} @click=${this.showSavedDrafts}>
             ${this.loadingDrafts ? 'Loading drafts…' : `Saved drafts${this.drafts.length ? ` (${this.drafts.length})` : ''}`}
+          </button>
+          <button type="button" class="english-practice-history-button english-paragraph-history-button"
+            ?disabled=${this.loading || this.loadingDraft} @click=${this.assignToTracker}>
+            <icon-lucide-calendar-plus aria-hidden="true"></icon-lucide-calendar-plus>
+            Assign to study tracker
           </button>
         </aside>
         <section class="english-paragraph-editor" aria-labelledby="english-essay-response-heading">

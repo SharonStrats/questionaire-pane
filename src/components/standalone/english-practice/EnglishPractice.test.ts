@@ -89,6 +89,8 @@ describe('English practice submission', () => {
     expect(root.textContent).toContain('Your essay should include')
     expect(root.textContent).not.toContain('Generate 10 essay prompts')
     expect(root.querySelector<HTMLTextAreaElement>('textarea')?.getAttribute('rows')).toBe('22')
+    expect(Array.from(root.querySelectorAll('button'))
+      .find(button => button.textContent?.includes('Assign to study tracker'))).not.toBeUndefined()
   })
 
   it('saves and restores a custom essay question, submits it, and reviews it from history', async () => {

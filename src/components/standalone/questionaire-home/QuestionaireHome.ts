@@ -18,13 +18,15 @@ import './my-quizzes'
 import './my-study-cards'
 import './my-questionnaires'
 import './my-surveys'
+import './QuestionaireContentStudioHome'
 import '../study-planner/StudyPlanner'
 import StudyPlannerAddDialog from '../study-planner/StudyPlannerAddDialog'
 import type { InboxItem } from './inboxTypes'
 import { buildInboxItems } from './buildInboxItems'
+import type { StudyTaskAssignment } from '../../../service/studyTaskNotifications'
 import { getInboxCounts } from './inboxCounts'
 import type { FriendSearchResult, FriendSummary } from './QuestionaireFriendsPanel'
-import type { QuestionaireSidebarSelection } from './QuestionaireSidebar'
+import type { QuestionaireSidebarArea, QuestionaireSidebarSelection } from './QuestionaireSidebar'
 import type { StudyDeckSummary } from './QuestionaireStudyCardsSection'
 import type { HomeSection } from './homeNavigation'
 import type { PokemonProgress } from '../../../service/pokemonProgress'
@@ -119,6 +121,9 @@ export default class QuestionaireHome extends WebComponent {
   accessor accessRequestNotifications: QuestionnaireAccessRequestNotification[] = []
 
   @property({ attribute: false })
+  accessor studyTaskNotifications: StudyTaskAssignment[] = []
+
+  @property({ attribute: false })
   accessor resultsUser: NamedNode | null = null
 
   @property({ attribute: false })
@@ -141,6 +146,9 @@ export default class QuestionaireHome extends WebComponent {
 
   @state()
   private accessor activeNav: 'home' | 'friends' | 'inbox' | 'quizzes' | 'study-cards' | 'questionnaires' | 'surveys' | 'results' | 'tracker' = 'home'
+
+  @state()
+  private accessor area: QuestionaireSidebarArea = 'learning'
 
   @state()
   private accessor inboxOpen = false
@@ -191,6 +199,7 @@ export default class QuestionaireHome extends WebComponent {
       entries: this.sharedEntries,
       sharedStudyDecks: this.sharedStudyDecks,
       accessRequestNotifications: this.accessRequestNotifications,
+      studyTaskNotifications: this.studyTaskNotifications,
       dispatchAction: (name, detail) => this.dispatchAction(name, detail)
     })
   }
@@ -209,6 +218,7 @@ export default class QuestionaireHome extends WebComponent {
       sharedEntries: this.sharedEntries,
       sharedStudyDecks: this.sharedStudyDecks,
       accessRequestNotifications: this.accessRequestNotifications
+      , studyTaskNotifications: this.studyTaskNotifications
     })
   }
 
@@ -249,6 +259,14 @@ export default class QuestionaireHome extends WebComponent {
     }
   }
 
+  private handleAreaSelection (event: CustomEvent<QuestionaireSidebarArea>): void {
+    this.area = event.detail
+    this.activeNav = 'home'
+    this.section = 'mine'
+    this.friendsOpen = false
+    this.inboxOpen = false
+  }
+
   private openTrackerDialog (entry: QuestionnaireEntry): void {
     if (!this.store || !this.resultsUser) return
     showDialog<StudyPlannerAddDialog>(StudyPlannerAddDialog, {
@@ -281,6 +299,7 @@ export default class QuestionaireHome extends WebComponent {
     const showingMySurveys = !showingShared && this.activeNav === 'surveys'
     const showingResults = !showingShared && this.activeNav === 'results'
     const showingTracker = !showingShared && this.activeNav === 'tracker'
+    const showingContentHome = this.area === 'content' && !showingShared && this.activeNav === 'home'
     const entries = showingShared ? this.sharedEntries : this.filteredEntries
     const hasQuizzesToTake = !showingShared && this.quizzesToTake.length > 0
     const showEmptyHome = !showingShared && !showingMyQuizzes && entries.length === 0 && !hasQuizzesToTake
@@ -289,11 +308,13 @@ export default class QuestionaireHome extends WebComponent {
       <div class="questionaire-home-shell questionaire-home-shell--redesigned">
         <questionaire-sidebar
           .activeNav=${this.activeNav}
+          .area=${this.area}
           .showingShared=${showingShared}
           .friendCount=${this.friendCount}
           .unreadCount=${inboxCount}
           .currentStreak=${this.pokemonProgress?.currentStreak ?? 0}
           @questionaire-sidebar-select=${this.handleSidebarSelection}
+          @questionaire-sidebar-area-select=${this.handleAreaSelection}
         ></questionaire-sidebar>
         <div class="questionaire-home-page">
           <questionaire-home-header
@@ -307,13 +328,15 @@ export default class QuestionaireHome extends WebComponent {
           ></questionaire-home-header>
           <main class="questionaire-home-main">
             <div class="questionaire-home-content">
-            ${!showingShared && !showingMyQuizzes ? html`
+            ${this.area === 'learning' && !showingShared && !showingMyQuizzes ? html`
               <questionaire-home-access-actions
                 .sharedCount=${this.sharedItemsToAddCount}
                 .addingShared=${this.addingShared}
               ></questionaire-home-access-actions>
             ` : nothing}
-            ${showingResults ? html`<questionaire-results-page .user=${this.resultsUser} .store=${this.store}></questionaire-results-page>` : showingTracker ? html`<study-planner .user=${this.resultsUser} .store=${this.store}></study-planner>` : showingMyQuizzes ? html`
+            ${showingContentHome ? html`<questionaire-content-studio-home
+              @questionaire-content-studio-create-questionnaire=${() => { this.activeNav = 'questionnaires' }}
+            ></questionaire-content-studio-home>` : showingResults ? html`<questionaire-results-page .user=${this.resultsUser} .store=${this.store}></questionaire-results-page>` : showingTracker ? html`<study-planner .user=${this.resultsUser} .store=${this.store}></study-planner>` : showingMyQuizzes ? html`
               <questionaire-my-quizzes
                 .entries=${this.quizzesToTake}
                 .publishedEntries=${this.publishedEntries}

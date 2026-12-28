@@ -1,10 +1,11 @@
-import { html, nothing } from 'lit'
+import { html, nothing, type TemplateResult } from 'lit'
 import { property } from 'lit/decorators.js'
 import { customElement, WebComponent } from 'solid-ui'
 import brandIcon from '../../../assets/questionnaire-home/brand.svg'
+import type { QuestionaireSidebarItemSelection } from './QuestionaireSidebarItem'
 
 import 'solid-ui/components/menu'
-import 'solid-ui/components/menu-item'
+import './QuestionaireSidebarItem'
 import '~icons/lucide/house'
 import '~icons/lucide/menu'
 import '~icons/lucide/users'
@@ -16,15 +17,16 @@ import '~icons/lucide/list-checks'
 import '~icons/lucide/flame'
 
 export type QuestionaireSidebarNav = 'home' | 'friends' | 'inbox' | 'quizzes' | 'study-cards' | 'questionnaires' | 'surveys' | 'results' | 'tracker'
-export type QuestionaireSidebarSelection = {
-  nav: QuestionaireSidebarNav | 'english'
-  activity?: 'paragraph' | 'essay'
-}
+export type QuestionaireSidebarArea = 'learning' | 'content'
+export type QuestionaireSidebarSelection = QuestionaireSidebarItemSelection
 
 @customElement('questionaire-sidebar')
 export default class QuestionaireSidebar extends WebComponent {
   @property({ attribute: false })
   accessor activeNav: QuestionaireSidebarNav = 'home'
+
+  @property({ type: String })
+  accessor area: QuestionaireSidebarArea = 'learning'
 
   @property({ type: Boolean })
   accessor showingShared = false
@@ -42,125 +44,116 @@ export default class QuestionaireSidebar extends WebComponent {
     return this
   }
 
-  private select (selection: QuestionaireSidebarSelection): void {
-    this.dispatchEvent(new CustomEvent<QuestionaireSidebarSelection>('questionaire-sidebar-select', {
+  private selectArea (area: QuestionaireSidebarArea): void {
+    this.dispatchEvent(new CustomEvent<QuestionaireSidebarArea>('questionaire-sidebar-area-select', {
       bubbles: true,
       composed: true,
-      detail: selection
+      detail: area
     }))
   }
 
-  render () {
-    const selectHome = () => this.select({ nav: 'home' })
-    const selectFriends = () => this.select({ nav: 'friends' })
-    const selectInbox = () => this.select({ nav: 'inbox' })
-    const selectQuizzes = () => this.select({ nav: 'quizzes' })
-    const selectStudyCards = () => this.select({ nav: 'study-cards' })
-    const selectQuestionnaires = () => this.select({ nav: 'questionnaires' })
-    const selectSurveys = () => this.select({ nav: 'surveys' })
-    const selectResults = () => this.select({ nav: 'results' })
-    const selectTracker = () => this.select({ nav: 'tracker' })
-    const selectEnglish = (activity: 'paragraph' | 'essay') => this.select({ nav: 'english', activity })
+  private renderItem (nav: QuestionaireSidebarNav | 'english', label: string, icon: TemplateResult, options: {
+    activity?: 'paragraph' | 'essay'
+    subitem?: boolean
+    count?: number
+    badge?: number
+  } = {}) {
+    return html`
+      <questionaire-sidebar-item
+        .nav=${nav}
+        .label=${label}
+        .icon=${icon}
+        .activity=${options.activity}
+        .active=${this.activeNav === nav}
+        .subitem=${options.subitem ?? false}
+        .count=${options.count ?? 0}
+        .badge=${options.badge ?? 0}
+      ></questionaire-sidebar-item>
+    `
+  }
 
+  private renderMobileItem (nav: QuestionaireSidebarNav | 'english', label: string, icon: TemplateResult, options: {
+    activity?: 'paragraph' | 'essay'
+  } = {}) {
+    return html`
+      <questionaire-sidebar-item
+        .nav=${nav}
+        .label=${label}
+        .icon=${icon}
+        .activity=${options.activity}
+        .active=${this.activeNav === nav}
+        mobile
+      ></questionaire-sidebar-item>
+    `
+  }
+
+  private renderNavigation (mobile = false) {
+    const render = (nav: QuestionaireSidebarNav | 'english', label: string, icon: TemplateResult, options: {
+      activity?: 'paragraph' | 'essay'
+      subitem?: boolean
+      count?: number
+      badge?: number
+    } = {}) => mobile
+      ? this.renderMobileItem(nav, label, icon, options)
+      : this.renderItem(nav, label, icon, options)
+
+    if (this.area === 'content') {
+      return html`
+        ${render('home', 'Home', html`<icon-lucide-house aria-hidden="true"></icon-lucide-house>`)}
+        ${render('questionnaires', 'Questionnaires', html`<icon-lucide-file-text aria-hidden="true"></icon-lucide-file-text>`)}
+        ${render('surveys', 'Surveys', html`<icon-lucide-list-checks aria-hidden="true"></icon-lucide-list-checks>`)}
+      `
+    }
+
+    return html`
+      ${render('home', 'Home', html`<icon-lucide-house aria-hidden="true"></icon-lucide-house>`)}
+      ${render('friends', 'Friends', html`<icon-lucide-users aria-hidden="true"></icon-lucide-users>`, { count: this.friendCount })}
+      ${render('inbox', 'Inbox', html`<icon-lucide-inbox aria-hidden="true"></icon-lucide-inbox>`, { badge: this.unreadCount })}
+      ${render('quizzes', 'My quizzes', html`<icon-lucide-folder aria-hidden="true"></icon-lucide-folder>`)}
+      ${render('study-cards', 'My study cards', html`<icon-lucide-file-text aria-hidden="true"></icon-lucide-file-text>`)}
+      ${render('results', 'Review results', html`<icon-lucide-list-checks aria-hidden="true"></icon-lucide-list-checks>`)}
+      ${render('tracker', 'Study Planner', html`<icon-lucide-list-checks aria-hidden="true"></icon-lucide-list-checks>`)}
+      <div class="questionaire-home-sidebar-group">
+        <div class="questionaire-home-sidebar-group-title"><span>English</span></div>
+        ${render('english', 'Paragraph Practice', html`<icon-lucide-square-pen aria-hidden="true"></icon-lucide-square-pen>`, { activity: 'paragraph', subitem: true })}
+        ${render('english', 'Essay Practice', html`<icon-lucide-file-text aria-hidden="true"></icon-lucide-file-text>`, { activity: 'essay', subitem: true })}
+      </div>
+    `
+  }
+
+  render () {
+    const areaLabel = this.area === 'content' ? 'Content Studio' : 'My Learning'
     return html`
       <aside class="questionaire-home-sidebar">
         <div class="questionaire-home-sidebar-brand">
           <div class="questionaire-home-brand-icon"><img src=${brandIcon} alt="" aria-hidden="true"></div>
           <solid-ui-menu class="questionaire-home-mobile-menu" placement="bottom-start" distance="6">
             <button type="button" slot="trigger" class="questionaire-home-mobile-menu-trigger"
-              aria-label="Open questionnaire navigation">
+              aria-label="Open ${areaLabel} navigation">
               <icon-lucide-menu aria-hidden="true"></icon-lucide-menu>
             </button>
-            <solid-ui-menu-item ?selected=${this.activeNav === 'home'} @solid-ui-select=${selectHome}>
-              <icon-lucide-house slot="left-icon" aria-hidden="true"></icon-lucide-house>Home
-            </solid-ui-menu-item>
-            <solid-ui-menu-item ?selected=${this.activeNav === 'quizzes'} @solid-ui-select=${selectQuizzes}>
-              <icon-lucide-folder slot="left-icon" aria-hidden="true"></icon-lucide-folder>My quizzes
-            </solid-ui-menu-item>
-            <solid-ui-menu-item ?selected=${this.activeNav === 'study-cards'} @solid-ui-select=${selectStudyCards}>
-              <icon-lucide-file-text slot="left-icon" aria-hidden="true"></icon-lucide-file-text>My study cards
-            </solid-ui-menu-item>
-            <solid-ui-menu-item ?selected=${this.activeNav === 'surveys'} @solid-ui-select=${selectSurveys}>
-              <icon-lucide-file-text slot="left-icon" aria-hidden="true"></icon-lucide-file-text>My surveys
-            </solid-ui-menu-item>
-            <solid-ui-menu-item ?selected=${this.activeNav === 'results'} @solid-ui-select=${selectResults}>
-              <icon-lucide-list-checks slot="left-icon" aria-hidden="true"></icon-lucide-list-checks>Review results
-            </solid-ui-menu-item>
-            <solid-ui-menu-item ?selected=${this.activeNav === 'tracker'} @solid-ui-select=${selectTracker}>
-              <icon-lucide-list-checks slot="left-icon" aria-hidden="true"></icon-lucide-list-checks>Study Planner
-            </solid-ui-menu-item>
-            <solid-ui-menu-item ?selected=${this.activeNav === 'questionnaires'} @solid-ui-select=${selectQuestionnaires}>
-              <icon-lucide-file-text slot="left-icon" aria-hidden="true"></icon-lucide-file-text>My questionnaires
-            </solid-ui-menu-item>
-            <solid-ui-menu-item @solid-ui-select=${() => selectEnglish('paragraph')}>
-              <icon-lucide-square-pen slot="left-icon" aria-hidden="true"></icon-lucide-square-pen>Paragraph Practice
-            </solid-ui-menu-item>
-            <solid-ui-menu-item @solid-ui-select=${() => selectEnglish('essay')}>
-              <icon-lucide-file-text slot="left-icon" aria-hidden="true"></icon-lucide-file-text>Essay Practice
-            </solid-ui-menu-item>
+            ${this.renderNavigation(true)}
           </solid-ui-menu>
           <span>Solid Learn</span>
         </div>
-        <nav class="questionaire-home-sidebar-nav" aria-label="Questionnaire navigation">
-          <button class="questionaire-home-sidebar-item ${this.activeNav === 'home' ? 'questionaire-home-sidebar-item--active' : ''}" type="button"
-            @click=${selectHome}>
-            <icon-lucide-house aria-hidden="true"></icon-lucide-house> Home
-          </button>
-          <button class="questionaire-home-sidebar-item ${this.activeNav === 'friends' ? 'questionaire-home-sidebar-item--active' : ''}" type="button"
-            @click=${selectFriends}>
-            <icon-lucide-users aria-hidden="true"></icon-lucide-users> Friends
-            ${this.friendCount ? html`<b class="questionaire-home-sidebar-count">${this.friendCount}</b>` : nothing}
-          </button>
-          <button class="questionaire-home-sidebar-item ${this.showingShared || this.activeNav === 'inbox' ? 'questionaire-home-sidebar-item--active' : ''}"
-            type="button" @click=${selectInbox}>
-            <icon-lucide-inbox aria-hidden="true"></icon-lucide-inbox> Inbox
-            ${this.unreadCount ? html`<b class="questionaire-home-sidebar-badge">${this.unreadCount}</b>` : nothing}
-          </button>
-          <button class="questionaire-home-sidebar-item ${this.activeNav === 'quizzes' ? 'questionaire-home-sidebar-item--active' : ''}" type="button"
-            @click=${selectQuizzes}>
-            <icon-lucide-folder aria-hidden="true"></icon-lucide-folder> My quizzes
-          </button>
-          <button class="questionaire-home-sidebar-item ${this.activeNav === 'study-cards' ? 'questionaire-home-sidebar-item--active' : ''}" type="button"
-            @click=${selectStudyCards}>
-            <icon-lucide-file-text aria-hidden="true"></icon-lucide-file-text> My study cards
-          </button>
-          <button class="questionaire-home-sidebar-item ${this.activeNav === 'surveys' ? 'questionaire-home-sidebar-item--active' : ''}" type="button"
-            @click=${selectSurveys}>
-            <icon-lucide-file-text aria-hidden="true"></icon-lucide-file-text> My surveys
-          </button>
-          <button class="questionaire-home-sidebar-item ${this.activeNav === 'results' ? 'questionaire-home-sidebar-item--active' : ''}" type="button"
-            @click=${selectResults}>
-            <icon-lucide-list-checks aria-hidden="true"></icon-lucide-list-checks> Review results
-          </button>
-          <button class="questionaire-home-sidebar-item ${this.activeNav === 'tracker' ? 'questionaire-home-sidebar-item--active' : ''}" type="button"
-            @click=${selectTracker}>
-            <icon-lucide-list-checks aria-hidden="true"></icon-lucide-list-checks> Study Planner
-          </button>
-          <button class="questionaire-home-sidebar-item ${this.activeNav === 'questionnaires' ? 'questionaire-home-sidebar-item--active' : ''}" type="button"
-            @click=${selectQuestionnaires}>
-            <icon-lucide-file-text aria-hidden="true"></icon-lucide-file-text> My questionnaires
-          </button>
-          <div class="questionaire-home-sidebar-group">
-            <div class="questionaire-home-sidebar-group-title">
-              <span>English</span>
-            </div>
-            <button class="questionaire-home-sidebar-item questionaire-home-sidebar-subitem" type="button"
-              @click=${() => selectEnglish('paragraph')}>
-              <icon-lucide-square-pen aria-hidden="true"></icon-lucide-square-pen> Paragraph Practice
-            </button>
-            <button class="questionaire-home-sidebar-item questionaire-home-sidebar-subitem" type="button"
-              @click=${() => selectEnglish('essay')}>
-              <icon-lucide-file-text aria-hidden="true"></icon-lucide-file-text> Essay Practice
-            </button>
-          </div>
-        </nav>
-        <div class="questionaire-home-streak">
-          <span aria-hidden="true"><icon-lucide-flame></icon-lucide-flame></span>
-          <div>
-            <strong>${this.currentStreak ? `${this.currentStreak} day streak` : 'Start your streak'}</strong>
-            <small>${this.currentStreak ? 'Keep it going today' : 'Study today to begin'}</small>
-          </div>
+        <div class="questionaire-home-area-switcher" role="group" aria-label="Learning area">
+          <button type="button" class=${this.area === 'learning' ? 'questionaire-home-area-switcher__item--active' : ''}
+            @click=${() => this.selectArea('learning')}>My Learning</button>
+          <button type="button" class=${this.area === 'content' ? 'questionaire-home-area-switcher__item--active' : ''}
+            @click=${() => this.selectArea('content')}>Content Studio</button>
         </div>
+        <nav class="questionaire-home-sidebar-nav" aria-label="${areaLabel} navigation">
+          ${this.renderNavigation()}
+        </nav>
+        ${this.area === 'learning' ? html`
+          <div class="questionaire-home-streak">
+            <span aria-hidden="true"><icon-lucide-flame></icon-lucide-flame></span>
+            <div>
+              <strong>${this.currentStreak ? `${this.currentStreak} day streak` : 'Start your streak'}</strong>
+              <small>${this.currentStreak ? 'Keep it going today' : 'Study today to begin'}</small>
+            </div>
+          </div>
+        ` : nothing}
       </aside>
     `
   }

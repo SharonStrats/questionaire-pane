@@ -200,6 +200,45 @@ export default class QuestionairePaneTakeQuestionTextResponse extends WebCompone
     }))
   }
 
+  private renderBlankInput (index: number, responseKind: string | undefined, formattedAnswers: boolean) {
+    if (responseKind === 'long-text') {
+      return html`
+        <textarea
+          class="questionaire-pane-take-question-text-response-extended-blank"
+          aria-label=${`Explanation ${index + 1}`}
+          placeholder="Explain your answer..."
+          .value=${this.draftBlankAnswers[index] ?? ''}
+          @input=${(event: Event) => this.syncBlankAnswer(index, (event.currentTarget as HTMLTextAreaElement).value)}
+          @blur=${() => { void this.checkLongAnswers() }}
+        ></textarea>
+      `
+    }
+    if (formattedAnswers) {
+      return html`
+        <span class="questionaire-pane-take-question-text-response-formatted-blank">
+          <questionaire-pane-formatted-text-editor
+            class="questionaire-pane-take-question-text-response-blank-editor"
+            role="textbox"
+            aria-label=${`Blank ${index + 1}`}
+            .value=${this.draftBlankAnswers[index] ?? ''}
+            @questionaire-formatted-text-input=${(event: CustomEvent<{ value: string }>) => this.syncBlankAnswer(index, event.detail.value)}
+          ></questionaire-pane-formatted-text-editor>
+          <questionaire-pane-formatting-toolbar></questionaire-pane-formatting-toolbar>
+        </span>
+      `
+    }
+
+    return html`
+      <input
+        class="questionaire-pane-take-question-text-response-blank"
+        type="text"
+        aria-label=${`Blank ${index + 1}`}
+        .value=${this.draftBlankAnswers[index] ?? ''}
+        @input=${(event: Event) => this.syncBlankAnswer(index, (event.currentTarget as HTMLInputElement).value)}
+      />
+    `
+  }
+
   private renderFillInTheBlank (text: string) {
     const parts = text.split(/(\[_{2,}\]|_{3,})/)
     let blankIndex = 0
@@ -211,49 +250,23 @@ export default class QuestionairePaneTakeQuestionTextResponse extends WebCompone
       html`${line}${index < lines.length - 1 ? html`<br>` : nothing}`
     )
 
-    return parts.map((part) => {
+    const renderedParts = parts.map((part) => {
       if (!/^(\[_{2,}\]|_{3,})$/.test(part)) {
         return renderText(part)
       }
 
       const index = blankIndex++
-      if (responseKinds[index] === 'long-text') {
-        return html`
-          <textarea
-            class="questionaire-pane-take-question-text-response-extended-blank"
-            aria-label=${`Explanation ${index + 1}`}
-            placeholder="Explain your answer..."
-            .value=${this.draftBlankAnswers[index] ?? ''}
-            @input=${(event: Event) => this.syncBlankAnswer(index, (event.currentTarget as HTMLTextAreaElement).value)}
-            @blur=${() => { void this.checkLongAnswers() }}
-          ></textarea>
-        `
-      }
-      if (formattedAnswers) {
-        return html`
-          <span class="questionaire-pane-take-question-text-response-formatted-blank">
-            <questionaire-pane-formatted-text-editor
-              class="questionaire-pane-take-question-text-response-blank-editor"
-              role="textbox"
-              aria-label=${`Blank ${index + 1}`}
-              .value=${this.draftBlankAnswers[index] ?? ''}
-              @questionaire-formatted-text-input=${(event: CustomEvent<{ value: string }>) => this.syncBlankAnswer(index, event.detail.value)}
-            ></questionaire-pane-formatted-text-editor>
-            <questionaire-pane-formatting-toolbar></questionaire-pane-formatting-toolbar>
-          </span>
-        `
-      }
-
-      return html`
-        <input
-          class="questionaire-pane-take-question-text-response-blank"
-          type="text"
-          aria-label=${`Blank ${index + 1}`}
-          .value=${this.draftBlankAnswers[index] ?? ''}
-          @input=${(event: Event) => this.syncBlankAnswer(index, (event.currentTarget as HTMLInputElement).value)}
-        />
-      `
+      return this.renderBlankInput(index, responseKinds[index], formattedAnswers)
     })
+
+    if (blankIndex === 0) {
+      return [
+        ...renderedParts,
+        this.renderBlankInput(0, responseKinds[0], formattedAnswers)
+      ]
+    }
+
+    return renderedParts
   }
 
   private async checkShortAnswer () {

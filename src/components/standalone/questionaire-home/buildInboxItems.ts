@@ -1,4 +1,5 @@
 import type { ChatInboxNotification } from '../../../service/chatNotifications'
+import type { StudyTaskAssignment } from '../../../service/studyTaskNotifications'
 import type {
   QuestionnaireAccessRequestNotification,
   SharedQuestionnaireEntry,
@@ -13,6 +14,7 @@ type BuildInboxItemsOptions = {
   entries: SharedQuestionnaireEntry[]
   sharedStudyDecks: SharedStudyDeckEntry[]
   accessRequestNotifications: QuestionnaireAccessRequestNotification[]
+  studyTaskNotifications?: StudyTaskAssignment[]
   dispatchAction: DispatchAction
 }
 
@@ -21,6 +23,7 @@ export function buildInboxItems ({
   entries,
   sharedStudyDecks,
   accessRequestNotifications,
+  studyTaskNotifications = [],
   dispatchAction
 }: BuildInboxItemsOptions): InboxItem[] {
   const items: InboxItem[] = [
@@ -99,6 +102,21 @@ export function buildInboxItems ({
       listAction: () => dispatchAction('questionaire-home-copy-webid', notification.requesterWebId),
       actionLabel: 'Copy WebID',
       actionIcon: 'clipboard-plus' as const
+    })),
+    ...studyTaskNotifications.map(notification => ({
+      key: `study-task:${notification.notificationId}`,
+      kind: 'study-task' as const,
+      created: notification.created,
+      title: notification.title,
+      detail: notification.subject ? `${notification.subject} · Due ${notification.date}` : `Due ${notification.date}`,
+      description: 'Study task assignment',
+      notificationUri: notification.uri,
+      read: notification.read,
+      studyTask: notification,
+      action: () => dispatchAction('questionaire-home-accept-study-task', notification),
+      listAction: () => dispatchAction('questionaire-home-accept-study-task', notification),
+      actionLabel: 'Add to Study Planner',
+      actionIcon: 'list-plus' as const
     }))
   ]
   items.sort((left, right) => {

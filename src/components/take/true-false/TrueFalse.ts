@@ -81,14 +81,16 @@ export default class QuestionairePaneTakeQuestionTrueFalse extends WebComponent 
             type="button"
             @click=${() => this.syncAnswer('true')}
           >
-            True
+            <span class="questionaire-pane-take-question-true-false-option-icon" aria-hidden="true">✓</span>
+            <span class="questionaire-pane-take-question-true-false-option-label">True</span>
           </button>
           <button
             class="questionaire-pane-take-question-true-false-option ${selected === 'false' ? 'questionaire-pane-take-question-true-false-option--selected' : ''}"
             type="button"
             @click=${() => this.syncAnswer('false')}
           >
-            False
+            <span class="questionaire-pane-take-question-true-false-option-icon questionaire-pane-take-question-true-false-option-icon--false" aria-hidden="true">×</span>
+            <span class="questionaire-pane-take-question-true-false-option-label">False</span>
           </button>
         </div>
       </section>

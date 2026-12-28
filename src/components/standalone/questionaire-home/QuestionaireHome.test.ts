@@ -250,8 +250,17 @@ describe('questionnaire home quiz list', () => {
     document.body.append(element)
     await element.updateComplete
 
-    const surveyNav = Array.from(element.shadowRoot!.querySelectorAll<HTMLButtonElement>('.questionaire-home-sidebar-item'))
-      .find(button => button.textContent?.includes('My surveys'))
+    const sidebar = element.shadowRoot!.querySelector('questionaire-sidebar')!
+    sidebar.dispatchEvent(new CustomEvent('questionaire-sidebar-area-select', {
+      bubbles: true,
+      composed: true,
+      detail: 'content'
+    }))
+    await element.updateComplete
+    await (sidebar as LitTestElement).updateComplete
+
+    const surveyNav = Array.from(sidebar.querySelectorAll<HTMLButtonElement>('.questionaire-home-sidebar-item'))
+      .find(button => button.textContent?.includes('Surveys'))
     expect(surveyNav).toBeDefined()
 
     let createFormat: string | undefined
@@ -279,8 +288,17 @@ describe('questionnaire home quiz list', () => {
     document.body.append(element)
     await element.updateComplete
 
-    const questionnairesNav = Array.from(element.shadowRoot!.querySelectorAll<HTMLButtonElement>('.questionaire-home-sidebar-item'))
-      .find(button => button.textContent?.includes('My questionnaires'))
+    const sidebar = element.shadowRoot!.querySelector('questionaire-sidebar')!
+    sidebar.dispatchEvent(new CustomEvent('questionaire-sidebar-area-select', {
+      bubbles: true,
+      composed: true,
+      detail: 'content'
+    }))
+    await element.updateComplete
+    await (sidebar as LitTestElement).updateComplete
+
+    const questionnairesNav = Array.from(sidebar.querySelectorAll<HTMLButtonElement>('.questionaire-home-sidebar-item'))
+      .find(button => button.textContent?.includes('Questionnaires'))
     questionnairesNav!.click()
     await renderedHomeSection(element, 'questionaire-my-questionnaires')
 

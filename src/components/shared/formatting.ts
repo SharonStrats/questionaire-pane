@@ -7,6 +7,12 @@ const markers: Record<TextFormat, [string, string]> = {
   superscript: ['[[sup:', ']]']
 }
 
+function renderTextWithLineBreaks (value: string): TemplateResult[] {
+  return value.split('\n').map((line, index) => (
+    index === 0 ? html`${line}` : html`<br>${line}`
+  ))
+}
+
 export function applyTextFormat (value: string, start: number, end: number, format: TextFormat) {
   if (start === end) return { value, start, end }
   const [open, close] = markers[format]
@@ -32,11 +38,11 @@ export function renderFormattedText (value: string): TemplateResult[] {
   let cursor = 0
   for (const match of value.matchAll(pattern)) {
     const index = match.index ?? 0
-    if (index > cursor) result.push(html`${value.slice(cursor, index)}`)
+    if (index > cursor) result.push(...renderTextWithLineBreaks(value.slice(cursor, index)))
     const content = match[2] ?? ''
     result.push(match[1] === 'sub' ? html`<sub>${content}</sub>` : html`<sup>${content}</sup>`)
     cursor = index + match[0].length
   }
-  if (cursor < value.length) result.push(html`${value.slice(cursor)}`)
+  if (cursor < value.length) result.push(...renderTextWithLineBreaks(value.slice(cursor)))
   return result
 }

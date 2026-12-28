@@ -107,6 +107,8 @@ export default class QuestionaireInboxDetail extends WebComponent {
       ? 'Add to My quizzes'
       : item.deck && !item.deck.stored && !item.unavailableReason
         ? 'Store for me'
+        : item.kind === 'study-task' && !item.unavailableReason
+          ? 'Add to Study Planner'
         : item.unavailableReason
           ? 'Unavailable'
           : item.kind === 'message' ? 'Open chat' : 'Open study cards'
@@ -114,6 +116,8 @@ export default class QuestionaireInboxDetail extends WebComponent {
       ? item.listAction
       : item.deck && !item.deck.stored && !item.unavailableReason
         ? item.listAction
+        : item.kind === 'study-task' && !item.unavailableReason
+          ? item.listAction
         : item.action
 
     return html`
@@ -133,6 +137,8 @@ export default class QuestionaireInboxDetail extends WebComponent {
       : item.kind === 'message' ? item.title : item.detail
     const description = item.unavailableReason ?? (item.kind === 'message'
       ? 'Open the chat to reply and continue the conversation.'
+      : item.kind === 'study-task'
+        ? 'Add this assignment to your own Study Planner. The sender cannot write to your Pod.'
       : item.kind === 'access-request'
         ? `${this.personName} would like viewer access to this quiz collection.`
         : item.kind === 'quiz'
@@ -152,7 +158,12 @@ export default class QuestionaireInboxDetail extends WebComponent {
             <span>${this.personName} requests viewer access to this quiz collection.</span>
           </div>
         `
-        : html`<blockquote>${summary}</blockquote>`}
+        : item.kind === 'study-task'
+          ? html`
+            <blockquote>${item.title}</blockquote>
+            <p>${item.detail}</p>
+          `
+          : html`<blockquote>${summary}</blockquote>`}
       <p>${description}</p>
       <div class="detail-actions detail-actions--request">
         ${this.renderPrimaryAction(item)}

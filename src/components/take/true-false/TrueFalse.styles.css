@@ -31,33 +31,66 @@
 }
 
 .questionaire-pane-take-question-true-false-options {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 12px;
 }
 
 .questionaire-pane-take-question-true-false-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(100%, 260px);
   min-height: 56px;
-  padding: 0 18px;
+  padding: 8px 12px;
   border: 1px solid var(--solid-ui-color-gray-200, #e2e5ea);
   border-radius: 14px;
   background: white;
   color: var(--solid-ui-color-gray-700, #334155);
   font-size: 15px;
   font-weight: 600;
+  text-align: left;
   cursor: pointer;
 }
 
+.questionaire-pane-take-question-true-false-option:hover {
+  border-color: var(--solid-ui-color-lavender-400, #c4b5fd);
+}
+
+.questionaire-pane-take-question-true-false-option-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: var(--solid-ui-color-lavender-50, #f5f3ff);
+  color: var(--solid-ui-color-primary, #5b3fc4);
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.questionaire-pane-take-question-true-false-option-icon--false {
+  background: var(--solid-ui-color-blue-50, #eff6ff);
+  color: var(--solid-ui-color-blue-700, #1d4ed8);
+}
+
+.questionaire-pane-take-question-true-false-option-label {
+  flex: 1;
+}
+
 .questionaire-pane-take-question-true-false-option--selected {
-  border-color: #60a5fa;
+  border-color: var(--solid-ui-color-primary, #7c3aed);
   background: #eff6ff;
   color: #1d4ed8;
 }
 
 @media (max-width: 620px) {
-  .questionaire-pane-take-question-true-false-option { min-height: 48px; padding: 0 14px; }
-}
-
-@media (max-width: 360px) {
-  .questionaire-pane-take-question-true-false-options { grid-template-columns: 1fr; }
+  .questionaire-pane-take-question-true-false-option {
+    width: 100%;
+    min-height: 48px;
+    padding: 6px 10px;
+  }
 }

@@ -52,7 +52,8 @@ describe('Study Planner', () => {
     await new Promise(resolve => setTimeout(resolve, 0))
     await tracker.updateComplete
 
-    const daily = tracker.shadowRoot!.querySelector('study-planner-daily-plan')!.shadowRoot!
+    const dailyElement = tracker.shadowRoot!.querySelector('study-planner-daily-plan')!
+    const daily = dailyElement.shadowRoot!
     const input = daily.querySelector<HTMLInputElement>('#study-planner-task')!
     input.value = 'Review vocabulary'
     input.dispatchEvent(new Event('input', { bubbles: true }))
@@ -127,9 +128,12 @@ describe('Study Planner', () => {
       const number = day.querySelector('strong')?.textContent
       return number
     })
-    days[0]!.click()
-    days[4]!.click()
+    days[1]!.click()
     await tracker.updateComplete
+    const updatedDays = tracker.shadowRoot!.querySelector('study-planner-week')!.shadowRoot!.querySelectorAll<HTMLButtonElement>('.day')
+    updatedDays[4]!.click()
+    await tracker.updateComplete
+    await tracker.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<void> }>('study-planner-daily-plan')!.updateComplete
 
     const selectedCards = tracker.shadowRoot!.querySelector('study-planner-daily-plan')!.shadowRoot!.querySelectorAll<HTMLElement>('.selected-day-card')
     expect(selectedCards).toHaveLength(3)
@@ -147,7 +151,8 @@ describe('Study Planner', () => {
     await tracker.updateComplete
     await new Promise(resolve => setTimeout(resolve, 0))
     await tracker.updateComplete
-    const daily = tracker.shadowRoot!.querySelector('study-planner-daily-plan')!.shadowRoot!
+    const dailyElement = tracker.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<void> }>('study-planner-daily-plan')!
+    const daily = dailyElement.shadowRoot!
     const input = daily.querySelector<HTMLInputElement>('#study-planner-task')!
     input.value = 'Read'
     input.dispatchEvent(new Event('input', { bubbles: true }))
@@ -158,6 +163,7 @@ describe('Study Planner', () => {
     date.value = dateForOffset(1)
     date.dispatchEvent(new Event('change', { bubbles: true }))
     await tracker.updateComplete
+    await dailyElement.updateComplete
 
     expect(daily.textContent).toContain('Add your first study task for this day.')
     expect(daily.querySelector('#study-planner-list-heading')?.textContent).toBe('Tomorrow’s list')
@@ -165,6 +171,7 @@ describe('Study Planner', () => {
     date.value = dateForOffset(-1)
     date.dispatchEvent(new Event('change', { bubbles: true }))
     await tracker.updateComplete
+    await dailyElement.updateComplete
     expect(daily.querySelector('#study-planner-list-heading')?.textContent).toBe('Yesterday’s list')
   })
 

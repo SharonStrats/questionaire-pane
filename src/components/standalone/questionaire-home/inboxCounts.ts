@@ -1,4 +1,5 @@
 import type { ChatInboxNotification } from '../../../service/chatNotifications'
+import type { StudyTaskAssignment } from '../../../service/studyTaskNotifications'
 import type {
   QuestionnaireAccessRequestNotification,
   SharedQuestionnaireEntry,
@@ -10,6 +11,7 @@ export type InboxCountSources = {
   sharedEntries: SharedQuestionnaireEntry[]
   sharedStudyDecks: SharedStudyDeckEntry[]
   accessRequestNotifications: QuestionnaireAccessRequestNotification[]
+  studyTaskNotifications?: StudyTaskAssignment[]
 }
 
 export type InboxCounts = {
@@ -22,6 +24,7 @@ export function getInboxCounts ({
   sharedEntries,
   sharedStudyDecks,
   accessRequestNotifications
+  , studyTaskNotifications = []
 }: InboxCountSources): InboxCounts {
   return {
     messageTotal: chatInboxNotifications.length,
@@ -30,5 +33,6 @@ export function getInboxCounts ({
       sharedEntries.filter(entry => entry.notification && !entry.stored && !entry.read).length +
       sharedStudyDecks.filter(entry => !entry.stored && !entry.read).length +
       accessRequestNotifications.filter(notification => !notification.read).length
+      + studyTaskNotifications.filter(notification => !notification.read).length
   }
 }

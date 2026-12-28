@@ -220,6 +220,12 @@
   margin-top: 10px;
 }
 
+.english-paragraph-history-button icon-lucide-calendar-plus {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+}
+
 .english-paragraph-editor {
   display: flex;
   flex-direction: column;

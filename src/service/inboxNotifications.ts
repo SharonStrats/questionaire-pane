@@ -9,7 +9,8 @@ const supportedNotificationTypes = [
   quiz('QuestionnaireShare'),
   quiz('StudyDeckShare'),
   quiz('ChatNotification'),
-  quiz('QuestionnaireAccessRequest')
+  quiz('QuestionnaireAccessRequest'),
+  quiz('StudyTaskAssignment')
 ]
 
 export function createNotificationId (): string {
