@@ -74,16 +74,6 @@ export default class QuestionaireHomeOverview extends WebComponent {
         .liveGameEndpoint=${this.liveGameEndpoint}
       ></questionaire-take-section>
       <questionaire-study-cards-section .decks=${this.studyDecks}></questionaire-study-cards-section>
-      <questionaire-take-section
-        .entries=${this.surveysToTake}
-        .publishedEntries=${this.publishedEntries.filter(entry => entry.kind === 'survey')}
-        .quizAverages=${this.quizAverages}
-        sectionTitle="Surveys to take"
-        sectionDescription="Published surveys ready to start"
-        emptyTitle="No surveys are ready yet"
-        emptyDescription="Create a survey or ask someone to share one with you."
-        .showAll=${true}
-      ></questionaire-take-section>
     `
   }
 
@@ -95,6 +85,7 @@ export default class QuestionaireHomeOverview extends WebComponent {
           .workspaceReady=${this.workspaceReady}
           .showEmpty=${this.showEmpty}
           .pokemonProgress=${this.pokemonProgress}
+          .showCreateQuestionnaire=${false}
         ></questionaire-learning-space-header>
         ${this.status && (!this.showEmpty || this.statusKind === 'error')
           ? html`<p class="questionaire-home-status questionaire-home-status--${this.statusKind}">${this.status}</p>`

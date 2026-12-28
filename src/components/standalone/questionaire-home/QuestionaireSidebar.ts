@@ -16,7 +16,7 @@ import '~icons/lucide/file-text'
 import '~icons/lucide/list-checks'
 import '~icons/lucide/flame'
 
-export type QuestionaireSidebarNav = 'home' | 'friends' | 'inbox' | 'quizzes' | 'study-cards' | 'questionnaires' | 'surveys' | 'results' | 'tracker'
+export type QuestionaireSidebarNav = 'home' | 'friends' | 'contacts' | 'inbox' | 'quizzes' | 'study-cards' | 'questionnaires' | 'surveys' | 'results' | 'tracker'
 export type QuestionaireSidebarArea = 'learning' | 'content'
 export type QuestionaireSidebarSelection = QuestionaireSidebarItemSelection
 
@@ -93,7 +93,7 @@ export default class QuestionaireSidebar extends WebComponent {
       return html`
         ${render('home', 'Home', html`<icon-lucide-house aria-hidden="true"></icon-lucide-house>`)}
         ${render('questionnaires', 'Questionnaires', html`<icon-lucide-file-text aria-hidden="true"></icon-lucide-file-text>`)}
-        ${render('surveys', 'Surveys', html`<icon-lucide-list-checks aria-hidden="true"></icon-lucide-list-checks>`)}
+        ${render('contacts', 'Contacts', html`<icon-lucide-users aria-hidden="true"></icon-lucide-users>`)}
       `
     }
 

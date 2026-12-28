@@ -26,6 +26,9 @@ export default class QuestionaireMyQuestionnaires extends WebComponent {
   @property({ type: Boolean })
   accessor loadingCreatedQuizzes = false
 
+  @property({ type: Boolean })
+  accessor showCreateQuestionnaire = true
+
   protected createRenderRoot (): HTMLElement {
     return this
   }
@@ -45,10 +48,12 @@ export default class QuestionaireMyQuestionnaires extends WebComponent {
           <span class="questionaire-home-kicker">Your learning space</span>
           <h1>My questionnaires</h1>
           <p>Questionnaires you create and manage, including quizzes and surveys.</p>
-          <solid-ui-button variant="primary" @click=${() => this.createQuestionnaire()}>
-            <icon-lucide-square-pen slot="left-icon" aria-hidden="true"></icon-lucide-square-pen>
-            Create Questionnaire
-          </solid-ui-button>
+          ${this.showCreateQuestionnaire ? html`
+            <solid-ui-button variant="primary" @click=${() => this.createQuestionnaire()}>
+              <icon-lucide-square-pen slot="left-icon" aria-hidden="true"></icon-lucide-square-pen>
+              Create Questionnaire
+            </solid-ui-button>
+          ` : nothing}
         </div>
         ${this.status ? html`<p class="questionaire-home-status questionaire-home-status--${this.statusKind}">${this.status}</p>` : nothing}
         ${this.entries.length

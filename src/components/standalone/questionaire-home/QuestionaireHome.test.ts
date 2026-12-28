@@ -149,7 +149,7 @@ describe('questionnaire home quiz list', () => {
     expect(overview.textContent).not.toContain('questionnaires')
   })
 
-  it('places published surveys after study cards on Home', async () => {
+  it('does not show surveys in My Learning Home', async () => {
     const element = new QuestionaireHome()
     const survey = questionnaireEntry(0)
     element.entries = [entries(1)[0], survey]
@@ -157,13 +157,7 @@ describe('questionnaire home quiz list', () => {
     document.body.append(element)
     const overview = await renderedHomeSection(element)
 
-    const content = overview.querySelector('.questionaire-home-overview-content')!
-    const sections = Array.from(content.querySelectorAll(':scope > questionaire-take-section, :scope > questionaire-study-cards-section'))
-    const studyCardsIndex = sections.findIndex(section => section.matches('questionaire-study-cards-section'))
-    const surveysIndex = sections.findIndex(section => section.textContent?.includes('Surveys to take'))
-
-    expect(studyCardsIndex).toBeGreaterThanOrEqual(0)
-    expect(surveysIndex).toBeGreaterThan(studyCardsIndex)
+    expect(overview.textContent).not.toContain('Surveys to take')
   })
 
   it('includes stored shared quizzes with owned published quizzes', async () => {
@@ -253,7 +247,7 @@ describe('questionnaire home quiz list', () => {
     expect(element.shadowRoot!.querySelectorAll('.questionaire-home-take-card')).toHaveLength(2)
   })
 
-  it('separates surveys from quizzes and offers survey creation', async () => {
+  it('does not expose surveys in Content Studio yet', async () => {
     const element = new QuestionaireHome()
     element.entries = [...entries(1), questionnaireEntry(0)]
     element.publishedEntries = [questionnaireEntry(0)]
@@ -269,27 +263,8 @@ describe('questionnaire home quiz list', () => {
     await element.updateComplete
     await (sidebar as LitTestElement).updateComplete
 
-    const surveyNav = Array.from(sidebar.querySelectorAll<HTMLButtonElement>('.questionaire-home-sidebar-item'))
-      .find(button => button.textContent?.includes('Surveys'))
-    expect(surveyNav).toBeDefined()
-
-    let createFormat: string | undefined
-    element.addEventListener('questionaire-home-create', event => {
-      createFormat = (event as CustomEvent<{ format?: string }>).detail?.format
-    })
-    surveyNav!.click()
-    await renderedHomeSection(element, 'questionaire-my-surveys')
-
-    expect(element.shadowRoot!.textContent).toContain('My surveys')
-    expect(element.shadowRoot!.textContent).toContain('Questionnaire 1')
-    expect(element.shadowRoot!.textContent).not.toContain('Quiz 1')
-    expect(element.shadowRoot!.querySelector('.questionaire-home-take-section')).toBeTruthy()
-    const createButton = Array.from(element.shadowRoot!.querySelectorAll('solid-ui-button'))
-      .find(button => button.textContent?.includes('Create Survey')) as HTMLElement | undefined
-    expect(createButton).toBeDefined()
-
-    createButton!.click()
-    expect(createFormat).toBe('survey')
+    expect(Array.from(sidebar.querySelectorAll<HTMLButtonElement>('.questionaire-home-sidebar-item'))
+      .find(button => button.textContent?.includes('Surveys'))).toBeUndefined()
   })
 
   it('shows all editable questionnaires separately from surveys', async () => {

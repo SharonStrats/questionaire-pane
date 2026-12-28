@@ -8,6 +8,7 @@ import styles from './QuestionaireHome.styles.css'
 import './QuestionaireInboxDetail'
 import './QuestionaireInboxPage'
 import './QuestionaireFriendsPanel'
+import './QuestionaireContacts'
 import './QuestionaireSidebar'
 import './QuestionaireHomeAccessActions'
 import './QuestionaireHomeHeader'
@@ -145,7 +146,7 @@ export default class QuestionaireHome extends WebComponent {
   private accessor friendsOpen = false
 
   @state()
-  private accessor activeNav: 'home' | 'friends' | 'inbox' | 'quizzes' | 'study-cards' | 'questionnaires' | 'surveys' | 'results' | 'tracker' = 'home'
+  private accessor activeNav: 'home' | 'friends' | 'contacts' | 'inbox' | 'quizzes' | 'study-cards' | 'questionnaires' | 'surveys' | 'results' | 'tracker' = 'home'
 
   @state()
   private accessor area: QuestionaireSidebarArea = 'learning'
@@ -232,6 +233,8 @@ export default class QuestionaireHome extends WebComponent {
       this.activeNav = 'friends'
       this.friendsOpen = true
       this.dispatchAction('questionaire-home-open-friends')
+    } else if (nav === 'contacts') {
+      this.activeNav = 'contacts'
     } else if (nav === 'inbox') {
       this.activeNav = 'inbox'
       this.section = 'shared'
@@ -301,6 +304,7 @@ export default class QuestionaireHome extends WebComponent {
     const showingMyStudyCards = !showingShared && this.activeNav === 'study-cards'
     const showingMyQuestionnaires = !showingShared && this.activeNav === 'questionnaires'
     const showingMySurveys = !showingShared && this.activeNav === 'surveys'
+    const showingContacts = !showingShared && this.activeNav === 'contacts'
     const showingResults = !showingShared && this.activeNav === 'results'
     const showingTracker = !showingShared && this.activeNav === 'tracker'
     const showingContentHome = this.area === 'content' && !showingShared && this.activeNav === 'home'
@@ -344,6 +348,9 @@ export default class QuestionaireHome extends WebComponent {
               .loadingCreatedQuizzes=${this.loadingCreatedQuizzes}
               .status=${this.status}
               .statusKind=${this.statusKind}
+              .workspaceReady=${this.workspaceReady}
+              .workspaceCreated=${this.workspaceCreated}
+              .pokemonProgress=${this.pokemonProgress}
             ></questionaire-content-studio-home>` : showingResults ? html`<questionaire-results-page .user=${this.resultsUser} .store=${this.store}></questionaire-results-page>` : showingTracker ? html`<study-planner .user=${this.resultsUser} .store=${this.store}></study-planner>` : showingMyQuizzes ? html`
               <questionaire-my-quizzes
                 .entries=${this.quizzesToTake}
@@ -379,6 +386,11 @@ export default class QuestionaireHome extends WebComponent {
                 .status=${this.status}
                 .statusKind=${this.statusKind}
               ></questionaire-my-surveys>
+            ` : showingContacts ? html`
+              <questionaire-contacts
+                .store=${this.store}
+                .user=${this.resultsUser}
+              ></questionaire-contacts>
             ` : showingShared ? html`
               <questionaire-inbox-page
                 .items=${this.inboxItems}

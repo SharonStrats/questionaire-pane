@@ -16,6 +16,9 @@ export default class QuestionaireLearningSpaceHeader extends WebComponent {
   @property({ attribute: false })
   accessor pokemonProgress: PokemonProgress | undefined
 
+  @property({ type: Boolean })
+  accessor showCreateQuestionnaire = true
+
   protected createRenderRoot (): HTMLElement {
     return this
   }
@@ -40,11 +43,13 @@ export default class QuestionaireLearningSpaceHeader extends WebComponent {
             <icon-lucide-playing-cards-fan aria-hidden="true"></icon-lucide-playing-cards-fan>
             Generate study cards
           </button>
-          <button class="questionaire-home-button questionaire-home-button--primary" type="button"
-            @click=${() => this.dispatchAction('questionaire-home-create')}>
-            <img src=${plusIcon} alt="" aria-hidden="true">
-            Create questionnaire
-          </button>
+          ${this.showCreateQuestionnaire ? html`
+            <button class="questionaire-home-button questionaire-home-button--primary" type="button"
+              @click=${() => this.dispatchAction('questionaire-home-create')}>
+              <img src=${plusIcon} alt="" aria-hidden="true">
+              Create questionnaire
+            </button>
+          ` : nothing}
         </div>
         ${companion ? html`
           <button class="questionaire-home-pokemon" type="button"
