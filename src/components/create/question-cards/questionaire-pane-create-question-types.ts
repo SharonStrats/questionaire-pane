@@ -7,6 +7,7 @@ export type QuestionaireCreateQuestionTypeKey =
   | 'short-answer'
   | 'fill-in-the-blank'
   | 'match'
+  | 'classification'
   | 'ordering'
   | 'confidence'
   | 'diagram-drawing'
@@ -80,6 +81,15 @@ export const questionaireCreateQuestionTypes: QuestionaireCreateQuestionTypeDefi
     accentClass: 'question-type-card--orange',
     qtiInteraction: 'matchInteraction',
     availableIn: ['quiz']
+  },
+  {
+    key: 'classification',
+    label: 'Classification',
+    description: 'Classify statements using shared options',
+    questionTypeUri: quiz('ClassificationQuestion').value,
+    accentClass: 'question-type-card--orange',
+    qtiInteraction: 'choiceInteraction',
+    availableIn: ['quiz', 'learning-module']
   },
   {
     key: 'ordering',

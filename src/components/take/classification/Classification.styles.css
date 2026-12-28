@@ -1,0 +1,28 @@
+:host {
+  display: block;
+  .classification-take-list {
+    display: grid;
+    gap: 12px;
+  }
+  .classification-take-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(180px, 260px);
+    gap: 16px;
+    align-items: center;
+    padding: 14px;
+    border: 1px solid var(--solid-ui-color-gray-200, #e1e4eb);
+    border-radius: 10px;
+  }
+  select {
+    min-width: 0;
+    padding: 9px 10px;
+    border: 1px solid var(--solid-ui-color-gray-300, #c8cbd7);
+    border-radius: 8px;
+    font: inherit;
+  }
+  @media (max-width: 768px) {
+    .classification-take-row {
+      grid-template-columns: 1fr;
+    }
+  }
+}

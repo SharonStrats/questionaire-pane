@@ -27,7 +27,7 @@ export function readQuestionValue (
 export function readQuestionValues (
   store: LiveStore,
   question: NamedNode,
-  field: 'option' | 'correctOption' | 'answer' | 'gradingCriteria' | 'item' | 'leftItem' | 'rightItem'
+  field: 'option' | 'correctOption' | 'answer' | 'gradingCriteria' | 'item' | 'leftItem' | 'rightItem' | 'classificationOption'
 ) {
   const resolvedField = field === 'leftItem' ? 'sourceItem' : field === 'rightItem' ? 'targetItem' : field
   const predicate = questionairePredicates.question[resolvedField]

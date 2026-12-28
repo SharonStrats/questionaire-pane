@@ -11,6 +11,7 @@ import '../multiple-choice/MultipleChoice'
 import '../text-response/TextResponse'
 import '../ordering/Ordering'
 import '../match/Match'
+import '../classification/Classification'
 import '../rating/Rating'
 import '../true-false/TrueFalse'
 import '../diagram-drawing/DiagramDrawing'
@@ -105,6 +106,10 @@ export default class QuestionairePaneTakeQuestionDispatcher extends WebComponent
           .answer=${Array.isArray(this.answer) ? this.answer : null}
         ></questionaire-pane-take-question-match>
       `
+    }
+
+    if (typeDefinition?.key === 'classification') {
+      return html`<questionaire-pane-take-question-classification .question=${question} .answer=${Array.isArray(this.answer) ? this.answer : null}></questionaire-pane-take-question-classification>`
     }
 
     if (typeDefinition?.key === 'confidence') {

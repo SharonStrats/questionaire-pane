@@ -232,6 +232,18 @@ export function evaluateQuestionAnswer (
     const expectedPairSet = new Set(expectedPairs)
     const correctlyMatchedCount = actualPairs.filter(pair => expectedPairSet.has(pair)).length
     earnedPoints = expectedPairs.length > 0 ? availablePoints * Math.min(correctlyMatchedCount, expectedPairs.length) / expectedPairs.length : 0
+  } else if (questionTypeUri === questionairePredicates.question.questionType.classification.value) {
+    const statementResources = store.each(question, questionairePredicates.question.classificationStatement, undefined, question.doc())
+      .filter((resource): resource is NamedNode => resource.termType === 'NamedNode')
+      .sort((left, right) => Number(store.any(left, questionairePredicates.question.position, undefined, question.doc())?.value ?? 0) - Number(store.any(right, questionairePredicates.question.position, undefined, question.doc())?.value ?? 0))
+    const expectedClassifications = statementResources.map(resource =>
+      normalizeTextAnswer(store.any(resource, questionairePredicates.question.correctClassification, undefined, question.doc())?.value ?? ''))
+    const actualClassifications = normalizedAnswer.map(normalizeTextAnswer)
+    const correctlyClassifiedCount = expectedClassifications.filter((value, index) => value.length > 0 && value === actualClassifications[index]).length
+    correct = expectedClassifications.length > 0 && correctlyClassifiedCount === expectedClassifications.length
+    earnedPoints = expectedClassifications.length > 0
+      ? availablePoints * correctlyClassifiedCount / expectedClassifications.length
+      : 0
   } else {
     correct = false
   }

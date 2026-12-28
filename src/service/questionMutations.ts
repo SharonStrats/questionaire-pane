@@ -37,6 +37,7 @@ function questionTypeLabel (questionType: NamedNode) {
     ShortAnswerQuestion: 'Short answer',
     OrderingQuestion: 'Ordering',
     MatchQuestion: 'Match',
+    ClassificationQuestion: 'Classification',
     ConfidenceQuestion: 'Confidence'
   }
 
@@ -79,6 +80,8 @@ const quiz = (fragment: string) => {
       return questionairePredicates.question.questionType.ordering
     case 'MatchQuestion':
       return questionairePredicates.question.questionType.match
+    case 'ClassificationQuestion':
+      return questionairePredicates.question.questionType.classification
     case 'ConfidenceQuestion':
       return questionairePredicates.question.questionType.confidence
     case 'Quiz':
@@ -176,6 +179,7 @@ export interface QuestionaireMutationService {
   }): Promise<void>
   updateQuestionItems(options: { question: NamedNode, items: string[] }): Promise<void>
   updateQuestionMatchPairs(options: { question: NamedNode, leftItems: string[], rightItems: string[] }): Promise<void>
+  updateQuestionClassification(options: { question: NamedNode, options: string[], statements: Array<{ statement: string, classification: string }> }): Promise<void>
   deleteQuestionFromQuestionnaire(options: { baseUrl: string, question: NamedNode }): Promise<void>
 }
 
@@ -384,7 +388,7 @@ export function createQuestionaireMutations (store: LiveStore): QuestionaireMuta
     const doc = options.section.doc()
     const del = [
       ...store.statementsMatching(options.section, questionairePredicates.questionnaire.title, undefined, doc),
-      ...store.statementsMatching(options.section, questionairePredicates.questionnaire.information, undefined, doc)
+      ...store.statementsMatching(options.section, questionairePredicates.questionnaire.information, undefined, doc),
     ]
     const ins: Statement[] = []
     if (options.title.trim()) {
@@ -432,6 +436,9 @@ export function createQuestionaireMutations (store: LiveStore): QuestionaireMuta
 
     const questionTurtle = buildTurtleDocument(questionDoc, scratch => {
       scratch.add(question, ns.rdf('type'), schema('Question'), questionDoc)
+      if (questionType.value === questionairePredicates.question.questionType.classification.value) {
+        scratch.add(question, ns.rdf('type'), questionairePredicates.question.questionType.classification, questionDoc)
+      }
       scratch.add(question, questionairePredicates.question.title, literal(options.title), questionDoc)
       if (options.image?.trim()) {
         scratch.add(question, questionImage, sym(options.image.trim()), questionDoc)
@@ -504,6 +511,18 @@ export function createQuestionaireMutations (store: LiveStore): QuestionaireMuta
         scratch.add(pair, quizLeftItem, literal(leftItem), questionDoc)
         scratch.add(pair, quizRightItem, literal(rightItem), questionDoc)
         scratch.add(pair, itemPosition, literal(String(index + 1)), questionDoc)
+      })
+      ;(options.classificationOptions ?? []).forEach(option => {
+        scratch.add(question, questionairePredicates.question.classificationOption, literal(option.trim()), questionDoc)
+      })
+      ;(options.classificationStatements ?? []).forEach(({ statement, classification }, index) => {
+        if (!statement.trim() || !classification.trim()) return
+        const resource = sym(`${question.doc().uri}#classification-statement-${index + 1}`)
+        scratch.add(question, questionairePredicates.question.classificationStatement, resource, questionDoc)
+        scratch.add(resource, ns.rdf('type'), sym('https://sharonstrats.github.io/solidnext-vocab/vocab/quiz#ClassificationStatement'), questionDoc)
+        scratch.add(resource, questionairePredicates.question.statementText, literal(statement.trim()), questionDoc)
+        scratch.add(resource, questionairePredicates.question.correctClassification, literal(classification.trim()), questionDoc)
+        scratch.add(resource, itemPosition, literal(String(index + 1)), questionDoc)
       })
     })
 
@@ -1143,6 +1162,39 @@ export function createQuestionaireMutations (store: LiveStore): QuestionaireMuta
     })
   }
 
+  async function updateQuestionClassification (options: { question: NamedNode, options: string[], statements: Array<{ statement: string, classification: string }> }) {
+    const fetcher = store.fetcher
+    const updater = store.updater
+    if (!fetcher || !updater) throw new Error('Missing fetcher or updater on questionnaire store')
+    const questionDoc = options.question.doc()
+    await enqueueDocumentUpdate(questionDoc, async () => {
+      await fetcher.load(questionDoc)
+      const del = [
+        ...store.statementsMatching(options.question, questionairePredicates.question.classificationOption, undefined, questionDoc),
+        ...store.statementsMatching(options.question, questionairePredicates.question.classificationStatement, undefined, questionDoc)
+      ]
+      store.statementsMatching(options.question, questionairePredicates.question.classificationStatement, undefined, questionDoc).forEach(statement => {
+        if (statement.object.termType === 'NamedNode') {
+          del.push(...store.statementsMatching(statement.object, undefined, undefined, questionDoc))
+        }
+      })
+      const ins = [
+        ...options.options.map(value => st(options.question, questionairePredicates.question.classificationOption, literal(value.trim()), questionDoc)),
+        ...options.statements.flatMap(({ statement, classification }, index) => {
+          const resource = sym(`${options.question.doc().uri}#classification-statement-${index + 1}`)
+          return [
+            st(options.question, questionairePredicates.question.classificationStatement, resource, questionDoc),
+            st(resource, ns.rdf('type'), sym('https://sharonstrats.github.io/solidnext-vocab/vocab/quiz#ClassificationStatement'), questionDoc),
+            st(resource, questionairePredicates.question.statementText, literal(statement.trim()), questionDoc),
+            st(resource, questionairePredicates.question.correctClassification, literal(classification.trim()), questionDoc),
+            st(resource, itemPosition, literal(String(index + 1)), questionDoc)
+          ]
+        })
+      ]
+      await updater.update(del, ins)
+    })
+  }
+
   async function deleteQuestionFromQuestionnaire (options: { baseUrl: string, question: NamedNode }) {
     const fetcher = store.fetcher
     const updater = store.updater
@@ -1189,6 +1241,7 @@ export function createQuestionaireMutations (store: LiveStore): QuestionaireMuta
     updateQuestionAnswers,
     updateQuestionItems,
     updateQuestionMatchPairs,
+    updateQuestionClassification,
     deleteQuestionFromQuestionnaire,
     addLearningSection,
     updateLearningSection,

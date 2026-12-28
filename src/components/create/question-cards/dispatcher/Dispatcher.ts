@@ -16,6 +16,7 @@ import '../ordering/Ordering'
 import '../confidence/Confidence'
 import '../true-false/TrueFalse'
 import '../match/Match'
+import '../classification/Classification'
 import '../diagram-drawing/DiagramDrawing'
 
 @customElement('questionaire-pane-create-question-dispatcher')
@@ -102,6 +103,10 @@ export default class QuestionairePaneCreateQuestionDispatcher extends WebCompone
           .question=${question}
         ></questionaire-pane-create-question-match>
       `
+    }
+
+    if (typeDefinition?.key === 'classification') {
+      return html`<questionaire-pane-create-question-classification .question=${question}></questionaire-pane-create-question-classification>`
     }
 
     if (typeDefinition?.key === 'confidence') {

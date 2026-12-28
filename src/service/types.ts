@@ -37,6 +37,8 @@ export interface QuestionaireQuestionOptions {
   items?: string[]
   leftItems?: string[]
   rightItems?: string[]
+  classificationOptions?: string[]
+  classificationStatements?: Array<{ statement: string, classification: string }>
 }
 
 export interface QuestionaireQuestionResult {

@@ -62,6 +62,10 @@ export const questionairePredicates = {
     sourceItem: quiz('sourceItem'),
     targetItem: quiz('targetItem'),
     matchPair: quiz('matchPair'),
+    classificationOption: quiz('classificationOption'),
+    classificationStatement: quiz('classificationStatement'),
+    statementText: quiz('statementText'),
+    correctClassification: quiz('correctClassification'),
     responsePart: quiz('responsePart'),
     responseKind: quiz('responseKind'),
     anyAnswer: quiz('anyAnswer'),
@@ -85,6 +89,7 @@ export const questionairePredicates = {
       shortAnswer: quiz('ShortAnswerQuestion'),
       ordering: quiz('OrderingQuestion'),
       match: quiz('MatchQuestion'),
+      classification: quiz('ClassificationQuestion'),
       confidence: quiz('ConfidenceQuestion'),
       diagramDrawing: quiz('DiagramDrawingQuestion')
     }
