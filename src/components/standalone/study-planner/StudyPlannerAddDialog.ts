@@ -36,6 +36,7 @@ export default class StudyPlannerAddDialog extends DialogComponent<void> {
   /** Optional activity fields used by non-questionnaire learning activities. */
   activityTitle?: string
   activityResource?: NamedNode
+  activityResources?: NamedNode[]
   activityLabel?: string
   store!: LiveStore
   user!: NamedNode
@@ -128,11 +129,14 @@ export default class StudyPlannerAddDialog extends DialogComponent<void> {
     this.error = ''
     try {
       const assignedRecipientUri = this.recipientUri || this.user.uri
+      const activityResources = [this.resource, ...(this.activityResources ?? [])]
+        .filter((resource): resource is NamedNode => resource !== undefined)
       const assignment = {
         title: this.taskName.trim() || this.activityName || `Complete ${this.label}`,
         subject: this.subject.trim() || undefined,
         date: this.date,
-        resource: this.resource
+        resource: this.resource,
+        resources: activityResources
       }
       if (!this.taskMode && assignedRecipientUri !== this.user.uri) {
         await sendStudyTaskAssignment(this.store, this.user, this.store.sym(assignedRecipientUri), this.recipientIsGroup, assignment)

@@ -20,10 +20,10 @@ describe('PodContainerPickerDialog', () => {
     })
 
     const button = () => Array.from(dialog.shadowRoot!.querySelectorAll<HTMLElement>('solid-ui-button'))
-      .find(element => element.textContent?.trim() === 'Create survey')!
+      .find(element => element.textContent?.trim() === 'Create')!
     button().click()
     await dialog.updateComplete
-    expect(dialog.shadowRoot?.querySelector('[role="alert"]')?.textContent).toBe('Enter a survey name.')
+    expect(dialog.shadowRoot?.querySelector('[role="alert"]')?.textContent).toBe('Enter a name.')
     expect(onCreate).not.toHaveBeenCalled()
 
     const input = dialog.shadowRoot!.querySelector('input')!

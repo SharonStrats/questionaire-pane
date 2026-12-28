@@ -7,6 +7,7 @@ const xsd = Namespace('http://www.w3.org/2001/XMLSchema#')
 
 const supportedNotificationTypes = [
   quiz('QuestionnaireShare'),
+  quiz('DocumentShare'),
   quiz('StudyDeckShare'),
   quiz('ChatNotification'),
   quiz('QuestionnaireAccessRequest'),

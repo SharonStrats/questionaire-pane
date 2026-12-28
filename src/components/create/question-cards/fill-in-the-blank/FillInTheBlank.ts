@@ -12,6 +12,8 @@ import '../footer/Footer'
 import '../image-upload/ImageUpload'
 import '~icons/lucide/chevron-down'
 import '~icons/lucide/info'
+import 'solid-ui/components/combobox'
+import 'solid-ui/components/combobox-option'
 
 @customElement('questionaire-pane-create-question-fill-in-the-blank')
 export default class QuestionairePaneCreateQuestionFillInTheBlank extends QuestionairePaneCreateQuestionCardBase {
@@ -492,14 +494,15 @@ export default class QuestionairePaneCreateQuestionFillInTheBlank extends Questi
             <div class="questionaire-pane-create-question-fill-in-the-blank-answer-row">
               <div class="questionaire-pane-create-question-fill-in-the-blank-answer-badge">
                 <span>Blank ${index + 1}</span>
-                <select
+                <solid-ui-combobox
+                  class="questionaire-pane-create-question-fill-in-the-blank-response-kind"
                   aria-label=${`Blank ${index + 1} response type`}
                   .value=${responseKinds[index]}
-                  @change=${(event: Event) => this.updateResponseKind(index, (event.currentTarget as HTMLSelectElement).value as 'short-text' | 'long-text')}
+                  @change=${(event: Event) => this.updateResponseKind(index, (event.currentTarget as HTMLElement & { value?: string }).value as 'short-text' | 'long-text')}
                 >
-                  <option value="short-text">Short answer</option>
-                  <option value="long-text">Explanation</option>
-                </select>
+                  <solid-ui-combobox-option value="short-text">Short answer</solid-ui-combobox-option>
+                  <solid-ui-combobox-option value="long-text">Explanation</solid-ui-combobox-option>
+                </solid-ui-combobox>
               </div>
             ${responseKinds[index] === 'long-text'
               ? this.renderExplanationFields(index)

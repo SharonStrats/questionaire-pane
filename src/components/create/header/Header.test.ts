@@ -43,14 +43,45 @@ describe('questionnaire create header', () => {
     }
     const element = new QuestionairePaneCreateHeader()
     const subject = sym('https://pod.example/Questionnaires/published/index.ttl#this')
+    const snapshot = sym('https://pod.example/Questionnaires/published/published/v1/index.ttl#this')
     const store = graph() as LiveStore
-    store.add(subject, sym('http://www.w3.org/1999/02/22-rdf-syntax-ns#type'), sym('https://schema.org/Quiz'))
-    store.add(subject, sym('https://schema.org/creativeWorkStatus'), literal('Published'))
+    store.add(subject, sym('http://purl.org/dc/terms/hasVersion'), snapshot, subject.doc())
+    store.add(snapshot, sym('http://www.w3.org/1999/02/22-rdf-syntax-ns#type'), sym('https://schema.org/Quiz'), snapshot.doc())
+    store.add(snapshot, sym('https://schema.org/creativeWorkStatus'), literal('Published'), snapshot.doc())
     element.questionaire = { store, subject, acl: null }
     document.body.append(element)
     await element.updateComplete
 
     expect(element.shadowRoot!.querySelector('.questionaire-pane-create-header-share-menu')).toBeTruthy()
+    const publishButton = element.shadowRoot!.querySelector<HTMLButtonElement>('.questionaire-pane-create-header-action--primary')
+    expect(publishButton?.disabled).toBe(false)
+    expect(publishButton?.textContent).toContain('Publish new version')
+  })
+
+  it('keeps Publish available when a linked version is still a draft', async () => {
+    if (!('attachInternals' in HTMLElement.prototype)) {
+      Object.defineProperty(HTMLElement.prototype, 'attachInternals', {
+        configurable: true,
+        value: () => ({
+          setFormValue: () => {},
+          setValidity: () => {},
+          form: null
+        })
+      })
+    }
+    const element = new QuestionairePaneCreateHeader()
+    const subject = sym('https://pod.example/Questionnaires/draft/index.ttl#this')
+    const linkedDraft = sym('https://pod.example/Questionnaires/draft/versions/1/index.ttl#this')
+    const store = graph() as LiveStore
+    store.add(subject, sym('http://purl.org/dc/terms/hasVersion'), linkedDraft, subject.doc())
+    store.add(linkedDraft, sym('http://www.w3.org/1999/02/22-rdf-syntax-ns#type'), sym('https://schema.org/Quiz'), linkedDraft.doc())
+    store.add(linkedDraft, sym('https://schema.org/creativeWorkStatus'), literal('Draft'), linkedDraft.doc())
+    element.questionaire = { store, subject, acl: null }
+    document.body.append(element)
+    await element.updateComplete
+
+    expect(element.shadowRoot!.querySelector('.questionaire-pane-create-header-action--primary')?.textContent).toContain('Publish')
+    expect(element.shadowRoot!.querySelector('.questionaire-pane-create-header-preview-menu')).toBeNull()
   })
 
   it('does not report an expected access failure while discovering published versions', async () => {

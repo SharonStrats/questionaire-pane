@@ -16,8 +16,10 @@ import '~icons/lucide/file-text'
 import '~icons/lucide/list-checks'
 import '~icons/lucide/flame'
 import '~icons/lucide/pen-line'
+import '~icons/lucide/layers-3'
+import '~icons/lucide/settings-2'
 
-export type QuestionaireSidebarNav = 'home' | 'friends' | 'contacts' | 'writing-assignments' | 'inbox' | 'quizzes' | 'study-cards' | 'questionnaires' | 'surveys' | 'results' | 'tracker'
+export type QuestionaireSidebarNav = 'home' | 'friends' | 'contacts' | 'writing-assignments' | 'writing-practice' | 'study-modules' | 'documents' | 'catalog' | 'inbox' | 'quizzes' | 'study-cards' | 'questionnaires' | 'surveys' | 'results' | 'tracker'
 export type QuestionaireSidebarArea = 'learning' | 'content'
 export type QuestionaireSidebarSelection = QuestionaireSidebarItemSelection
 
@@ -94,6 +96,7 @@ export default class QuestionaireSidebar extends WebComponent {
       return html`
         ${render('home', 'Home', html`<icon-lucide-house aria-hidden="true"></icon-lucide-house>`)}
         ${render('questionnaires', 'Questionnaires', html`<icon-lucide-file-text aria-hidden="true"></icon-lucide-file-text>`)}
+        ${render('study-modules', 'Study Modules', html`<icon-lucide-layers-3 aria-hidden="true"></icon-lucide-layers-3>`)}
         ${render('contacts', 'Contacts', html`<icon-lucide-users aria-hidden="true"></icon-lucide-users>`)}
         <div class="questionaire-home-sidebar-group">
           <div class="questionaire-home-sidebar-group-title"><span>English</span></div>
@@ -110,11 +113,13 @@ export default class QuestionaireSidebar extends WebComponent {
       ${render('study-cards', 'My study cards', html`<icon-lucide-file-text aria-hidden="true"></icon-lucide-file-text>`)}
       ${render('results', 'Review results', html`<icon-lucide-list-checks aria-hidden="true"></icon-lucide-list-checks>`)}
       ${render('tracker', 'Study Planner', html`<icon-lucide-list-checks aria-hidden="true"></icon-lucide-list-checks>`)}
+      ${render('documents', 'My Documents', html`<icon-lucide-file-text aria-hidden="true"></icon-lucide-file-text>`)}
+      ${render('catalog', 'Manage catalog', html`<icon-lucide-settings-2 aria-hidden="true"></icon-lucide-settings-2>`)}
       <div class="questionaire-home-sidebar-group">
         <div class="questionaire-home-sidebar-group-title"><span>English</span></div>
-        ${render('english', 'Paragraph Practice', html`<icon-lucide-square-pen aria-hidden="true"></icon-lucide-square-pen>`, { activity: 'paragraph', subitem: true })}
-        ${render('english', 'Essay Practice', html`<icon-lucide-file-text aria-hidden="true"></icon-lucide-file-text>`, { activity: 'essay', subitem: true })}
+        ${render('writing-practice', 'My Writing Practice', html`<icon-lucide-square-pen aria-hidden="true"></icon-lucide-square-pen>`)}
       </div>
+      ${render('study-modules', 'My Study Modules', html`<icon-lucide-layers-3 aria-hidden="true"></icon-lucide-layers-3>`)}
     `
   }
 

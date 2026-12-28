@@ -9,6 +9,7 @@ import './QuestionaireInboxDetail'
 import './QuestionaireInboxPage'
 import './QuestionaireFriendsPanel'
 import './QuestionaireContacts'
+import QuestionaireContacts from './QuestionaireContacts'
 import './QuestionaireEnglishAssignments'
 import './QuestionaireSidebar'
 import './QuestionaireHomeAccessActions'
@@ -20,7 +21,12 @@ import './my-quizzes'
 import './my-study-cards'
 import './my-questionnaires'
 import './my-surveys'
+import './QuestionaireWritingPractice'
 import './QuestionaireContentStudioHome'
+import './study-module/QuestionaireStudyModules'
+import QuestionaireStudyModules from './study-module/QuestionaireStudyModules'
+import './QuestionaireDocuments'
+import './QuestionaireCatalogManager'
 import '../study-planner/StudyPlanner'
 import StudyPlannerAddDialog from '../study-planner/StudyPlannerAddDialog'
 import type { InboxItem } from './inboxTypes'
@@ -34,6 +40,9 @@ import type { HomeSection } from './homeNavigation'
 import type { PokemonProgress } from '../../../service/pokemonProgress'
 import type { ChatInboxNotification } from '../../../service/chatNotifications'
 import type { FriendConversation } from '../../../service/friendChatClient'
+import type { EnglishPracticeAttempt, WritingPracticeEntry } from '../../../service/englishPracticePersistence'
+import type { StudyModuleEntry } from '../../../service/studyModulePersistence'
+import type { WorkspaceDocument } from '../../../service/workspaceDocuments'
 
 import 'solid-ui/components/account'
 import 'solid-ui/components/button'
@@ -144,13 +153,28 @@ export default class QuestionaireHome extends WebComponent {
   accessor studyDecks: StudyDeckSummary[] = []
 
   @property({ attribute: false })
+  accessor writingPracticeEntries: WritingPracticeEntry[] = []
+
+  @property({ attribute: false })
+  accessor writingPracticeAttempts: EnglishPracticeAttempt[] = []
+
+  @property({ attribute: false })
+  accessor studyModules: StudyModuleEntry[] = []
+
+  @property({ attribute: false })
+  accessor documents: WorkspaceDocument[] = []
+
+  @property({ type: Boolean })
+  accessor loadingDocuments = false
+  @property({ attribute: false })
   accessor sharedStudyDecks: SharedStudyDeckEntry[] = []
 
   @state()
   private accessor friendsOpen = false
+  private contactsDialog: QuestionaireContacts | undefined
 
   @state()
-  private accessor activeNav: 'home' | 'friends' | 'contacts' | 'writing-assignments' | 'inbox' | 'quizzes' | 'study-cards' | 'questionnaires' | 'surveys' | 'results' | 'tracker' = 'home'
+  private accessor activeNav: 'home' | 'friends' | 'contacts' | 'writing-assignments' | 'writing-practice' | 'study-modules' | 'documents' | 'catalog' | 'inbox' | 'quizzes' | 'study-cards' | 'questionnaires' | 'surveys' | 'results' | 'tracker' = 'home'
 
   @state()
   private accessor area: QuestionaireSidebarArea = 'learning'
@@ -203,6 +227,7 @@ export default class QuestionaireHome extends WebComponent {
       chatInboxNotifications: this.chatInboxNotifications,
       entries: this.sharedEntries,
       sharedStudyDecks: this.sharedStudyDecks,
+      sharedDocuments: this.documents,
       accessRequestNotifications: this.accessRequestNotifications,
       studyTaskNotifications: this.studyTaskNotifications,
       dispatchAction: (name, detail) => this.dispatchAction(name, detail)
@@ -239,8 +264,25 @@ export default class QuestionaireHome extends WebComponent {
       this.dispatchAction('questionaire-home-open-friends')
     } else if (nav === 'contacts') {
       this.activeNav = 'contacts'
+      if (this.contactsDialog) return
+      this.contactsDialog = showDialog(QuestionaireContacts, {
+        props: { store: this.store ?? undefined, user: this.resultsUser ?? undefined },
+        onClose: () => { this.contactsDialog = undefined; this.activeNav = 'home'; this.requestUpdate() }
+      })
     } else if (nav === 'writing-assignments') {
       this.activeNav = 'writing-assignments'
+    } else if (nav === 'writing-practice') {
+      this.activeNav = 'writing-practice'
+      this.section = 'mine'
+    } else if (nav === 'study-modules') {
+      this.activeNav = 'study-modules'
+      this.section = 'mine'
+    } else if (nav === 'documents') {
+      this.activeNav = 'documents'
+      this.section = 'mine'
+    } else if (nav === 'catalog') {
+      this.activeNav = 'catalog'
+      this.section = 'mine'
     } else if (nav === 'inbox') {
       this.activeNav = 'inbox'
       this.section = 'shared'
@@ -272,6 +314,14 @@ export default class QuestionaireHome extends WebComponent {
     this.selectArea(event.detail)
   }
 
+  private openStudyModuleCreator (): void {
+    this.activeNav = 'study-modules'
+    this.section = 'mine'
+    void this.updateComplete.then(() => {
+      this.querySelector<QuestionaireStudyModules>('questionaire-study-modules')?.openCreate()
+    })
+  }
+
   selectArea (area: QuestionaireSidebarArea): void {
     this.area = area
     this.activeNav = 'home'
@@ -280,11 +330,32 @@ export default class QuestionaireHome extends WebComponent {
     this.inboxOpen = false
   }
 
+  showStudyModules (): void {
+    this.activeNav = 'study-modules'
+    this.section = 'mine'
+  }
+
   private openTrackerDialog (entry: QuestionnaireEntry): void {
+    this.openTrackerActivityDialog({
+      title: entry.title,
+      resource: entry.subject,
+      label: entry.kind
+    })
+  }
+
+  private openTrackerActivityDialog (activity: {
+    title: string
+    resource: NamedNode
+    resources?: NamedNode[]
+    label: string
+  }): void {
     if (!this.store || !this.resultsUser) return
     showDialog<StudyPlannerAddDialog>(StudyPlannerAddDialog, {
       props: {
-        entry,
+        activityTitle: activity.title,
+        activityResource: activity.resource,
+        activityResources: activity.resources,
+        activityLabel: activity.label,
         store: this.store,
         user: this.resultsUser,
         onSaved: () => this.dispatchAction('questionaire-home-tracker-updated')
@@ -309,9 +380,12 @@ export default class QuestionaireHome extends WebComponent {
     const showingMyQuizzes = !showingShared && this.activeNav === 'quizzes'
     const showingMyStudyCards = !showingShared && this.activeNav === 'study-cards'
     const showingMyQuestionnaires = !showingShared && this.activeNav === 'questionnaires'
+    const showingMyDocuments = !showingShared && this.activeNav === 'documents'
+    const showingCatalog = !showingShared && this.activeNav === 'catalog'
     const showingMySurveys = !showingShared && this.activeNav === 'surveys'
-    const showingContacts = !showingShared && this.activeNav === 'contacts'
     const showingWritingAssignments = !showingShared && this.activeNav === 'writing-assignments'
+    const showingWritingPractice = !showingShared && this.activeNav === 'writing-practice'
+    const showingStudyModules = !showingShared && this.activeNav === 'study-modules'
     const showingResults = !showingShared && this.activeNav === 'results'
     const showingTracker = !showingShared && this.activeNav === 'tracker'
     const showingContentHome = this.area === 'content' && !showingShared && this.activeNav === 'home'
@@ -358,7 +432,17 @@ export default class QuestionaireHome extends WebComponent {
               .workspaceReady=${this.workspaceReady}
               .workspaceCreated=${this.workspaceCreated}
               .pokemonProgress=${this.pokemonProgress}
-            ></questionaire-content-studio-home>` : showingResults ? html`<questionaire-results-page .user=${this.resultsUser} .store=${this.store}></questionaire-results-page>` : showingTracker ? html`<study-planner .user=${this.resultsUser} .store=${this.store}></study-planner>` : showingMyQuizzes ? html`
+              .studyModules=${this.studyModules}
+              .writingPracticeEntries=${this.writingPracticeEntries}
+              @questionaire-home-open-study-module-creator=${this.openStudyModuleCreator}
+            ></questionaire-content-studio-home>                                                ` : showingMyDocuments ? html`<questionaire-documents .documents=${this.documents} .loading=${this.loadingDocuments}></questionaire-documents>` : showingCatalog ? html`<questionaire-catalog-manager .store=${this.store} .user=${this.resultsUser} .workspaceUrl=${this.workspaceUrl}></questionaire-catalog-manager>` : showingResults ? html`<questionaire-results-page .user=${this.resultsUser} .store=${this.store}></questionaire-results-page>` : showingTracker ? html`<study-planner .user=${this.resultsUser} .store=${this.store}></study-planner>` : showingStudyModules ? html`
+              <questionaire-study-modules
+                .modules=${this.studyModules}
+                .entries=${this.filteredEntries}
+                .writingEntries=${this.writingPracticeEntries}
+                .creator=${this.area === 'content'}
+              ></questionaire-study-modules>
+            ` : showingMyQuizzes ? html`
               <questionaire-my-quizzes
                 .entries=${this.quizzesToTake}
                 .publishedEntries=${this.publishedEntries}
@@ -369,6 +453,12 @@ export default class QuestionaireHome extends WebComponent {
                 .status=${this.status}
                 .statusKind=${this.statusKind}
                 @questionaire-home-add-to-tracker=${(event: CustomEvent<QuestionnaireEntry>) => this.openTrackerDialog(event.detail)}
+                @questionaire-home-add-study-module-to-tracker=${(event: CustomEvent<StudyModuleEntry>) => this.openTrackerActivityDialog({
+                  title: event.detail.title,
+                  resource: event.detail.resource,
+                  resources: event.detail.steps.map(step => step.resource),
+                  label: 'study module'
+                })}
               ></questionaire-my-quizzes>
             ` : showingMyStudyCards ? html`
               <questionaire-my-study-cards
@@ -393,16 +483,18 @@ export default class QuestionaireHome extends WebComponent {
                 .status=${this.status}
                 .statusKind=${this.statusKind}
               ></questionaire-my-surveys>
-            ` : showingContacts ? html`
-              <questionaire-contacts
-                .store=${this.store}
-                .user=${this.resultsUser}
-              ></questionaire-contacts>
+            ` : showingWritingPractice ? html`
+              <questionaire-writing-practice
+                .workspaceUrl=${this.workspaceUrl}
+                .entries=${this.writingPracticeEntries}
+                .attempts=${this.writingPracticeAttempts}
+              ></questionaire-writing-practice>
             ` : showingWritingAssignments ? html`
               <questionaire-english-assignments
                 .store=${this.store}
                 .user=${this.resultsUser}
                 .workspaceUrl=${this.workspaceUrl}
+                .entries=${this.writingPracticeEntries}
               ></questionaire-english-assignments>
             ` : showingShared ? html`
               <questionaire-inbox-page

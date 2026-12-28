@@ -45,7 +45,6 @@ export default class QuestionaireMyQuestionnaires extends WebComponent {
     return html`
       <section class="questionaire-home-my-quizzes">
         <div class="questionaire-home-my-quizzes-heading">
-          <span class="questionaire-home-kicker">Your learning space</span>
           <h1>My questionnaires</h1>
           <p>Questionnaires you create and manage, including quizzes and surveys.</p>
           ${this.showCreateQuestionnaire ? html`

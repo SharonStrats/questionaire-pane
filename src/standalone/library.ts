@@ -564,6 +564,37 @@ export async function sendQuestionnaireShareNotification (
   if (!response.ok) throw new Error(`Unable to send questionnaire notification: HTTP ${response.status}`)
 }
 
+export async function sendDocumentShareNotification (
+  store: LiveStore,
+  sender: NamedNode,
+  recipient: NamedNode,
+  document: NamedNode,
+  title?: string
+): Promise<void> {
+  if (!store.fetcher) throw new Error('Unable to notify the recipient: no Solid fetcher is available.')
+  await load(store, recipient)
+  const inbox = store.any(recipient, ldp('inbox')) as NamedNode | undefined
+  if (inbox?.termType !== 'NamedNode') throw new Error('The recipient profile does not advertise an inbox.')
+  const notification = `
+@prefix dct: <http://purl.org/dc/terms/> .
+@prefix quiz: <https://sharonstrats.github.io/solidnext-vocab/vocab/quiz#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+<> a quiz:DocumentShare ;
+    quiz:sharedDocument <${document.uri}> ;
+    quiz:sharedBy <${sender.uri}> ;
+    ${title?.trim() ? `dct:title "${escapeTurtleLiteral(title.trim())}" ;` : ''}
+    quiz:notificationId "${createNotificationId()}" ;
+    quiz:notificationVersion 1 ;
+    quiz:read false ;
+    dct:created "${new Date().toISOString()}"^^<http://www.w3.org/2001/XMLSchema#dateTime> .
+`
+  const response = await store.fetcher.webOperation('POST', inbox.uri, {
+    data: notification,
+    contentType: 'text/turtle'
+  })
+  if (!response.ok) throw new Error(`Unable to send document notification: HTTP ${response.status}`)
+}
+
 export async function sendQuestionnaireAccessRequestNotification (
   store: LiveStore,
   sender: NamedNode,

@@ -32,7 +32,7 @@ p {
 
 label {
   display: flex;
-  max-width: 420px;
+  min-width: 280px;
   flex-direction: column;
   gap: 8px;
   color: var(--solid-ui-color-gray-700, #4f586d);
@@ -42,6 +42,18 @@ label {
 
 solid-ui-combobox {
   width: 100%;
+}
+
+.questionaire-english-create-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.questionaire-english-create-row solid-ui-button {
+  min-height: 40px;
+  margin-bottom: 0;
 }
 
 button {
@@ -71,12 +83,12 @@ button:focus-visible {
   outline-offset: 2px;
 }
 
-icon-lucide-pen-line,
+icon-lucide-plus,
 icon-lucide-calendar-plus,
 icon-lucide-file-text {
-  width: 18px;
-  height: 18px;
-  flex: 0 0 18px;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
 }
 
 .questionaire-english-custom-assignment {
@@ -135,7 +147,13 @@ textarea {
   font-weight: 600;
 }
 
-.questionaire-english-assignment-card > button {
+.questionaire-english-assignment-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 8px;
+}
+
+.questionaire-english-assignment-actions button {
   flex: 0 0 40px;
   width: 40px;
   padding: 0;
@@ -149,6 +167,15 @@ textarea {
 
   h1 {
     font-size: 1.625rem;
+  }
+
+  .questionaire-english-create-row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .questionaire-english-create-row label {
+    min-width: 0;
   }
 
   .questionaire-english-assignment-card {

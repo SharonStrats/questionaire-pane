@@ -5,6 +5,7 @@ import type {
   SharedQuestionnaireEntry,
   SharedStudyDeckEntry
 } from '../../../standalone/library'
+import type { WorkspaceDocument } from '../../../service/workspaceDocuments'
 import type { InboxItem } from './inboxTypes'
 
 type DispatchAction = (name: string, detail?: unknown) => void
@@ -13,6 +14,7 @@ type BuildInboxItemsOptions = {
   chatInboxNotifications: ChatInboxNotification[]
   entries: SharedQuestionnaireEntry[]
   sharedStudyDecks: SharedStudyDeckEntry[]
+  sharedDocuments?: WorkspaceDocument[]
   accessRequestNotifications: QuestionnaireAccessRequestNotification[]
   studyTaskNotifications?: StudyTaskAssignment[]
   dispatchAction: DispatchAction
@@ -22,6 +24,7 @@ export function buildInboxItems ({
   chatInboxNotifications,
   entries,
   sharedStudyDecks,
+  sharedDocuments = [],
   accessRequestNotifications,
   studyTaskNotifications = [],
   dispatchAction
@@ -89,6 +92,21 @@ export function buildInboxItems ({
       actionLabel: deck.stored ? 'Open study cards' : 'Save study cards',
       actionIcon: deck.stored ? 'mail-open' as const : 'list-plus' as const
     })),
+    ...sharedDocuments.filter(document => document.notification).map(document => ({
+      key: `document:${document.notification!.uri}`,
+      kind: 'document' as const,
+      created: '',
+      title: document.title,
+      detail: 'Someone shared a document with you.',
+      description: 'Shared document',
+      notificationUri: document.notification!.uri,
+      read: false,
+      document,
+      action: () => dispatchAction('questionaire-home-open', document.resource),
+      listAction: () => dispatchAction('questionaire-home-store-document', document),
+      actionLabel: 'Add document to My Documents',
+      actionIcon: 'list-plus' as const
+    })),
     ...accessRequestNotifications.map(notification => ({
       key: `access-request:${notification.notificationId}`,
       kind: 'access-request' as const,
@@ -113,9 +131,13 @@ export function buildInboxItems ({
       notificationUri: notification.uri,
       read: notification.read,
       studyTask: notification,
-      action: () => dispatchAction('questionaire-home-open-study-task', notification),
-      listAction: () => dispatchAction('questionaire-home-open-study-task', notification),
-      actionLabel: 'Open activity',
+      action: () => dispatchAction(notification.kind === 'study-module'
+        ? 'questionaire-home-store-study-module'
+        : 'questionaire-home-open-study-task', notification),
+      listAction: () => dispatchAction(notification.kind === 'study-module'
+        ? 'questionaire-home-store-study-module'
+        : 'questionaire-home-open-study-task', notification),
+      actionLabel: notification.kind === 'study-module' ? 'Add module to My Study Modules' : 'Open activity',
       actionIcon: 'list-plus' as const
     }))
   ]

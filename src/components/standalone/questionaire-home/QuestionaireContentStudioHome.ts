@@ -3,9 +3,12 @@ import { property } from 'lit/decorators.js'
 import { customElement, WebComponent } from 'solid-ui'
 import type { QuestionnaireEntry } from '../../../standalone/library'
 import type { PokemonProgress } from '../../../service/pokemonProgress'
+import type { StudyModuleEntry } from '../../../service/studyModulePersistence'
+import type { WritingPracticeEntry } from '../../../service/englishPracticePersistence'
 
 import './my-questionnaires/QuestionaireMyQuestionnaires'
 import './QuestionaireLearningSpaceHeader'
+import './study-module/QuestionaireStudyModules'
 
 @customElement('questionaire-content-studio-home')
 export default class QuestionaireContentStudioHome extends WebComponent {
@@ -33,6 +36,12 @@ export default class QuestionaireContentStudioHome extends WebComponent {
   @property({ attribute: false })
   accessor pokemonProgress: PokemonProgress | undefined
 
+  @property({ attribute: false })
+  accessor studyModules: StudyModuleEntry[] = []
+
+  @property({ attribute: false })
+  accessor writingPracticeEntries: WritingPracticeEntry[] = []
+
   protected createRenderRoot (): HTMLElement {
     return this
   }
@@ -44,6 +53,8 @@ export default class QuestionaireContentStudioHome extends WebComponent {
         .showEmpty=${false}
         .pokemonProgress=${this.pokemonProgress}
         .showCreateQuestionnaire=${true}
+        .showCreateWritingPractice=${true}
+        .showCreateStudyModule=${true}
         .showPokemon=${false}
         kicker="Your content studio"
         description="Create questionnaires, organise your content, and prepare learning materials for learners."
@@ -56,6 +67,13 @@ export default class QuestionaireContentStudioHome extends WebComponent {
         .statusKind=${this.statusKind}
         .showCreateQuestionnaire=${false}
       ></questionaire-my-questionnaires>
+      <questionaire-study-modules
+        .modules=${this.studyModules}
+        .entries=${this.entries}
+        .writingEntries=${this.writingPracticeEntries}
+        .creator
+        .showHero=${false}
+      ></questionaire-study-modules>
     `
   }
 }

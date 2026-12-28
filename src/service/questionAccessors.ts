@@ -292,6 +292,8 @@ export function readQuestionTypeUri (
     'short answer': questionairePredicates.question.questionType.shortAnswer.value,
     ordering: questionairePredicates.question.questionType.ordering.value,
     match: questionairePredicates.question.questionType.match.value,
+    classification: questionairePredicates.question.questionType.classification.value,
+    'diagram drawing': questionairePredicates.question.questionType.diagramDrawing.value,
     confidence: questionairePredicates.question.questionType.confidence.value
   }
   return typeLabels[label] ?? ''

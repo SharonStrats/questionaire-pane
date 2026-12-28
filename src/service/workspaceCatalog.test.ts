@@ -66,7 +66,7 @@ describe('workspace catalog', () => {
     parse(String(request?.data), saved, catalog, 'text/turtle')
     expect(saved.holds(sym(`${catalog}#results`), schema('itemListElement'), sym(`${result.uri}index.ttl#this`), sym(catalog))).toBe(true)
     expect(saved.holds(sym(`${catalog}#paragraphs`), schema('itemListElement'), sym(`${workspace}english-practice/drafts/paragraph-practice-one.ttl#this`), sym(catalog))).toBe(true)
-    expect(saved.holds(sym(`${catalog}#essays`), schema('itemListElement'), sym(`${workspace}english-practice/attempts.ttl#attempt-essay-one`), sym(catalog))).toBe(true)
+    expect(saved.holds(sym(`${catalog}#essays`), schema('itemListElement'), sym(`${workspace}english-practice/attempts/essay-essay-one.ttl`), sym(catalog))).toBe(true)
     await expect(readWorkspaceCatalog(store, sym('https://other.example/profile#me'), workspace)).rejects.toThrow('belongs to another user')
 
     const previous = await readWorkspaceCatalog(store, user, workspace)
@@ -77,7 +77,7 @@ describe('workspace catalog', () => {
     expect(merged?.headers).toMatchObject({ 'If-Match': '"saved"' })
     load.mockResolvedValue(catalogResponse(String(merged?.data), '"merged"'))
     await expect(readWorkspaceCatalog(store, user, workspace)).resolves.toMatchObject({ lists: updated })
-    expect(String(merged?.data)).toContain('attempt-essay-one')
+    expect(String(merged?.data)).toContain('essay-essay-one.ttl')
     expect(String(merged?.data)).toContain('questionnaire-results/example/index.ttl')
   })
 

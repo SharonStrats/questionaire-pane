@@ -200,6 +200,13 @@
   white-space: nowrap;
 }
 
+.questionaire-pane-create-question-fill-in-the-blank-response-kind {
+  width: 280px;
+  color: #ec4899;
+  font-size: 13px;
+  font-weight: 600;
+}
+
 .questionaire-pane-create-question-fill-in-the-blank-answer-input {
   display: block;
   padding: 12px 14px;

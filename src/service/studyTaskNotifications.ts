@@ -1,5 +1,6 @@
 import { graph, literal, Namespace, serialize, sym, type LiveStore, type NamedNode } from 'rdflib'
 import { createNotificationId, isInboxNotificationRead } from './inboxNotifications'
+import { createAclLogic, type AccessMode } from 'solid-logic'
 
 const quiz = Namespace('https://sharonstrats.github.io/solidnext-vocab/vocab/quiz#')
 const dct = Namespace('http://purl.org/dc/terms/')
@@ -12,6 +13,7 @@ const xsd = Namespace('http://www.w3.org/2001/XMLSchema#')
 export interface StudyTaskAssignment {
   uri: string
   title: string
+  kind?: 'study-module'
   subject?: string
   date: string
   resource?: NamedNode
@@ -21,7 +23,29 @@ export interface StudyTaskAssignment {
   read: boolean
 }
 
-type Assignment = Pick<StudyTaskAssignment, 'title' | 'subject' | 'date' | 'resource'>
+type Assignment = Pick<StudyTaskAssignment, 'title' | 'subject' | 'date' | 'resource'> & {
+  resources?: NamedNode[]
+}
+
+const readOnly: AccessMode[] = ['Read']
+
+async function grantAssignmentResources (
+  store: LiveStore,
+  recipient: NamedNode,
+  resources: NamedNode[]
+): Promise<void> {
+  const aclLogic = createAclLogic(store)
+  const uniqueResources = resources.filter((resource, index, all) =>
+    all.findIndex(candidate => candidate.doc().uri === resource.doc().uri) === index
+  )
+  for (const resource of uniqueResources) {
+    const containerUri = resource.doc().uri.replace(/[^/]+$/, '')
+    const plan = containerUri !== resource.doc().uri
+      ? await aclLogic.planGrantContainerAndContents(containerUri, { type: 'agent', iri: recipient.uri }, readOnly)
+      : await aclLogic.planGrant(resource.doc(), { type: 'agent', iri: recipient.uri }, readOnly)
+    await aclLogic.applyPlan(plan)
+  }
+}
 
 async function recipientsFor (store: LiveStore, recipient: NamedNode, isGroup: boolean): Promise<NamedNode[]> {
   if (!isGroup) return [recipient]
@@ -39,9 +63,14 @@ export async function sendStudyTaskAssignment (
 ): Promise<void> {
   if (!store.fetcher) throw new Error('No Solid fetcher is available to send study task assignments.')
   const recipients = (await recipientsFor(store, recipient, isGroup)).filter(item => item.uri !== sender.uri)
+  const resources = [assignment.resource, ...(assignment.resources ?? [])]
+    .filter((resource): resource is NamedNode => resource !== undefined)
   const failures: string[] = []
   for (const person of recipients) {
     try {
+      if (resources.length) {
+        await grantAssignmentResources(store, person, resources)
+      }
       await store.fetcher.load(person.doc())
       const inbox = store.any(person, ldp('inbox'))
       if (inbox?.termType !== 'NamedNode') throw new Error('The recipient does not advertise an inbox.')
@@ -91,9 +120,19 @@ export async function loadStudyTaskAssignments (
     for (const subject of subjects) {
       const relation = store.any(subject, dct('relation'), undefined, document.doc())
       const resource = relation?.termType === 'NamedNode' ? sym(relation.value) : undefined
+      let kind: StudyTaskAssignment['kind']
+      if (resource) {
+        await store.fetcher.load(resource.doc())
+        const resourceRoot = sym(`${resource.doc().uri}#this`)
+        if (store.holds(resourceRoot, rdf('type'), quiz('StudyModule'), resource.doc()) ||
+            store.holds(resource, rdf('type'), quiz('StudyModule'), resource.doc())) {
+          kind = 'study-module'
+        }
+      }
       notifications.push({
         uri: subject.uri,
         title: store.anyValue(subject, dct('title'), undefined, document.doc()) || 'Study task',
+        kind,
         subject: store.anyValue(subject, dct('subject'), undefined, document.doc()) || undefined,
         date: store.anyValue(subject, wf('dateDue'), undefined, document.doc()) || '',
         resource,

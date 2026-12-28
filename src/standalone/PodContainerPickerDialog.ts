@@ -14,7 +14,7 @@ import '~icons/lucide/x'
 
 const ldp = Namespace('http://www.w3.org/ns/ldp#')
 
-type CreationFormat = 'quiz' | 'survey' | 'learning-module'
+export type CreationFormat = 'quiz' | 'survey' | 'learning-module' | 'writing-practice'
 
 type PodContainer = {
   url: string
@@ -94,7 +94,7 @@ export default class PodContainerPickerDialog extends DialogComponent<void> {
     const input = this.renderRoot.querySelector<HTMLInputElement>('input')
     const name = input?.value.trim() ?? ''
     if (!name || name === '.' || name === '..') {
-      this.error = `Enter a ${this.nameMode === 'folder' ? 'folder' : this.format} name.`
+      this.error = `Enter a ${this.nameMode === 'folder' ? 'folder' : 'name'}.`
       this.requestUpdate()
       return
     }
@@ -111,7 +111,7 @@ export default class PodContainerPickerDialog extends DialogComponent<void> {
         await this.loadCurrentFolder()
       } else {
         const onCreate = this.onCreate
-        if (!onCreate) throw new Error('Questionnaire creation is not configured.')
+        if (!onCreate) throw new Error('Creation is not configured.')
         await onCreate(this.currentUrl, name, this.format)
         this.finish()
       }
@@ -123,11 +123,10 @@ export default class PodContainerPickerDialog extends DialogComponent<void> {
   }
 
   protected render () {
-    const formatLabel = this.format === 'survey' ? 'survey' : this.format === 'learning-module' ? 'learning module' : 'quiz'
     return html`
       <solid-ui-dialog>
         <solid-ui-dialog-header slot="header">
-          <h1>Create ${formatLabel}</h1>
+          <h1>Create</h1>
           <solid-ui-button class="close" variant="ghost" aria-label="Close" @click=${() => this.finish()}>
             <icon-lucide-x slot="icon"></icon-lucide-x>
           </solid-ui-button>
@@ -154,13 +153,13 @@ export default class PodContainerPickerDialog extends DialogComponent<void> {
           </div>
           ${html`
             <div class="name-actions">
-              <label>${this.nameMode === 'folder' ? 'Folder name' : `${formatLabel} name`}
+              <label>${this.nameMode === 'folder' ? 'Folder name' : 'Name'}
                 ${keyed(this.nameMode, html`<input autofocus @keydown=${(event: KeyboardEvent) => {
                   if (event.key === 'Enter') void this.create()
                 }}>`)}
               </label>
               <solid-ui-button variant="primary" ?disabled=${this.loading} @click=${() => { void this.create() }}>
-                ${this.nameMode === 'folder' ? 'Create folder' : `Create ${formatLabel}`}
+                Create
               </solid-ui-button>
               ${this.nameMode === 'folder' ? html`
                 <solid-ui-button variant="secondary" ?disabled=${this.loading}
@@ -179,7 +178,7 @@ export default class PodContainerPickerDialog extends DialogComponent<void> {
                 }}><icon-lucide-folder slot="icon" aria-hidden="true"></icon-lucide-folder>${child.label}</solid-ui-button></li>
               `)}
             </ul>
-            ${!this.folders.length && !this.error ? html`<p class="status">No folders found here. You can create a ${formatLabel} in this folder.</p>` : nothing}
+            ${!this.folders.length && !this.error ? html`<p class="status">No folders found here. You can create this item in the current folder.</p>` : nothing}
           `}
         </solid-ui-dialog-content>
       </solid-ui-dialog>

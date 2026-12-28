@@ -38,6 +38,7 @@ function questionTypeLabel (questionType: NamedNode) {
     OrderingQuestion: 'Ordering',
     MatchQuestion: 'Match',
     ClassificationQuestion: 'Classification',
+    DiagramDrawingQuestion: 'Diagram drawing',
     ConfidenceQuestion: 'Confidence'
   }
 

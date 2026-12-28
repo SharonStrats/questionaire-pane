@@ -5,6 +5,7 @@ import type { QuestionnaireEntry, SharedQuestionnaireEntry } from '../../../stan
 
 import '~icons/lucide/file-check-corner'
 import '~icons/lucide/users'
+import '~icons/lucide/printer'
 
 @customElement('questionaire-quiz-row')
 export default class QuestionaireQuizRow extends WebComponent {
@@ -66,6 +67,17 @@ export default class QuestionaireQuizRow extends WebComponent {
               aria-label=${`Share ${entry.title}`}
               @click=${() => this.dispatchAction('questionaire-home-share-quiz', entry.subject.uri)}>
               <icon-lucide-users aria-hidden="true"></icon-lucide-users>
+            </button>
+          ` : ''}
+          ${type === 'quiz' ? html`
+            <button class="questionaire-home-share-button" type="button"
+              aria-label=${`Print ${entry.title}`}
+              @click=${() => this.dispatchAction('questionaire-home-print-resource', {
+                resource: entry.subject,
+                title: entry.title,
+                kind: 'quiz'
+              })}>
+              <icon-lucide-printer aria-hidden="true"></icon-lucide-printer>
             </button>
           ` : ''}
           <button class="questionaire-home-take-button" type="button"

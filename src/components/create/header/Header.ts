@@ -313,7 +313,9 @@ export default class QuestionairePaneCreateHeader extends WebComponent {
     const snapshot = questionaire.store && questionaire.subject
       ? questionaire.store.any(questionaire.subject, questionairePredicates.questionnaire.hasVersion, undefined, questionaire.subject.doc())
       : null
-    return isNamedNode(snapshot) ? snapshot : null
+    return questionaire.store && isNamedNode(snapshot) && isPublishedQuestionnaire(questionaire.store, snapshot)
+      ? snapshot
+      : null
   }
 
   private get isPublished (): boolean {
@@ -579,7 +581,7 @@ export default class QuestionairePaneCreateHeader extends WebComponent {
             @click=${() => { void this.publishQuestionnaire() }}
           >
             <icon-lucide-share-2></icon-lucide-share-2>
-            <span>${this.publishing ? 'Publishing…' : (this.isPublished ? 'Published' : 'Publish')}</span>
+            <span>${this.publishing ? 'Publishing…' : (this.isPublished ? 'Publish new version' : 'Publish')}</span>
           </button>
         </div>
       </div>

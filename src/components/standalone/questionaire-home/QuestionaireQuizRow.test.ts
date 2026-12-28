@@ -40,4 +40,20 @@ describe('questionnaire quiz row', () => {
 
     expect(element.querySelector('[aria-label="Share Shared quiz"]')).toBeTruthy()
   })
+
+  it('shows a print action for quiz entries', async () => {
+    const element = new QuestionaireQuizRow()
+    element.entry = entry
+    document.body.append(element)
+    await element.updateComplete
+
+    const print = element.querySelector<HTMLButtonElement>('[aria-label="Print Shared quiz"]')
+    expect(print).toBeTruthy()
+    const event = new Promise<CustomEvent>(resolve =>
+      element.addEventListener('questionaire-home-print-resource', resolve as EventListener, { once: true })
+    )
+    print!.click()
+
+    expect((await event).detail.kind).toBe('quiz')
+  })
 })

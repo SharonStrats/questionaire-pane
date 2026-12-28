@@ -1,0 +1,213 @@
+import { html, nothing } from 'lit'
+import { customElement, WebComponent } from 'solid-ui'
+import { property, state } from 'lit/decorators.js'
+import type { LiveStore, NamedNode } from 'rdflib'
+import {
+  deleteCatalogResource,
+  loadCatalogResourceEntries,
+  updateCatalogResource,
+  type CatalogResourceEntry
+} from '../../../service/workspaceCatalog'
+import styles from './QuestionaireCatalogManager.styles.css'
+
+import 'solid-ui/components/button'
+import 'solid-ui/components/spinner'
+import '~icons/lucide/check-circle-2'
+import '~icons/lucide/alert-triangle'
+import '~icons/lucide/pencil'
+import '~icons/lucide/trash-2'
+import '~icons/lucide/refresh-cw'
+
+@customElement('questionaire-catalog-manager')
+export default class QuestionaireCatalogManager extends WebComponent {
+  static styles = styles
+
+  @property({ attribute: false })
+  accessor store: LiveStore | null = null
+
+  @property({ attribute: false })
+  accessor user: NamedNode | null = null
+
+  @property({ type: String })
+  accessor workspaceUrl = ''
+
+  @state()
+  private accessor entries: CatalogResourceEntry[] = []
+
+  @state()
+  private accessor loading = false
+
+  @state()
+  private accessor saving = false
+
+  @state()
+  private accessor status = ''
+
+  @state()
+  private accessor error = ''
+
+  @state()
+  private accessor editingUri = ''
+
+  @state()
+  private accessor editTitle = ''
+
+  @state()
+  private accessor editPath = ''
+
+  protected firstUpdated (): void {
+    void this.refresh()
+  }
+
+  private async refresh (): Promise<void> {
+    if (!this.store || !this.user || !this.workspaceUrl) {
+      this.error = 'Your Questionnaires workspace is not available.'
+      return
+    }
+    this.loading = true
+    this.error = ''
+    this.status = ''
+    try {
+      this.entries = await loadCatalogResourceEntries(this.store, this.user, this.workspaceUrl)
+      this.status = `${this.entries.length} catalog ${this.entries.length === 1 ? 'entry' : 'entries'} loaded.`
+    } catch (caught) {
+      this.error = caught instanceof Error ? caught.message : 'Unable to load the catalog.'
+    } finally {
+      this.loading = false
+    }
+  }
+
+  private beginEdit (entry: CatalogResourceEntry): void {
+    this.editingUri = entry.resource.uri
+    this.editTitle = entry.title
+    this.editPath = entry.resource.uri.split('#', 1)[0]!
+    this.error = ''
+    this.status = ''
+  }
+
+  private cancelEdit (): void {
+    this.editingUri = ''
+    this.editTitle = ''
+    this.editPath = ''
+  }
+
+  private async saveEdit (): Promise<void> {
+    if (!this.store || !this.user || !this.workspaceUrl || !this.editingUri) return
+    this.saving = true
+    this.error = ''
+    try {
+      await updateCatalogResource(
+        this.store, this.user, this.workspaceUrl,
+        this.editingUri, this.editPath, this.editTitle
+      )
+      this.cancelEdit()
+      this.status = 'Catalog entry updated.'
+      await this.refresh()
+    } catch (caught) {
+      this.error = caught instanceof Error ? caught.message : 'Unable to update the catalog entry.'
+    } finally {
+      this.saving = false
+    }
+  }
+
+  private async removeEntry (entry: CatalogResourceEntry): Promise<void> {
+    if (!this.store || !this.user || !this.workspaceUrl) return
+    if (!window.confirm(`Remove "${entry.title}" from the catalog? The Pod resource will not be deleted.`)) return
+    this.saving = true
+    this.error = ''
+    try {
+      await deleteCatalogResource(this.store, this.user, this.workspaceUrl, entry.resource.uri)
+      this.status = 'Catalog entry removed. The Pod resource was not deleted.'
+      await this.refresh()
+    } catch (caught) {
+      this.error = caught instanceof Error ? caught.message : 'Unable to remove the catalog entry.'
+    } finally {
+      this.saving = false
+    }
+  }
+
+  private collectionLabel (collection: string): string {
+    return {
+      questionnaires: 'Questionnaire',
+      published: 'Published questionnaire',
+      paragraphs: 'Paragraph practice',
+      essays: 'Essay practice',
+      results: 'Quiz result'
+    }[collection] ?? collection
+  }
+
+  render () {
+    return html`
+      <section class="catalog-manager" aria-labelledby="catalog-manager-title">
+        <header class="catalog-header">
+          <div>
+            <span class="kicker">Workspace settings</span>
+            <h1 id="catalog-manager-title">Manage catalog</h1>
+            <p>Review the resources indexed in your catalog. Updating an entry changes the catalog link, not the Pod resource.</p>
+          </div>
+          <solid-ui-button variant="secondary" ?disabled=${this.loading || this.saving}
+            @click=${() => { void this.refresh() }}>
+            <icon-lucide-refresh-cw slot="icon" aria-hidden="true"></icon-lucide-refresh-cw>
+            Check links
+          </solid-ui-button>
+        </header>
+        ${this.status ? html`<p class="status" role="status">${this.status}</p>` : nothing}
+        ${this.error ? html`<p class="error" role="alert">${this.error}</p>` : nothing}
+        ${this.loading ? html`
+          <div class="loading" role="status">
+            <solid-ui-spinner></solid-ui-spinner>
+            Checking catalog resources…
+          </div>
+        ` : this.entries.length ? html`
+          <div class="entries">
+            ${this.entries.map(entry => html`
+              <article class="entry ${entry.exists ? '' : 'entry--missing'}">
+                <div class="entry-status" aria-label=${entry.exists ? 'Resource found' : 'Resource not found'}>
+                  ${entry.exists
+                    ? html`<icon-lucide-check-circle-2 aria-hidden="true"></icon-lucide-check-circle-2>`
+                    : html`<icon-lucide-alert-triangle aria-hidden="true"></icon-lucide-alert-triangle>`}
+                </div>
+                <div class="entry-details">
+                  <h2>${entry.title}</h2>
+                  <span class="collection">${this.collectionLabel(entry.collection)}</span>
+                  <a href=${entry.resource.uri.split('#', 1)[0]!} target="_blank" rel="noreferrer">
+                    ${entry.resource.uri.split('#', 1)[0]!}
+                  </a>
+                  ${entry.exists ? nothing : html`<p class="missing">This resource could not be found. Edit the path or remove this catalog entry.${entry.error ? ` ${entry.error}` : ''}</p>`}
+                </div>
+                <div class="entry-actions">
+                  <solid-ui-button variant="ghost" aria-label="Edit catalog entry"
+                    ?disabled=${this.saving} @click=${() => this.beginEdit(entry)}>
+                    <icon-lucide-pencil slot="icon" aria-hidden="true"></icon-lucide-pencil>
+                    Edit
+                  </solid-ui-button>
+                  <solid-ui-button variant="ghost" aria-label="Remove catalog entry"
+                    ?disabled=${this.saving} @click=${() => { void this.removeEntry(entry) }}>
+                    <icon-lucide-trash-2 slot="icon" aria-hidden="true"></icon-lucide-trash-2>
+                    Remove
+                  </solid-ui-button>
+                </div>
+              </article>
+            `)}
+          </div>
+        ` : html`
+          <div class="empty">
+            <h2>Your catalog is empty</h2>
+            <p>Resources you create or add to your workspace will appear here.</p>
+          </div>
+        `}
+        ${this.editingUri ? html`
+          <div class="edit-panel" aria-label="Edit catalog entry">
+            <h2>Edit catalog entry</h2>
+            <label>Title<input .value=${this.editTitle} @input=${(event: Event) => { this.editTitle = (event.target as HTMLInputElement).value }}></label>
+            <label>Resource path<input .value=${this.editPath} @input=${(event: Event) => { this.editPath = (event.target as HTMLInputElement).value }}></label>
+            <div class="edit-actions">
+              <solid-ui-button variant="primary" ?disabled=${this.saving} @click=${() => { void this.saveEdit() }}>Save changes</solid-ui-button>
+              <solid-ui-button variant="secondary" ?disabled=${this.saving} @click=${this.cancelEdit}>Cancel</solid-ui-button>
+            </div>
+          </div>
+        ` : nothing}
+      </section>
+    `
+  }
+}

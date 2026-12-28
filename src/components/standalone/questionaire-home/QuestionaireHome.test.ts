@@ -39,7 +39,7 @@ async function renderedHomeSection (element: QuestionaireHome, tag = 'questionai
   const section = element.shadowRoot!.querySelector<LitTestElement>(tag)!
   await section.updateComplete
   await Promise.all(Array.from(section.querySelectorAll<LitTestElement>(
-    'questionaire-take-section, questionaire-study-cards-section, questionaire-file-library'
+    'questionaire-take-section, questionaire-study-cards-section, questionaire-file-library, questionaire-writing-practice'
   ), child => child.updateComplete))
   return section
 }
@@ -245,6 +245,46 @@ describe('questionnaire home quiz list', () => {
     await renderedHomeSection(element, 'questionaire-my-quizzes')
 
     expect(element.shadowRoot!.querySelectorAll('.questionaire-home-take-card')).toHaveLength(2)
+  })
+
+  it('opens the My Writing Practice library from the learning sidebar', async () => {
+    const element = new QuestionaireHome()
+    document.body.append(element)
+    await element.updateComplete
+
+    const sidebar = element.shadowRoot!.querySelector('questionaire-sidebar')!
+    sidebar.dispatchEvent(new CustomEvent('questionaire-sidebar-select', {
+      bubbles: true,
+      composed: true,
+      detail: { nav: 'writing-practice' }
+    }))
+    await renderedHomeSection(element, 'questionaire-writing-practice')
+
+    expect(element.shadowRoot!.querySelector('h1')?.textContent).toBe('My Writing Practice')
+    expect(element.shadowRoot!.querySelector('#paragraph-practice-heading')?.textContent).toBe('Paragraph Practice')
+    expect(element.shadowRoot!.querySelector('#essay-practice-heading')?.textContent).toBe('Essay Practice')
+  })
+
+  it('dispatches the selected writing practice type from the create buttons', async () => {
+    const element = new QuestionaireHome()
+    const events: unknown[] = []
+    element.addEventListener('questionaire-home-create-writing-practice', event => {
+      events.push((event as CustomEvent).detail)
+    })
+    document.body.append(element)
+    await element.updateComplete
+    const sidebar = element.shadowRoot!.querySelector('questionaire-sidebar')!
+    sidebar.dispatchEvent(new CustomEvent('questionaire-sidebar-select', {
+      bubbles: true,
+      composed: true,
+      detail: { nav: 'writing-practice' }
+    }))
+    await renderedHomeSection(element, 'questionaire-writing-practice')
+
+    Array.from(element.shadowRoot!.querySelectorAll<HTMLButtonElement>(
+      '.questionaire-writing-practice-actions .questionaire-home-button'
+    )).find(button => button.textContent?.includes('Create Paragraph'))!.click()
+    expect(events).toEqual([{ practiceType: 'paragraph' }])
   })
 
   it('does not expose surveys in Content Studio yet', async () => {

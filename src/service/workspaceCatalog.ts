@@ -2,7 +2,9 @@ import { graph, literal, Namespace, parse, st, sym, type LiveStore, type NamedNo
 import { solidLogicSingleton } from 'solid-logic'
 import { disco, quiz } from '../namespaces'
 import { ensureQuestionnaireWorkspace, type QuestionnaireEntry } from '../standalone/library'
+import { englishPracticeAttemptResource } from './englishPracticePersistence'
 import type { EnglishPracticeAttempt, EnglishPracticeDraft } from './englishPracticePersistence'
+import type { WritingPracticeEntry } from './englishPracticePersistence'
 import type { QuestionnaireResultSummary } from './questionnaireResults'
 import { buildTurtleDocument, createDocumentIfMissing, ensureTrailingSlash } from './types'
 
@@ -27,12 +29,22 @@ type CatalogHistories = {
   results?: QuestionnaireResultSummary[]
   attempts?: Array<Pick<EnglishPracticeAttempt, 'id' | 'practiceType' | 'createdAt'>>
   drafts?: Array<Pick<EnglishPracticeDraft, 'promptId' | 'practiceType' | 'updatedAt'>>
+  writingPractice?: Array<Pick<WritingPracticeEntry, 'resource' | 'title' | 'practiceType'>>
 }
 
 type CatalogChange =
   | { entry: QuestionnaireEntry, publishedFrom?: NamedNode }
   | { result: QuestionnaireResultSummary }
   | { attempt: NonNullable<CatalogHistories['attempts']>[number] }
+  | { writingPractice: NonNullable<CatalogHistories['writingPractice']>[number] }
+
+export interface CatalogResourceEntry {
+  resource: NamedNode
+  title: string
+  collection: string
+  exists: boolean
+  error?: string
+}
 
 function catalogDocument (workspace: string) {
   return sym(`${ensureTrailingSlash(workspace)}catalog.ttl`)
@@ -42,6 +54,117 @@ function httpStatus (error: unknown): number | undefined {
   if (!error || typeof error !== 'object') return undefined
   const failure = error as { response?: { status?: number }, status?: number }
   return failure.response?.status ?? failure.status
+}
+
+function documentUri (uri: string): string {
+  return uri.split('#', 1)[0]!
+}
+
+function validateCatalogResourceUri (uri: string): NamedNode {
+  const parsed = new URL(uri)
+  if (!['http:', 'https:'].includes(parsed.protocol) || parsed.username || parsed.password || parsed.search || parsed.hash) {
+    throw new Error('Catalog resource paths must be absolute HTTP(S) URLs without credentials, queries, or fragments.')
+  }
+  return sym(parsed.href)
+}
+
+export async function loadCatalogResourceEntries (
+  store: LiveStore, user: NamedNode, workspace: string
+): Promise<CatalogResourceEntry[]> {
+  const catalog = await readWorkspaceCatalog(store, user, workspace)
+  const snapshot = catalog.snapshot
+  if (!snapshot || !store.fetcher) return []
+  const document = catalogDocument(workspace)
+  const collections = ['questionnaires', 'published', 'paragraphs', 'essays', 'results']
+  const resources = new Map<string, { resource: NamedNode, collection: string }>()
+  for (const collection of collections) {
+    for (const term of snapshot.each(sym(`${document.uri}#${collection}`), schema('itemListElement'), undefined, document)) {
+      if (term.termType === 'NamedNode') resources.set(term.value, { resource: sym(term.value), collection })
+    }
+  }
+  return await Promise.all([...resources.values()].map(async ({ resource, collection }) => {
+    const uri = documentUri(resource.uri)
+    const title = snapshot.anyValue(resource, dct('title'), undefined, document) ??
+      decodeURIComponent(uri.split('/').filter(Boolean).pop() ?? uri)
+    try {
+      await store.fetcher!.load(sym(uri), { force: true, clearPreviousData: true })
+      return { resource, title, collection, exists: true }
+    } catch (error) {
+      return {
+        resource,
+        title,
+        collection,
+        exists: false,
+        error: error instanceof Error ? error.message : 'Resource could not be loaded.'
+      }
+    }
+  }))
+}
+
+async function mutateCatalog (
+  store: LiveStore, user: NamedNode, workspace: string,
+  mutate: (catalog: ReturnType<typeof graph>, document: NamedNode) => void
+): Promise<void> {
+  if (!store.fetcher) throw new Error('Unable to update the workspace catalog: no Pod fetcher.')
+  const document = catalogDocument(workspace)
+  const response = await store.fetcher.webOperation('GET', document.uri, {
+    headers: { Accept: 'text/turtle' }, cache: 'no-cache'
+  })
+  const etag = response.headers.get('etag')
+  if (!etag || response.responseText === undefined) throw new Error('The catalog did not provide safe update metadata.')
+  const snapshot = graph()
+  parse(response.responseText, snapshot, document.uri, 'text/turtle')
+  const root = sym(`${document.uri}#this`)
+  const owners = snapshot.each(root, dct('creator'), undefined, document)
+  if (!snapshot.holds(root, rdf('type'), schema('DataCatalog'), document) ||
+      owners.length !== 1 || !owners[0].equals(user)) {
+    throw new Error('The workspace catalog is invalid or belongs to another user.')
+  }
+  mutate(snapshot, document)
+  const result = await store.fetcher.webOperation('PUT', document.uri, {
+    headers: { 'If-Match': etag },
+    contentType: 'text/turtle',
+    data: buildTurtleDocument(document, target => snapshot.statements.forEach(statement =>
+      target.add(statement.subject, statement.predicate, statement.object)))
+  })
+  if (!result.ok) throw new Error(`Unable to update the workspace catalog: HTTP ${result.status}`)
+}
+
+export async function updateCatalogResource (
+  store: LiveStore, user: NamedNode, workspace: string,
+  oldUri: string, newUri: string, title: string
+): Promise<void> {
+  const oldResource = validateCatalogResourceUri(oldUri)
+  const newResource = validateCatalogResourceUri(newUri)
+  const trimmedTitle = title.trim()
+  if (!trimmedTitle) throw new Error('Catalog entries require a title.')
+  await mutateCatalog(store, user, workspace, (catalog, document) => {
+    const oldSubject = sym(oldResource.uri)
+    const newSubject = sym(newResource.uri)
+    for (const statement of [...catalog.statementsMatching(undefined, schema('itemListElement'), oldSubject, document)]) {
+      catalog.remove(statement)
+      catalog.add(st(statement.subject, statement.predicate, newSubject, document))
+    }
+    for (const statement of [...catalog.statementsMatching(oldSubject, undefined, undefined, document)]) {
+      catalog.remove(statement)
+      catalog.add(st(newSubject, statement.predicate, statement.object, document))
+    }
+    catalog.removeMatches(newSubject, dct('title'), undefined, document)
+    catalog.add(newSubject, dct('title'), literal(trimmedTitle), document)
+  })
+}
+
+export async function deleteCatalogResource (
+  store: LiveStore, user: NamedNode, workspace: string, resourceUri: string
+): Promise<void> {
+  const resource = validateCatalogResourceUri(resourceUri)
+  await mutateCatalog(store, user, workspace, (catalog, document) => {
+    const subject = sym(resource.uri)
+    for (const statement of [...catalog.statementsMatching(undefined, schema('itemListElement'), subject, document)]) {
+      catalog.remove(statement)
+    }
+    catalog.removeMatches(subject, undefined, undefined, document)
+  })
 }
 
 export async function readWorkspaceCatalog (store: LiveStore, user: NamedNode, workspace: string): Promise<CatalogRead> {
@@ -161,7 +284,7 @@ export async function writeWorkspaceCatalog (
     if (storage?.termType === 'NamedNode') add(results, dct('source'), sym(`${ensureTrailingSlash(storage.value)}questionnaire-results/`))
     const english = { paragraph: collection('paragraphs'), essay: collection('essays') }
     for (const list of Object.values(english)) {
-      add(list, dct('source'), sym(`${base}english-practice/attempts.ttl#this`))
+      add(list, dct('source'), sym(`${base}english-practice/attempts/`))
       add(list, dct('source'), sym(`${base}english-practice/drafts/`))
     }
     for (const result of histories.results ?? []) {
@@ -174,7 +297,7 @@ export async function writeWorkspaceCatalog (
       if (result.availablePoints !== undefined) add(item, quiz('outOf'), literal(String(result.availablePoints)))
     }
     for (const attempt of histories.attempts ?? []) {
-      const item = sym(`${base}english-practice/attempts.ttl#attempt-${attempt.id}`)
+      const item = englishPracticeAttemptResource(base, attempt)
       add(english[attempt.practiceType], schema('itemListElement'), item)
       add(item, dct('created'), literal(attempt.createdAt))
       add(item, quiz('practiceType'), literal(attempt.practiceType))
@@ -185,13 +308,22 @@ export async function writeWorkspaceCatalog (
       add(item, dct('modified'), literal(draft.updatedAt))
       add(item, quiz('practiceType'), literal(draft.practiceType))
     }
+    for (const practice of histories.writingPractice ?? []) {
+      const list = english[practice.practiceType]
+      add(list, schema('itemListElement'), practice.resource)
+      add(practice.resource, rdf('type'), quiz('WritingPractice'))
+      add(practice.resource, dct('title'), literal(practice.title))
+      add(practice.resource, quiz('practiceType'), literal(practice.practiceType))
+    }
     if (change || !histories.results) preserve(results, item =>
       !histories.results?.some(result => `${result.container.uri}index.ttl#this` === item.uri))
     for (const list of Object.values(english)) {
       if (change || !histories.attempts) preserve(list, item =>
-        item.uri.startsWith(`${base}english-practice/attempts.ttl#attempt-`) &&
-        !histories.attempts?.some(attempt => item.uri === `${base}english-practice/attempts.ttl#attempt-${attempt.id}`))
+        item.uri.startsWith(`${base}english-practice/attempts/`) &&
+        !histories.attempts?.some(attempt => item.uri === englishPracticeAttemptResource(base, attempt).uri))
       if (!histories.drafts) preserve(list, item => item.uri.startsWith(`${base}english-practice/drafts/`))
+      if (change || !histories.writingPractice) preserve(list, item =>
+        !histories.writingPractice?.some(practice => practice.resource.uri === item.uri))
     }
     const snapshot = previous.snapshot
     unchanged = Boolean(snapshot && graph.statements.length === snapshot.statements.length &&
@@ -243,7 +375,8 @@ export async function recordWorkspaceCatalogChange (
       }
       saved = await writeWorkspaceCatalog(store, user, workspace, current, lists, {
         ...('result' in change ? { results: [change.result] } : {}),
-        ...('attempt' in change ? { attempts: [change.attempt] } : {})
+        ...('attempt' in change ? { attempts: [change.attempt] } : {}),
+        ...('writingPractice' in change ? { writingPractice: [change.writingPractice] } : {})
       }, solidLogicSingleton.acl, change)
     }
     if (!saved) throw new Error('The catalog changed while saving. Refresh Home to try again.')

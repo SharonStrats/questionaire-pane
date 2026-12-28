@@ -4,7 +4,7 @@ import type { PropertyValues } from 'lit'
 import { property, state } from 'lit/decorators.js'
 import { Authenticated, Public, analyzeContainerAccessScope, authn, classifyAuthorizationScope, filterAuthorizationsByContainerScope, solidLogicSingleton, type ACLContext, type AccessRole, type Authorization, type ContainerAccessScope, type ContainerAccessScopeResult } from 'solid-logic'
 import { sym, type LiveStore } from 'rdflib'
-import { sendQuestionnaireShareNotification, sendStudyDeckShareNotification } from '../../../standalone/library'
+import { sendDocumentShareNotification, sendQuestionnaireShareNotification, sendStudyDeckShareNotification } from '../../../standalone/library'
 
 import '~icons/lucide/circle-x'
 import '~icons/lucide/folder'
@@ -33,7 +33,7 @@ const debug = { error: (...args: unknown[]) => console.error(...args) }
 export type QuestionnaireAccessResource = {
   uri: string
   notificationUri?: string
-  type: 'questionnaire' | 'study-deck'
+  type: 'questionnaire' | 'study-deck' | 'document'
   label?: string
 }
 
@@ -947,27 +947,49 @@ export default class AccessControlModal extends DialogComponent<void> {
         .map(change => change.subject.iri))
       for (const agent of item.newlyGrantedAgents.filter(candidate => changedAgents.has(candidate.uri))) {
         if (failedTargets.has(agent.uri) || agent.uri === sender?.uri) continue
-        try {
-          if (!this.store) throw new Error('No Solid store is available to send notifications.')
-          if (!sender) throw new Error('Log in to send notifications.')
-          const notify = resource.type === 'study-deck'
-            ? sendStudyDeckShareNotification
-            : sendQuestionnaireShareNotification
-          await notify(
-            this.store,
-            sender,
-            sym(agent.uri),
-            sym(resource.notificationUri ?? resource.uri),
-            resourceLabel
-          )
-        } catch (error) {
-          errors.push({
-            action: 'notify',
-            targetUri: agent.uri,
-            label: `${multiple ? `${resourceLabel}: ` : ''}Notification to ${agent.label}`,
-            message: `Access was granted, but notification delivery failed. ${error instanceof Error ? error.message : ''}`.trim()
-          })
-          debug.error('Failed to send access notification', error)
+        if (resource.type !== 'document') {
+          try {
+            if (!this.store) throw new Error('No Solid store is available to send notifications.')
+            if (!sender) throw new Error('Log in to send notifications.')
+            const notify = resource.type === 'study-deck'
+              ? sendStudyDeckShareNotification
+              : sendQuestionnaireShareNotification
+            await notify(
+              this.store,
+              sender,
+              sym(agent.uri),
+              sym(resource.notificationUri ?? resource.uri),
+              resourceLabel
+            )
+          } catch (error) {
+            errors.push({
+              action: 'notify',
+              targetUri: agent.uri,
+              label: `${multiple ? `${resourceLabel}: ` : ''}Notification to ${agent.label}`,
+              message: `Access was granted, but notification delivery failed. ${error instanceof Error ? error.message : ''}`.trim()
+            })
+            debug.error('Failed to send access notification', error)
+          }
+        } else {
+          try {
+            if (!this.store) throw new Error('No Solid store is available to send notifications.')
+            if (!sender) throw new Error('Log in to send notifications.')
+            await sendDocumentShareNotification(
+              this.store,
+              sender,
+              sym(agent.uri),
+              sym(resource.uri),
+              resourceLabel
+            )
+          } catch (error) {
+            errors.push({
+              action: 'notify',
+              targetUri: agent.uri,
+              label: `${multiple ? `${resourceLabel}: ` : ''}Notification to ${agent.label}`,
+              message: `Access was granted, but notification delivery failed. ${error instanceof Error ? error.message : ''}`.trim()
+            })
+            debug.error('Failed to send document notification', error)
+          }
         }
       }
     }

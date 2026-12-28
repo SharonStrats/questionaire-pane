@@ -4,6 +4,7 @@ import { customElement, WebComponent } from 'solid-ui'
 import type { PokemonProgress } from '../../../service/pokemonProgress'
 import plusIcon from '../../../assets/questionnaire-home/plus.svg'
 import workspaceIcon from '../../../assets/questionnaire-home/workspace.svg'
+import '~icons/lucide/layers-3'
 
 @customElement('questionaire-learning-space-header')
 export default class QuestionaireLearningSpaceHeader extends WebComponent {
@@ -18,6 +19,12 @@ export default class QuestionaireLearningSpaceHeader extends WebComponent {
 
   @property({ type: Boolean })
   accessor showCreateQuestionnaire = true
+
+  @property({ type: Boolean })
+  accessor showCreateWritingPractice = false
+
+  @property({ type: Boolean })
+  accessor showCreateStudyModule = false
 
   @property({ type: Boolean })
   accessor showPokemon = true
@@ -57,6 +64,20 @@ export default class QuestionaireLearningSpaceHeader extends WebComponent {
               @click=${() => this.dispatchAction('questionaire-home-create')}>
               <img src=${plusIcon} alt="" aria-hidden="true">
               Create questionnaire
+            </button>
+          ` : nothing}
+          ${this.showCreateWritingPractice ? html`
+            <button class="questionaire-home-button questionaire-home-button--primary" type="button"
+              @click=${() => this.dispatchAction('questionaire-home-create-writing-practice')}>
+              <img src=${plusIcon} alt="" aria-hidden="true">
+              Create writing practice
+            </button>
+          ` : nothing}
+          ${this.showCreateStudyModule ? html`
+            <button class="questionaire-home-button questionaire-home-button--primary" type="button"
+              @click=${() => this.dispatchAction('questionaire-home-open-study-module-creator')}>
+              <icon-lucide-layers-3 aria-hidden="true"></icon-lucide-layers-3>
+              Create study module
             </button>
           ` : nothing}
         </div>

@@ -2,7 +2,7 @@ import { html, nothing } from 'lit'
 import { property } from 'lit/decorators.js'
 import { customElement, showDialog, WebComponent } from 'solid-ui'
 import type { LiveStore, NamedNode } from 'rdflib'
-import type { EnglishPracticeType } from '../../../service/englishPracticePersistence'
+import type { EnglishPracticeType, WritingPracticeEntry } from '../../../service/englishPracticePersistence'
 import { englishPracticeDraftResource } from '../../../service/englishPracticePersistence'
 import { englishParagraphPrompts } from '../../../data/englishParagraphPrompts'
 import { englishEssayPrompts } from '../../../data/englishEssayPrompts'
@@ -13,7 +13,7 @@ import 'solid-ui/components/button'
 import 'solid-ui/components/combobox'
 import 'solid-ui/components/combobox-option'
 import '~icons/lucide/calendar-plus'
-import '~icons/lucide/pen-line'
+import '~icons/lucide/plus'
 import '~icons/lucide/file-text'
 
 type Prompt = {
@@ -39,8 +39,8 @@ export default class QuestionaireEnglishAssignments extends WebComponent {
   @property({ type: String })
   accessor workspaceUrl = ''
 
-  private customPrompt = ''
-  private showCustomPrompt = false
+  @property({ attribute: false })
+  accessor entries: WritingPracticeEntry[] = []
 
   private get prompts (): Prompt[] {
     return this.practiceType === 'paragraph' ? englishParagraphPrompts : englishEssayPrompts
@@ -74,14 +74,49 @@ export default class QuestionaireEnglishAssignments extends WebComponent {
     })
   }
 
-  private createCustomPrompt (): void {
-    const prompt = this.customPrompt.trim()
-    if (!prompt) return
-    this.assign({
-      id: this.practiceType === 'paragraph' ? 'custom-paragraph' : 'custom',
-      prompt,
-      category: 'Custom',
-      suggestedWordRange: this.practiceType === 'paragraph' ? '1 paragraph' : 'Essay'
+  private openPracticeCreator (): void {
+    this.dispatchEvent(new CustomEvent('questionaire-home-create-writing-practice', {
+      bubbles: true,
+      composed: true,
+      detail: { practiceType: this.practiceType }
+    }))
+  }
+
+  private editEntry (entry: WritingPracticeEntry): void {
+    this.dispatchEvent(new CustomEvent('questionaire-home-edit-writing-practice', {
+      bubbles: true,
+      composed: true,
+      detail: {
+        practiceType: entry.practiceType,
+        title: entry.title,
+        prompt: entry.prompt,
+        folderUrl: entry.resource.uri.replace(/index\.ttl$/, '')
+      }
+    }))
+  }
+
+  private assignEntry (entry: WritingPracticeEntry): void {
+    if (!this.store || !this.user) return
+    const folderUrl = entry.resource.uri.replace(/index\.ttl$/, '')
+    const promptId = entry.practiceType === 'paragraph' ? 'custom-paragraph' : 'custom'
+    const resource = englishPracticeDraftResource(folderUrl, entry.practiceType, promptId)
+    showDialog(StudyPlannerAddDialog, {
+      props: {
+        taskMode: true,
+        entry: {
+          title: entry.prompt ?? entry.title,
+          description: entry.prompt ?? '',
+          subject: resource,
+          kind: 'quiz',
+          questionCount: 0,
+          indexes: { public: false, private: false }
+        },
+        activityTitle: entry.prompt ?? entry.title,
+        activityLabel: `${entry.practiceType === 'paragraph' ? 'Paragraph' : 'Essay'} assignment`,
+        activityResource: resource,
+        store: this.store,
+        user: this.user
+      }
     })
   }
 
@@ -96,31 +131,51 @@ export default class QuestionaireEnglishAssignments extends WebComponent {
         <span class="questionaire-home-kicker">English</span>
         <h1 id="questionaire-english-assignments-heading">Writing assignments</h1>
         <p>Choose a paragraph or essay question, then assign it to a contact.</p>
-        <label>
-          Writing type
-          <solid-ui-combobox .value=${this.practiceType} @change=${this.onPracticeTypeChange}>
-            <solid-ui-combobox-option value="paragraph">Paragraph</solid-ui-combobox-option>
-            <solid-ui-combobox-option value="essay">Essay</solid-ui-combobox-option>
-          </solid-ui-combobox>
-        </label>
-        <button type="button" @click=${() => { this.showCustomPrompt = !this.showCustomPrompt; this.requestUpdate() }}>
-          <icon-lucide-pen-line aria-hidden="true"></icon-lucide-pen-line>
-          Create your own ${this.label} question
-        </button>
-        ${this.showCustomPrompt ? html`
-          <div class="questionaire-english-custom-assignment">
-            <label>
-              ${this.label === 'paragraph' ? 'Paragraph question' : 'Essay question'}
-              <textarea rows="3" .value=${this.customPrompt}
-                @input=${(event: Event) => { this.customPrompt = (event.target as HTMLTextAreaElement).value }}></textarea>
-            </label>
-            <button type="button" ?disabled=${!this.customPrompt.trim()} @click=${this.createCustomPrompt}>
-              <icon-lucide-calendar-plus aria-hidden="true"></icon-lucide-calendar-plus>
-              Assign custom question
-            </button>
-          </div>
+        <div class="questionaire-english-create-row">
+          <label>
+            Writing type
+            <solid-ui-combobox .value=${this.practiceType} @change=${this.onPracticeTypeChange}>
+              <solid-ui-combobox-option value="paragraph">Paragraph</solid-ui-combobox-option>
+              <solid-ui-combobox-option value="essay">Essay</solid-ui-combobox-option>
+            </solid-ui-combobox>
+          </label>
+          <solid-ui-button variant="primary" @click=${this.openPracticeCreator}>
+            <icon-lucide-plus slot="left-icon" aria-hidden="true"></icon-lucide-plus>
+            Create
+          </solid-ui-button>
+        </div>
+        ${this.entries.length ? html`
+          <section aria-labelledby="created-writing-questions-heading">
+            <h2 id="created-writing-questions-heading">My created questions</h2>
+            <p>Edit a question you have already created or assign it to someone.</p>
+            <div class="questionaire-english-assignment-list">
+              ${this.entries.map(entry => html`
+                <article class="questionaire-english-assignment-card">
+                  <div>
+                    <span>${entry.practiceType === 'paragraph' ? 'Paragraph' : 'Essay'}</span>
+                    <h2>${entry.prompt ?? entry.title}</h2>
+                    ${entry.prompt && entry.prompt !== entry.title ? html`<p>${entry.title}</p>` : nothing}
+                    <small>Created question</small>
+                  </div>
+                  <div class="questionaire-english-assignment-actions">
+                    <button type="button" aria-label="Edit ${entry.title}"
+                      title="Edit question" @click=${() => this.editEntry(entry)}>
+                      <icon-lucide-file-text aria-hidden="true"></icon-lucide-file-text>
+                    </button>
+                    <button type="button" aria-label="Assign ${entry.title}"
+                      title="Assign question" @click=${() => this.assignEntry(entry)}>
+                      <icon-lucide-calendar-plus aria-hidden="true"></icon-lucide-calendar-plus>
+                    </button>
+                  </div>
+                </article>
+              `)}
+            </div>
+          </section>
         ` : nothing}
-        <div class="questionaire-english-assignment-list">
+        <section aria-labelledby="writing-question-ideas-heading">
+          <h2 id="writing-question-ideas-heading">Question ideas</h2>
+          <p>These are ideas you can use for independent practice or assign as-is.</p>
+          <div class="questionaire-english-assignment-list">
           ${this.prompts.map(prompt => html`
             <article class="questionaire-english-assignment-card">
               <div>
@@ -134,7 +189,8 @@ export default class QuestionaireEnglishAssignments extends WebComponent {
               </button>
             </article>
           `)}
-        </div>
+          </div>
+        </section>
       </section>
     `
   }

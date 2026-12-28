@@ -18,7 +18,9 @@ export interface QuestionaireQuestionSummary {
   sectionInformation?: string
 }
 
-export async function loadQuestionaireQuestionSummaries (store: LiveStore, subject: NamedNode): Promise<QuestionaireQuestionSummary[]> {
+export async function loadQuestionaireQuestionSummaries (
+  store: LiveStore, subject: NamedNode, { publishedOnly = false } = {}
+): Promise<QuestionaireQuestionSummary[]> {
   const fetcher = store.fetcher
   if (!fetcher) {
     throw new Error('Missing fetcher on questionnaire store')
@@ -28,18 +30,19 @@ export async function loadQuestionaireQuestionSummaries (store: LiveStore, subje
   const draft = sym(`${baseUrl}draft.ttl`)
   const draftDoc = draft.doc()
   const publishedQuestionStatements = store.statementsMatching(subject, questionairePredicates.questionnaire.question, undefined, subject.doc())
-  if (publishedQuestionStatements.length === 0) {
+  const usePublished = publishedOnly || publishedQuestionStatements.length > 0
+  if (!usePublished) {
     await fetcher.load(draftDoc)
   }
 
-  let questionStatements = publishedQuestionStatements.length > 0
+  let questionStatements = usePublished
     ? publishedQuestionStatements
     : store.statementsMatching(draft, questionairePredicates.questionnaire.question, undefined, draftDoc)
   const sectionStatements = store.statementsMatching(
-    publishedQuestionStatements.length > 0 ? subject : draft,
+    usePublished ? subject : draft,
     questionairePredicates.questionnaire.section,
     undefined,
-    publishedQuestionStatements.length > 0 ? subject.doc() : draftDoc
+    usePublished ? subject.doc() : draftDoc
   )
   if (sectionStatements.length) {
     await Promise.all(sectionStatements
@@ -50,7 +53,7 @@ export async function loadQuestionaireQuestionSummaries (store: LiveStore, subje
         ? store.statementsMatching(section.object as NamedNode, questionairePredicates.questionnaire.question, undefined, (section.object as NamedNode).doc())
         : []
     )
-    questionStatements = nested
+    questionStatements = publishedOnly ? [...questionStatements, ...nested] : nested
   }
   const questionSummaries = await Promise.all(
     questionStatements.map(async (statement) => {

@@ -7,6 +7,7 @@ import '~icons/lucide/play'
 import '~icons/lucide/users'
 import '~icons/lucide/share-2'
 import '~icons/lucide/calendar-plus'
+import '~icons/lucide/printer'
 
 @customElement('questionaire-take-section')
 export default class QuestionaireTakeSection extends WebComponent {
@@ -86,6 +87,16 @@ export default class QuestionaireTakeSection extends WebComponent {
                 <button type="button" aria-label=${`Share ${entry.title}`}
                   @click=${() => this.dispatchAction('questionaire-home-share-quiz', entry.subject.uri)}>
                   <icon-lucide-share-2 aria-hidden="true"></icon-lucide-share-2>
+                </button>
+              ` : nothing}
+              ${entry.kind === 'quiz' ? html`
+                <button type="button" aria-label=${`Print ${entry.title}`}
+                  @click=${() => this.dispatchAction('questionaire-home-print-resource', {
+                    resource: entry.subject,
+                    title: entry.title,
+                    kind: 'quiz'
+                  })}>
+                  <icon-lucide-printer aria-hidden="true"></icon-lucide-printer>
                 </button>
               ` : nothing}
               ${this.showTrackerAction && entry.kind === 'quiz' ? html`

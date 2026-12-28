@@ -11,9 +11,18 @@ import questionairePane from '../index'
 import { configureQuizAiService } from '../service/quizAiService'
 import { readWorkspaceCatalog, recordWorkspaceCatalogChange, writeWorkspaceCatalog } from '../service/workspaceCatalog'
 import { loadQuestionnaireResults } from '../service/questionnaireResults'
-import { loadEnglishPracticeAttempts, loadEnglishPracticeDrafts } from '../service/englishPracticePersistence'
+import {
+  createWritingPracticeResource,
+  loadEnglishPracticeAttempts,
+  loadEnglishPracticeDrafts,
+  loadWritingPracticeResources
+} from '../service/englishPracticePersistence'
+import type { EnglishPracticeAttempt, EnglishPracticeType } from '../service/englishPracticePersistence'
+import { createStudyModule, loadStudyModules, storeAssignedStudyModule } from '../service/studyModulePersistence'
+import { loadInboxSharedDocuments, loadStoredSharedDocuments, loadWorkspaceDocuments, storeSharedDocument } from '../service/workspaceDocuments'
 import { loadStudyLearningProgress, studyDeckMetrics } from '../service/studyLearningProgress'
 import { showPokemonLevelUp } from '../components/standalone/pokemon-level-up/PokemonLevelUpDialog'
+import StudyPlannerAddDialog from '../components/standalone/study-planner/StudyPlannerAddDialog'
 import { getAppServicesEndpoint } from './quizSidecarConfig'
 import '../components/provider/QuestionaireProvider'
 import '../components/create/main-view/MainView'
@@ -27,7 +36,8 @@ import '../questionairePane.css'
 import './standalone.css'
 import { isHttpUrl, loginReturnPath, parseStandaloneUrl } from './url'
 import { getStandaloneLoginIssuer } from './accountLinks'
-import PodContainerPickerDialog from './PodContainerPickerDialog'
+import { printContent, printResource } from './printable'
+import PodContainerPickerDialog, { type CreationFormat } from './PodContainerPickerDialog'
 import {
   addToTypeIndex,
   crawlQuestionnaireContainers,
@@ -73,6 +83,7 @@ import QuestionnaireAccessSelectionDialog from '../components/standalone/questio
 import { loadChatInboxNotifications, sendChatInboxNotifications, type ChatInboxNotification } from '../service/chatNotifications'
 import { markInboxNotificationRead } from '../service/inboxNotifications'
 import { loadStudyTaskAssignments, type StudyTaskAssignment } from '../service/studyTaskNotifications'
+import type { WorkspaceDocument } from '../service/workspaceDocuments'
 import { loadStudyTracker, saveStudyTracker } from '../service/studyTrackerPersistence'
 import './welcome'
 import './questionnaire'
@@ -393,7 +404,8 @@ async function loadStudyDecks (
 async function renderContainerPicker (
   me: NamedNode,
   initialUrl: string | undefined,
-  format: 'quiz' | 'survey' | 'learning-module' = 'quiz'
+  format: CreationFormat = 'quiz',
+  writingPracticeType: EnglishPracticeType = 'paragraph'
 ): Promise<void> {
   const storageUrl = initialUrl || await findStorageContainer(me)
   if (!storageUrl) throw new Error('Your Pod profile does not advertise a storage container.')
@@ -402,8 +414,10 @@ async function renderContainerPicker (
   dialog.store = store
   dialog.storageUrl = storageUrl
   dialog.format = format
-  dialog.onCreate = (baseUrl: string, name: string, selectedFormat: 'quiz' | 'survey' | 'learning-module') =>
-    createQuestionnaire(baseUrl, me, name, selectedFormat)
+  dialog.onCreate = (baseUrl: string, name: string, selectedFormat: CreationFormat) =>
+    selectedFormat === 'writing-practice'
+      ? createWritingPractice(baseUrl, me, name, writingPracticeType, storageUrl)
+      : createQuestionnaire(baseUrl, me, name, selectedFormat)
   dialog.onClose = () => dialog.remove()
   document.body.appendChild(dialog)
 }
@@ -504,6 +518,32 @@ async function createQuestionnaire (
 
 }
 
+async function createWritingPractice (
+  baseUrl: string,
+  me: NamedNode,
+  name: string,
+  practiceType: EnglishPracticeType,
+  catalogWorkspaceUrl: string
+): Promise<void> {
+  const created = await createWritingPracticeResource(store, me, baseUrl, name, practiceType)
+  const catalogError = await recordWorkspaceCatalogChange(
+    store, me,
+    { writingPractice: { resource: created.resource, title: created.title, practiceType: created.practiceType } },
+    catalogWorkspaceUrl
+  )
+  await renderEnglishPractice(
+    me,
+    created.practiceType,
+    created.practiceType === 'paragraph' ? 'custom-paragraph' : 'custom',
+    '',
+    created.folderUrl,
+    undefined,
+    false,
+    created.resource
+  )
+  if (catalogError) message(catalogError, 'error')
+}
+
 function requestQuestionnaireWorkspaceConsent (): Promise<boolean> {
   return new Promise(resolve => {
     const dialog = new WorkspaceConsentDialog()
@@ -574,9 +614,13 @@ async function renderEnglishPractice (
   me: NamedNode,
   initialPracticeType: 'paragraph' | 'essay',
   initialPromptId = '',
-  initialPromptText = ''
+  initialPromptText = '',
+  practiceFolderUrl?: string,
+  initialAttempt?: EnglishPracticeAttempt,
+  initialShowHistory = false,
+  practiceResource?: NamedNode
 ): Promise<void> {
-  const workspaceUrl = await ensureQuestionnaireWorkspaceWithConsent(me)
+  const workspaceUrl = practiceFolderUrl ?? await ensureQuestionnaireWorkspaceWithConsent(me)
   if (!workspaceUrl) {
     message('A Questionnaires workspace is required for English practice.')
     return
@@ -595,9 +639,12 @@ async function renderEnglishPractice (
         .store=${store}
         .user=${me}
         .workspaceUrl=${workspaceUrl}
+        .practiceResource=${practiceResource}
         .initialPracticeType=${initialPracticeType}
         .initialPromptId=${initialPromptId}
         .initialPromptText=${initialPromptText}
+        .initialAttempt=${initialAttempt}
+        .initialShowHistory=${initialShowHistory}
       ></questionaire-standalone-english-practice>
     `,
     app.currentViewKey === 'library'
@@ -630,6 +677,8 @@ async function renderLibrary (me: NamedNode): Promise<void> {
   home.pokemonProgress = undefined
   home.quizAverages = {}
   home.studyDecks = []
+  home.writingPracticeEntries = []
+  home.writingPracticeAttempts = []
   home.sharedStudyDecks = []
   home.chatInboxNotifications = []
   home.chatConversations = []
@@ -870,15 +919,50 @@ async function renderLibrary (me: NamedNode): Promise<void> {
     renderDocumentGeneration({ app, me, endpoint, store, fileTitle, escapeHtml, findStorageContainer, renderLibrary })
   })
   home.addEventListener('questionaire-home-open-english', event => {
-    const practiceType = (event as CustomEvent<unknown>).detail === 'essay' ? 'essay' : 'paragraph'
-    void renderEnglishPractice(me, practiceType).catch(error => {
+    const detail = (event as CustomEvent<EnglishPracticeType | EnglishPracticeAttempt | { practiceType: EnglishPracticeType, resource?: NamedNode }>).detail
+    const attempt = typeof detail === 'object' && detail !== null && 'promptId' in detail && 'feedback' in detail
+      ? detail as EnglishPracticeAttempt
+      : undefined
+    const practiceType = attempt?.practiceType ??
+      (typeof detail === 'object' && detail !== null && 'practiceType' in detail
+        ? detail.practiceType
+        : detail === 'essay' ? 'essay' : 'paragraph')
+    const resource = !attempt && typeof detail === 'object' && detail !== null && 'resource' in detail
+      ? detail.resource
+      : undefined
+    void renderEnglishPractice(me, practiceType, attempt?.promptId ?? '', attempt?.prompt ?? '', undefined, attempt, false, resource).catch(error => {
       message(`Unable to open English practice: ${error instanceof Error ? error.message : String(error)}`, 'error')
+    })
+    home.addEventListener('questionaire-home-open-english-attempts', () => {
+      void renderEnglishPractice(me, 'paragraph', '', '', undefined, undefined, true).catch(error => {
+        message(`Unable to open English attempts: ${error instanceof Error ? error.message : String(error)}`, 'error')
+      })
     })
   })
   home.addEventListener('questionaire-home-open-pod', () => {
     void openStorageFileDialog(me).catch((error: unknown) => {
       setStatus(error instanceof Error ? error.message : 'Unable to browse your Pod.', 'error')
     })
+  })
+  home.addEventListener('questionaire-home-print-content', event => {
+    const detail = (event as CustomEvent<{ title?: string, content?: string }>).detail
+    if (!detail?.title || detail.content === undefined) {
+      message('Unable to prepare this resource for printing.', 'error')
+      return
+    }
+    printContent(detail.title, detail.content)
+  })
+  home.addEventListener('questionaire-home-print-resource', event => {
+    const detail = (event as CustomEvent<{ resource?: NamedNode, title?: string, kind?: 'quiz' | 'document' }>).detail
+    if (!detail?.resource || !detail.title) {
+      message('Unable to prepare this resource for printing.', 'error')
+      return
+    }
+    try {
+      printResource(store, detail.resource, detail.title, detail.kind)
+    } catch (error) {
+      message(error instanceof Error ? error.message : 'Unable to print this resource.', 'error')
+    }
   })
   const openFriendChat = (conversationId = ''): void => {
     if (!friendChatClient) return
@@ -967,6 +1051,53 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       const failure = error instanceof Error ? error.message : 'Unable to add the study task to your planner.'
       home.chatInboxStatus = failure
       setStatus(failure, 'error')
+    })
+    home.addEventListener('questionaire-home-store-study-module', event => {
+      const task = (event as CustomEvent<StudyTaskAssignment>).detail
+      if (!task?.resource || !workspaceUrl) return
+      void storeAssignedStudyModule(store, me, workspaceUrl, task.resource).then(async module => {
+        const savedQuestionnaires: QuestionnaireEntry[] = []
+        for (const step of module.steps) {
+          try {
+            await loadResource(store, step.resource)
+            let entry: QuestionnaireEntry | undefined
+            try {
+              entry = entriesFromSubjects(store, [step.resource], new Map())[0]
+            } catch {
+              entry = undefined
+            }
+            if (entry?.kind === 'quiz' || entry?.kind === 'survey') {
+              await storeSharedQuestionnaire(store, me, workspaceUrl, {
+                ...entry,
+                stored: true,
+                read: true,
+                sharedBy: { uri: '', label: 'Study Module' }
+              })
+              savedQuestionnaires.push(entry)
+            } else {
+              await storeSharedDocument(store, me, workspaceUrl, {
+                resource: step.resource,
+                title: step.title,
+                folder: 'Study Module resources'
+              })
+            }
+          } catch {
+            // Keep the module available even when an individual resource catalog entry cannot be created.
+          }
+        }
+        home.studyModules = [...home.studyModules.filter(candidate => candidate.resource.uri !== module.resource.uri), module]
+        home.savedEntries = [
+          ...home.savedEntries.filter(entry => !savedQuestionnaires.some(saved => saved.subject.uri === entry.subject.uri)),
+          ...savedQuestionnaires
+        ]
+        await deleteInboxNotification(store, me, sym(task.uri))
+        home.chatInboxStatus = `${module.title} was added to My Study Modules.`
+        home.showStudyModules()
+      }).catch(error => {
+        const failure = error instanceof Error ? error.message : 'Unable to add the Study Module to your library.'
+        home.chatInboxStatus = failure
+        setStatus(failure, 'error')
+      })
     })
     home.addEventListener('questionaire-home-open-study-task', event => {
       const task = (event as CustomEvent<StudyTaskAssignment>).detail
@@ -1065,6 +1196,53 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       setStatus(error instanceof Error ? error.message : 'Unable to open quiz sharing.', 'error')
     }
   })
+  home.addEventListener('questionaire-home-assign-document', event => {
+    const document = (event as CustomEvent<WorkspaceDocument>).detail
+    if (!document?.resource?.value) return
+    const entry = {
+      subject: document.resource,
+      title: document.title,
+      description: '',
+      kind: 'survey' as const,
+      questionCount: 0,
+      indexes: { public: false, private: false }
+    }
+    showDialog<StudyPlannerAddDialog>(StudyPlannerAddDialog, {
+      props: {
+        entry,
+        activityResource: document.resource,
+        activityTitle: document.title,
+        activityLabel: 'document',
+        store,
+        user: me
+      }
+    })
+  })
+  home.addEventListener('questionaire-home-share-document', event => {
+    const document = (event as CustomEvent<WorkspaceDocument>).detail
+    if (!document?.resource?.value) return
+    showDialog<QuestionnaireAccessControlModal>(QuestionnaireAccessControlModal, {
+      props: {
+        resources: [{ uri: document.resource.value, type: 'document', label: document.title }],
+        store
+      }
+    })
+  })
+  home.addEventListener('questionaire-home-store-document', event => {
+    const document = (event as CustomEvent<WorkspaceDocument>).detail
+    if (!document?.resource?.value || !workspaceUrl) return
+    void storeSharedDocument(store, me, workspaceUrl, document).then(() => {
+      home.documents = [
+        ...home.documents.filter(candidate => candidate.resource.value !== document.resource.value),
+        { ...document, stored: true, notification: undefined }
+      ]
+      home.status = `${document.title} was added to My Documents.`
+      home.statusKind = 'info'
+    }).catch(error => {
+      home.status = error instanceof Error ? error.message : 'Unable to add the shared document.'
+      home.statusKind = 'error'
+    })
+  })
   home.addEventListener('questionaire-home-manage-access', () => {
     if (!home.publishedAccessReady) {
       setStatus('Published quizzes are still being checked. Please try again shortly.', 'info')
@@ -1155,7 +1333,7 @@ async function renderLibrary (me: NamedNode): Promise<void> {
   })
 
   home.addEventListener('questionaire-home-create', event => {
-    const format = (event as CustomEvent<{ format?: 'quiz' | 'survey' | 'learning-module' }>).detail?.format ?? 'quiz'
+    const format = (event as CustomEvent<{ format?: CreationFormat }>).detail?.format ?? 'quiz'
     void (async () => {
       if (!workspaceUrl) {
         workspaceUrl = await ensureQuestionnaireWorkspaceWithConsent(me) ?? ''
@@ -1172,6 +1350,73 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       message(error instanceof Error ? error.message : 'Unable to browse your Pod.', 'error')
     })
   })
+  home.addEventListener('questionaire-home-create-writing-practice', (event) => {
+    const practiceType = (event as CustomEvent<{ practiceType?: EnglishPracticeType }>).detail?.practiceType ?? 'paragraph'
+    void (async () => {
+      if (!workspaceUrl) {
+        workspaceUrl = await ensureQuestionnaireWorkspaceWithConsent(me) ?? ''
+      }
+      if (!workspaceUrl) {
+        home.status = 'Create your Questionnaires workspace before creating writing practice.'
+        home.statusKind = 'info'
+        return
+      }
+      home.workspaceReady = true
+      home.workspaceUrl = workspaceUrl
+      await renderContainerPicker(me, workspaceUrl, 'writing-practice', practiceType)
+    })().catch((error: unknown) => {
+      message(error instanceof Error ? error.message : 'Unable to browse your Pod.', 'error')
+    })
+  })
+  home.addEventListener('questionaire-home-edit-writing-practice', (event) => {
+    const detail = (event as CustomEvent<{
+      practiceType?: EnglishPracticeType
+      title?: string
+      prompt?: string
+      folderUrl?: string
+    }>).detail
+    if (!detail?.title || !detail.folderUrl ||
+        (detail.practiceType !== 'paragraph' && detail.practiceType !== 'essay')) {
+      message('Unable to open the selected writing question.', 'error')
+      return
+    }
+    void renderEnglishPractice(
+      me,
+      detail.practiceType,
+      detail.practiceType === 'paragraph' ? 'custom-paragraph' : 'custom',
+      detail.prompt ?? detail.title,
+      detail.folderUrl
+    ).catch(error => {
+      message(`Unable to open writing question: ${error instanceof Error ? error.message : String(error)}`, 'error')
+    })
+  })
+    home.addEventListener('questionaire-home-create-study-module', (event) => {
+      const detail = (event as CustomEvent<{
+        title?: string
+        description?: string
+        steps?: Array<{ title: string, resource: string, completionRule: 'submitted' | 'opened' }>
+      }>).detail
+      void (async () => {
+        if (!workspaceUrl) workspaceUrl = await ensureQuestionnaireWorkspaceWithConsent(me) ?? ''
+        if (!workspaceUrl || !detail?.title || !detail.steps?.length) {
+          home.status = 'A Study Module needs a workspace, title, and at least one step.'
+          home.statusKind = 'error'
+          return
+        }
+        const folderUrl = `${workspaceUrl.replace(/\/?$/, '/')}${encodeURIComponent(detail.title)}/`
+        await createStudyModule(store, me, folderUrl, detail.title, detail.description ?? '', detail.steps.map(step => ({
+          title: step.title,
+          resource: sym(step.resource),
+          completionRule: step.completionRule
+        })))
+        home.studyModules = await loadStudyModules(store, me, workspaceUrl)
+        home.status = 'Study Module draft saved.'
+        home.statusKind = 'info'
+      })().catch(error => {
+        home.status = error instanceof Error ? error.message : 'Unable to create the Study Module.'
+        home.statusKind = 'error'
+      })
+    })
   home.addEventListener('questionaire-home-open', (event) => {
     const detail = (event as CustomEvent<NamedNode | { resource?: NamedNode, label?: string }>).detail
     const subject: NamedNode | undefined = detail && 'resource' in detail
@@ -1411,6 +1656,27 @@ async function renderLibrary (me: NamedNode): Promise<void> {
     }
   }
   if (workspaceUrl) {
+    home.loadingDocuments = true
+    void Promise.all([
+      loadWritingPracticeResources(store, me, workspaceUrl),
+      loadEnglishPracticeAttempts(store, me, workspaceUrl),
+      loadStudyModules(store, me, workspaceUrl),
+      loadWorkspaceDocuments(store, me, workspaceUrl),
+      loadInboxSharedDocuments(store, me).catch(() => []),
+      loadStoredSharedDocuments(store, me, workspaceUrl).catch(() => [])
+    ]).then(([entries, attempts, modules, documents, sharedDocuments, storedDocuments]) => {
+      home.writingPracticeEntries = entries
+      home.writingPracticeAttempts = attempts
+      home.studyModules = modules
+      const mergedDocuments = new Map([...documents, ...sharedDocuments, ...storedDocuments].map(document => [document.resource.value, document]))
+      storedDocuments.forEach(document => mergedDocuments.set(document.resource.value, document))
+      home.documents = [...mergedDocuments.values()]
+      home.loadingDocuments = false
+    }).catch(error => {
+      home.loadingDocuments = false
+      home.status = error instanceof Error ? error.message : 'Unable to load Writing Practice resources.'
+      home.statusKind = 'error'
+    })
     const catalogStartedAt = performance.now()
     try {
       const catalog = await readWorkspaceCatalog(store, me, workspaceUrl)
