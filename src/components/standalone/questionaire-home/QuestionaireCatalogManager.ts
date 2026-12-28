@@ -16,7 +16,6 @@ import '~icons/lucide/check-circle-2'
 import '~icons/lucide/alert-triangle'
 import '~icons/lucide/pencil'
 import '~icons/lucide/trash-2'
-import '~icons/lucide/refresh-cw'
 
 @customElement('questionaire-catalog-manager')
 export default class QuestionaireCatalogManager extends WebComponent {
@@ -35,7 +34,7 @@ export default class QuestionaireCatalogManager extends WebComponent {
   private accessor entries: CatalogResourceEntry[] = []
 
   @state()
-  private accessor loading = false
+  private accessor loading = true
 
   @state()
   private accessor saving = false
@@ -62,6 +61,7 @@ export default class QuestionaireCatalogManager extends WebComponent {
   private async refresh (): Promise<void> {
     if (!this.store || !this.user || !this.workspaceUrl) {
       this.error = 'Your Questionnaires workspace is not available.'
+      this.loading = false
       return
     }
     this.loading = true
@@ -145,11 +145,6 @@ export default class QuestionaireCatalogManager extends WebComponent {
             <h1 id="catalog-manager-title">Manage catalog</h1>
             <p>Review the resources indexed in your catalog. Updating an entry changes the catalog link, not the Pod resource.</p>
           </div>
-          <solid-ui-button variant="secondary" ?disabled=${this.loading || this.saving}
-            @click=${() => { void this.refresh() }}>
-            <icon-lucide-refresh-cw slot="icon" aria-hidden="true"></icon-lucide-refresh-cw>
-            Check links
-          </solid-ui-button>
         </header>
         ${this.status ? html`<p class="status" role="status">${this.status}</p>` : nothing}
         ${this.error ? html`<p class="error" role="alert">${this.error}</p>` : nothing}
@@ -179,12 +174,10 @@ export default class QuestionaireCatalogManager extends WebComponent {
                   <solid-ui-button variant="ghost" aria-label="Edit catalog entry"
                     ?disabled=${this.saving} @click=${() => this.beginEdit(entry)}>
                     <icon-lucide-pencil slot="icon" aria-hidden="true"></icon-lucide-pencil>
-                    Edit
                   </solid-ui-button>
                   <solid-ui-button variant="ghost" aria-label="Remove catalog entry"
                     ?disabled=${this.saving} @click=${() => { void this.removeEntry(entry) }}>
                     <icon-lucide-trash-2 slot="icon" aria-hidden="true"></icon-lucide-trash-2>
-                    Remove
                   </solid-ui-button>
                 </div>
               </article>
