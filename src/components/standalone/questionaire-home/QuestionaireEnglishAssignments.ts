@@ -9,6 +9,8 @@ import { englishEssayPrompts } from '../../../data/englishEssayPrompts'
 import StudyPlannerAddDialog from '../study-planner/StudyPlannerAddDialog'
 
 import 'solid-ui/components/button'
+import 'solid-ui/components/combobox'
+import 'solid-ui/components/combobox-option'
 import '~icons/lucide/calendar-plus'
 import '~icons/lucide/pen-line'
 import '~icons/lucide/file-text'
@@ -46,7 +48,14 @@ export default class QuestionaireEnglishAssignments extends WebComponent {
   }
 
   private assign (prompt: Prompt): void {
-    if (!this.store || !this.user || !this.workspaceUrl) return
+    if (!this.store || !this.user) return
+    if (!this.workspaceUrl) {
+      this.dispatchEvent(new CustomEvent('questionaire-home-create-workspace', {
+        bubbles: true,
+        composed: true
+      }))
+      return
+    }
     const promptId = prompt.id
     const resource = englishPracticeDraftResource(this.workspaceUrl, this.practiceType, promptId)
     showDialog(StudyPlannerAddDialog, {
@@ -73,13 +82,24 @@ export default class QuestionaireEnglishAssignments extends WebComponent {
     })
   }
 
+  private onPracticeTypeChange (event: Event): void {
+    const value = (event.target as HTMLInputElement).value
+    if (value === 'paragraph' || value === 'essay') this.practiceType = value
+  }
+
   render () {
-    const title = this.practiceType === 'paragraph' ? 'Paragraph assignments' : 'Essay assignments'
     return html`
       <section class="questionaire-english-assignments" aria-labelledby="questionaire-english-assignments-heading">
         <span class="questionaire-home-kicker">English</span>
-        <h1 id="questionaire-english-assignments-heading">${title}</h1>
-        <p>Choose an existing prompt or create your own, then assign it to a contact.</p>
+        <h1 id="questionaire-english-assignments-heading">Writing assignments</h1>
+        <p>Choose a paragraph or essay question, then assign it to a contact.</p>
+        <label>
+          Writing type
+          <solid-ui-combobox .value=${this.practiceType} @change=${this.onPracticeTypeChange}>
+            <solid-ui-combobox-option value="paragraph">Paragraph</solid-ui-combobox-option>
+            <solid-ui-combobox-option value="essay">Essay</solid-ui-combobox-option>
+          </solid-ui-combobox>
+        </label>
         <button type="button" @click=${() => { this.showCustomPrompt = !this.showCustomPrompt; this.requestUpdate() }}>
           <icon-lucide-pen-line aria-hidden="true"></icon-lucide-pen-line>
           Create your own ${this.label} question
