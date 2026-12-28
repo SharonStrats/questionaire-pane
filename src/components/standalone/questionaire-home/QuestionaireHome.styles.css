@@ -755,33 +755,6 @@ h1 {
   width: 14px;
   height: 14px;
 }
-.questionaire-home-area-switcher {
-  display: grid;
-  gap: 4px;
-  padding: 4px;
-  border-radius: 10px;
-  background: var(--solid-ui-color-gray-50, #f8f8fc);
-}
-.questionaire-home-area-switcher button {
-  padding: 8px 10px;
-  border: 0;
-  border-radius: 7px;
-  color: var(--solid-ui-color-gray-500, #77758b);
-  background: transparent;
-  font-size: 11px;
-  font-weight: 600;
-  text-align: left;
-  cursor: pointer;
-}
-.questionaire-home-area-switcher button:focus-visible {
-  outline: 2px solid var(--solid-ui-color-primary, #6656d1);
-  outline-offset: 2px;
-}
-.questionaire-home-area-switcher__item--active {
-  color: var(--solid-ui-color-primary, #5e4bd5) !important;
-  background: var(--solid-ui-color-white, #fff) !important;
-  box-shadow: 0 1px 3px rgb(44 38 91 / 12%);
-}
 .questionaire-home-sidebar-nav {
   display: flex;
   flex-direction: column;

@@ -44,14 +44,6 @@ export default class QuestionaireSidebar extends WebComponent {
     return this
   }
 
-  private selectArea (area: QuestionaireSidebarArea): void {
-    this.dispatchEvent(new CustomEvent<QuestionaireSidebarArea>('questionaire-sidebar-area-select', {
-      bubbles: true,
-      composed: true,
-      detail: area
-    }))
-  }
-
   private renderItem (nav: QuestionaireSidebarNav | 'english', label: string, icon: TemplateResult, options: {
     activity?: 'paragraph' | 'essay'
     subitem?: boolean
@@ -135,12 +127,6 @@ export default class QuestionaireSidebar extends WebComponent {
             ${this.renderNavigation(true)}
           </solid-ui-menu>
           <span>Solid Learn</span>
-        </div>
-        <div class="questionaire-home-area-switcher" role="group" aria-label="Learning area">
-          <button type="button" class=${this.area === 'learning' ? 'questionaire-home-area-switcher__item--active' : ''}
-            @click=${() => this.selectArea('learning')}>My Learning</button>
-          <button type="button" class=${this.area === 'content' ? 'questionaire-home-area-switcher__item--active' : ''}
-            @click=${() => this.selectArea('content')}>Content Studio</button>
         </div>
         <nav class="questionaire-home-sidebar-nav" aria-label="${areaLabel} navigation">
           ${this.renderNavigation()}

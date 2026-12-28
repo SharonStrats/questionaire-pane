@@ -7,6 +7,8 @@ import styles from './PageHeader.styles.css'
 import 'solid-ui/components/account'
 import 'solid-ui/components/login-button'
 import 'solid-ui/components/provider'
+import '~icons/lucide/book-open'
+import '~icons/lucide/square-pen'
 
 @customElement('questionaire-standalone-page-header')
 export default class PageHeader extends WebComponent {
@@ -34,8 +36,14 @@ export default class PageHeader extends WebComponent {
         <solid-ui-provider>
           ${this.loggedIn
             ? html`<solid-ui-account .menuItems=${[
-                { label: 'My Learning', onSelected: () => this.selectArea('learning') },
-                { label: 'Content Studio', onSelected: () => this.selectArea('content') }
+                {
+                  label: html`<icon-lucide-book-open slot="left-icon" aria-hidden="true"></icon-lucide-book-open>My Learning`,
+                  onSelected: () => this.selectArea('learning')
+                },
+                {
+                  label: html`<icon-lucide-square-pen slot="left-icon" aria-hidden="true"></icon-lucide-square-pen>Content Studio`,
+                  onSelected: () => this.selectArea('content')
+                }
               ]}></solid-ui-account>`
             : html`
               <solid-ui-login-button>
