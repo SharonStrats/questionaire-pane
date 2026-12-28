@@ -15,6 +15,14 @@ export default class PageHeader extends WebComponent {
   @property({ type: Boolean })
   accessor loggedIn = false
 
+  private selectArea (area: 'learning' | 'content'): void {
+    document.querySelector('#app')?.dispatchEvent(new CustomEvent('questionaire-standalone-area-select', {
+      bubbles: true,
+      composed: true,
+      detail: area
+    }))
+  }
+
   render () {
     return html`
       <div class="page-header-inner">
@@ -25,7 +33,10 @@ export default class PageHeader extends WebComponent {
         <button class="page-header-icon" type="button" aria-label="Bookmarks">♡</button>
         <solid-ui-provider>
           ${this.loggedIn
-            ? html`<solid-ui-account></solid-ui-account>`
+            ? html`<solid-ui-account .menuItems=${[
+                { label: 'My Learning', onSelected: () => this.selectArea('learning') },
+                { label: 'Content Studio', onSelected: () => this.selectArea('content') }
+              ]}></solid-ui-account>`
             : html`
               <solid-ui-login-button>
                 <button class="page-header-login" type="button" slot="trigger">Log in</button>

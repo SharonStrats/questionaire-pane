@@ -114,6 +114,21 @@ app.addEventListener('questionaire-take-review-visibility', (event) => {
   document.querySelector<HTMLElement>('#PageHeader')?.toggleAttribute('hidden', visible)
 })
 app.addEventListener('questionaire-standalone-home', () => returnToHome())
+app.addEventListener('questionaire-standalone-area-select', event => {
+  const area = (event as CustomEvent<'learning' | 'content'>).detail
+  const applyArea = (): boolean => {
+    const home = app.querySelector<QuestionaireHome>('questionaire-home')
+    if (!home) return false
+    home.selectArea(area)
+    return true
+  }
+
+  if (applyArea()) return
+  const me = authn.currentUser()
+  if (me) void renderLibrary(me).then(() => {
+    applyArea()
+  })
+})
 
 function getQuizGameEndpoint (): string {
   const configured = import.meta.env.VITE_QUIZ_GAME_ENDPOINT?.trim()

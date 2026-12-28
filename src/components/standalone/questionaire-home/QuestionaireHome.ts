@@ -260,7 +260,11 @@ export default class QuestionaireHome extends WebComponent {
   }
 
   private handleAreaSelection (event: CustomEvent<QuestionaireSidebarArea>): void {
-    this.area = event.detail
+    this.selectArea(event.detail)
+  }
+
+  selectArea (area: QuestionaireSidebarArea): void {
+    this.area = area
     this.activeNav = 'home'
     this.section = 'mine'
     this.friendsOpen = false

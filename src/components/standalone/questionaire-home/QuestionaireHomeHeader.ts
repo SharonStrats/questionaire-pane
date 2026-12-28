@@ -2,9 +2,7 @@ import { html } from 'lit'
 import { property } from 'lit/decorators.js'
 import { customElement, WebComponent } from 'solid-ui'
 
-import 'solid-ui/components/account'
 import 'solid-ui/components/button'
-import 'solid-ui/components/provider'
 import '~icons/lucide/search'
 import '~icons/lucide/users'
 import '~icons/lucide/inbox'
@@ -75,7 +73,6 @@ export default class QuestionaireHomeHeader extends WebComponent {
               @click=${() => this.dispatchAction('questionaire-home-open-pod')}>
               <icon-lucide-folder-open slot="icon" aria-hidden="true"></icon-lucide-folder-open>
             </solid-ui-button>
-            <solid-ui-provider><solid-ui-account></solid-ui-account></solid-ui-provider>
           </div>
         </div>
       </header>
