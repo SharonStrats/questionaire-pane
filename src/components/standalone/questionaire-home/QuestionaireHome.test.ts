@@ -139,6 +139,16 @@ describe('questionnaire home quiz list', () => {
     expect(quizIndex).toBeGreaterThan(crewIndex)
   })
 
+  it('keeps the questionnaire library out of My Learning Home', async () => {
+    const element = new QuestionaireHome()
+    element.entries = [...entries(1), questionnaireEntry(0)]
+    document.body.append(element)
+    const overview = await renderedHomeSection(element)
+
+    expect(overview.querySelector('questionaire-file-library')).toBeNull()
+    expect(overview.textContent).not.toContain('questionnaires')
+  })
+
   it('places published surveys after study cards on Home', async () => {
     const element = new QuestionaireHome()
     const survey = questionnaireEntry(0)

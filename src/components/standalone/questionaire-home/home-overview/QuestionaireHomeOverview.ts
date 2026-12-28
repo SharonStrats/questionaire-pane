@@ -5,14 +5,12 @@ import type { QuestionnaireEntry } from '../../../../standalone/library'
 import type { PokemonProgress } from '../../../../service/pokemonProgress'
 import type { FriendSummary } from '../QuestionaireFriendsPanel'
 import type { StudyDeckSummary } from '../QuestionaireStudyCardsSection'
-import infoIcon from '../../../../assets/questionnaire-home/info.svg'
 
 import '../QuestionaireHomeEmptyState'
 import '../QuestionaireLearningSpaceHeader'
 import '../QuestionaireStudyCrew'
 import '../QuestionaireTakeSection'
 import '../QuestionaireStudyCardsSection'
-import '../QuestionaireFileLibrary'
 import 'solid-ui/components/spinner'
 
 @customElement('questionaire-home-overview')
@@ -86,10 +84,6 @@ export default class QuestionaireHomeOverview extends WebComponent {
         emptyDescription="Create a survey or ask someone to share one with you."
         .showAll=${true}
       ></questionaire-take-section>
-      <questionaire-file-library
-        .entries=${this.entries}
-        .quizAverages=${this.quizAverages}
-      ></questionaire-file-library>
     `
   }
 
@@ -105,11 +99,6 @@ export default class QuestionaireHomeOverview extends WebComponent {
         ${this.status && (!this.showEmpty || this.statusKind === 'error')
           ? html`<p class="questionaire-home-status questionaire-home-status--${this.statusKind}">${this.status}</p>`
           : nothing}
-        ${!this.showEmpty && this.entries.length ? html`
-          <div class="questionaire-home-count">${this.entries.length} questionnaire${this.entries.length === 1 ? '' : 's'}
-            <img src=${infoIcon} alt="" aria-hidden="true">
-          </div>
-        ` : nothing}
         ${this.entries.length === 0 && !hasQuizzesToTake
           ? this.loadingCreatedQuizzes
             ? html`<p role="status" class="questionaire-home-status questionaire-home-loading">
