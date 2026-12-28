@@ -919,6 +919,24 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       home.chatInboxStatus = failure
       setStatus(failure, 'error')
     })
+    home.addEventListener('questionaire-home-open-study-task', event => {
+      const task = (event as CustomEvent<StudyTaskAssignment>).detail
+      const resource = task?.resource
+      if (!resource) {
+        home.chatInboxStatus = 'This task does not contain an activity to open.'
+        return
+      }
+      const englishPractice = parseEnglishPracticeResource(resource.uri)
+      if (!englishPractice) {
+        home.chatInboxStatus = 'This task does not contain an English practice activity.'
+        return
+      }
+      void renderEnglishPractice(me, englishPractice.practiceType, englishPractice.promptId, task.title).catch(error => {
+        const failure = error instanceof Error ? error.message : 'Unable to open the assigned English activity.'
+        home.chatInboxStatus = failure
+        setStatus(failure, 'error')
+      })
+    })
   })
   home.addEventListener('questionaire-home-copy-webid', event => {
     const webId = (event as CustomEvent<string>).detail
@@ -1085,6 +1103,7 @@ async function renderLibrary (me: NamedNode): Promise<void> {
     void (async () => {
       workspaceUrl ||= await ensureQuestionnaireWorkspace(store, me)
       home.workspaceReady = Boolean(workspaceUrl)
+      home.workspaceUrl = workspaceUrl
       await renderContainerPicker(me, workspaceUrl, format)
     })().catch((error: unknown) => {
       message(error instanceof Error ? error.message : 'Unable to browse your Pod.', 'error')
@@ -1117,6 +1136,7 @@ async function renderLibrary (me: NamedNode): Promise<void> {
     void ensureQuestionnaireWorkspace(store, me).then(createdUrl => {
       workspaceUrl = createdUrl
       home.workspaceReady = true
+      home.workspaceUrl = workspaceUrl
       home.workspaceCreated = true
       home.status = ''
       window.setTimeout(() => { home.workspaceCreated = false }, 4_000)

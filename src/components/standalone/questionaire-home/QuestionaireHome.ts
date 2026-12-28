@@ -9,6 +9,7 @@ import './QuestionaireInboxDetail'
 import './QuestionaireInboxPage'
 import './QuestionaireFriendsPanel'
 import './QuestionaireContacts'
+import './QuestionaireEnglishAssignments'
 import './QuestionaireSidebar'
 import './QuestionaireHomeAccessActions'
 import './QuestionaireHomeHeader'
@@ -75,6 +76,9 @@ export default class QuestionaireHome extends WebComponent {
 
   @property({ attribute: false })
   accessor workspaceReady = false
+
+  @property({ type: String })
+  accessor workspaceUrl = ''
 
   @state()
   accessor workspaceCreated = false
@@ -146,7 +150,7 @@ export default class QuestionaireHome extends WebComponent {
   private accessor friendsOpen = false
 
   @state()
-  private accessor activeNav: 'home' | 'friends' | 'contacts' | 'inbox' | 'quizzes' | 'study-cards' | 'questionnaires' | 'surveys' | 'results' | 'tracker' = 'home'
+  private accessor activeNav: 'home' | 'friends' | 'contacts' | 'english-paragraph-assignments' | 'english-essay-assignments' | 'inbox' | 'quizzes' | 'study-cards' | 'questionnaires' | 'surveys' | 'results' | 'tracker' = 'home'
 
   @state()
   private accessor area: QuestionaireSidebarArea = 'learning'
@@ -305,6 +309,8 @@ export default class QuestionaireHome extends WebComponent {
     const showingMyQuestionnaires = !showingShared && this.activeNav === 'questionnaires'
     const showingMySurveys = !showingShared && this.activeNav === 'surveys'
     const showingContacts = !showingShared && this.activeNav === 'contacts'
+    const showingParagraphAssignments = !showingShared && this.activeNav === 'english-paragraph-assignments'
+    const showingEssayAssignments = !showingShared && this.activeNav === 'english-essay-assignments'
     const showingResults = !showingShared && this.activeNav === 'results'
     const showingTracker = !showingShared && this.activeNav === 'tracker'
     const showingContentHome = this.area === 'content' && !showingShared && this.activeNav === 'home'
@@ -391,6 +397,13 @@ export default class QuestionaireHome extends WebComponent {
                 .store=${this.store}
                 .user=${this.resultsUser}
               ></questionaire-contacts>
+            ` : showingParagraphAssignments || showingEssayAssignments ? html`
+              <questionaire-english-assignments
+                .practiceType=${showingParagraphAssignments ? 'paragraph' : 'essay'}
+                .store=${this.store}
+                .user=${this.resultsUser}
+                .workspaceUrl=${this.workspaceUrl}
+              ></questionaire-english-assignments>
             ` : showingShared ? html`
               <questionaire-inbox-page
                 .items=${this.inboxItems}

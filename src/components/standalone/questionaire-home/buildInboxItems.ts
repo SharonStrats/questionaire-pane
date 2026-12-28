@@ -113,9 +113,9 @@ export function buildInboxItems ({
       notificationUri: notification.uri,
       read: notification.read,
       studyTask: notification,
-      action: () => dispatchAction('questionaire-home-accept-study-task', notification),
-      listAction: () => dispatchAction('questionaire-home-accept-study-task', notification),
-      actionLabel: 'Add to Study Planner',
+      action: () => dispatchAction('questionaire-home-open-study-task', notification),
+      listAction: () => dispatchAction('questionaire-home-open-study-task', notification),
+      actionLabel: 'Open activity',
       actionIcon: 'list-plus' as const
     }))
   ]
