@@ -34,12 +34,15 @@ type CatalogHistories = {
   writingPractice?: Array<Pick<WritingPracticeEntry, 'resource' | 'title' | 'practiceType'>>
 }
 
+type StudyModuleSummary = NonNullable<CatalogLists['studyModules']>[number]
+
 type CatalogChange =
   | { entry: QuestionnaireEntry, publishedFrom?: NamedNode }
   | { result: QuestionnaireResultSummary }
   | { attempt: NonNullable<CatalogHistories['attempts']>[number] }
   | { writingPractice: NonNullable<CatalogHistories['writingPractice']>[number] }
-  | { studyModule: { resource: NamedNode, title: string } }
+  | { studyModule: StudyModuleSummary }
+  | { discoveredStudyModules: StudyModuleSummary[] }
 
 export interface CatalogResourceEntry {
   resource: NamedNode
@@ -340,7 +343,7 @@ export async function writeWorkspaceCatalog (
       add(practice.resource, dct('title'), literal(practice.title))
       add(practice.resource, quiz('practiceType'), literal(practice.practiceType))
     }
-    for (const module of lists.studyModules ?? []) {
+    for (const module of lists.studyModules ?? previous.lists?.studyModules ?? []) {
       add(studyModules, schema('itemListElement'), module.resource)
       add(module.resource, rdf('type'), quiz('StudyModule'))
       add(module.resource, dct('title'), literal(module.title))
@@ -404,8 +407,14 @@ export async function recordWorkspaceCatalogChange (
         }
       } else if ('studyModule' in change) {
         lists.studyModules = (lists.studyModules ?? [])
-          .filter(module => !module.resource.equals(change.studyModule.resource))
+          .filter(module => !module.resource.doc().equals(change.studyModule.resource.doc()))
           .concat(change.studyModule)
+      } else if ('discoveredStudyModules' in change) {
+        const modules = lists.studyModules ?? []
+        const known = new Set(modules.map(module => module.resource.doc().uri))
+        const missing = change.discoveredStudyModules.filter(module => !known.has(module.resource.doc().uri))
+        if (!missing.length) return
+        lists.studyModules = [...modules, ...missing]
       }
       saved = await writeWorkspaceCatalog(store, user, workspace, current, lists, {
         ...('result' in change ? { results: [change.result] } : {}),

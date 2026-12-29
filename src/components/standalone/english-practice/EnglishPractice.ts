@@ -628,6 +628,9 @@ export default class EnglishPractice extends WebComponent {
         this.store, this.user, this.workspaceUrl, this.pendingAttempt
       )
       this.attempts = [saved, ...this.attempts.filter(attempt => attempt.id !== saved.id)]
+      this.dispatchEvent(new CustomEvent('questionaire-english-practice-submitted', {
+        bubbles: true, composed: true, detail: { resource: this.practiceResource?.uri }
+      }))
       this.pendingAttempt = undefined
       this.error = await recordWorkspaceCatalogChange(this.store, this.user, { attempt: saved }, this.workspaceUrl) ?? ''
     } catch (error) {

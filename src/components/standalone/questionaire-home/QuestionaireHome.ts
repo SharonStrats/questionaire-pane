@@ -42,6 +42,7 @@ import type { ChatInboxNotification } from '../../../service/chatNotifications'
 import type { FriendConversation } from '../../../service/friendChatClient'
 import type { EnglishPracticeAttempt, WritingPracticeEntry } from '../../../service/englishPracticePersistence'
 import type { StudyModuleEntry } from '../../../service/studyModulePersistence'
+import type { StudyModuleProgress } from '../../../service/studyModuleProgress'
 import type { WorkspaceDocument } from '../../../service/workspaceDocuments'
 
 import 'solid-ui/components/account'
@@ -163,6 +164,7 @@ export default class QuestionaireHome extends WebComponent {
 
   @property({ attribute: false })
   accessor studyModules: StudyModuleEntry[] = []
+  accessor studyModuleProgress: Record<string, StudyModuleProgress> = {}
 
   @property({ type: Boolean })
   accessor loadingStudyModules = false
@@ -458,6 +460,9 @@ export default class QuestionaireHome extends WebComponent {
                 .writingEntries=${this.writingPracticeEntries}
                 .documents=${this.documents}
                 .store=${this.store}
+                .user=${this.resultsUser}
+                .workspaceUrl=${this.workspaceUrl}
+                .progress=${this.studyModuleProgress}
                 .creator=${this.area === 'content'}
               ></questionaire-study-modules>
             ` : showingMyQuizzes ? html`

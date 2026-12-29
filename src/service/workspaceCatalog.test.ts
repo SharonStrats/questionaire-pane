@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { graph, LiveStore, Namespace, parse, sym } from 'rdflib'
-import { readWorkspaceCatalog, updateCatalogResource, writeWorkspaceCatalog } from './workspaceCatalog'
+import { solidLogicSingleton } from 'solid-logic'
+import { readWorkspaceCatalog, recordWorkspaceCatalogChange, updateCatalogResource, writeWorkspaceCatalog } from './workspaceCatalog'
 
 const workspace = 'https://pod.example/Questionnaires/'
 const catalog = `${workspace}catalog.ttl`
@@ -20,16 +21,15 @@ const lists = {
   writingPractice: []
 }
 
-function setup () {
-  const store = new LiveStore(undefined)
+function setup (store = new LiveStore(undefined)) {
   const fetcher = store.fetcher
   const load = vi.fn<typeof fetcher.webOperation>()
   const create = vi.fn<typeof fetcher.webOperation>().mockResolvedValue(new Response(null, { status: 201 }))
   const put = vi.fn<typeof fetcher.webOperation>().mockResolvedValue(new Response(null, { status: 200 }))
-  vi.spyOn(fetcher, 'webOperation').mockImplementation((method, uri, options) =>
+  const request = vi.spyOn(fetcher, 'webOperation').mockImplementation((method, uri, options) =>
     method === 'GET' ? load(method, uri, options)
       : options?.data === ' ' ? create(method, uri, options) : put(method, uri, options))
-  return { store, load, create, put }
+  return { store, load, create, put, request }
 }
 
 function catalogResponse (responseText = ' ', etag = '"empty"') {
@@ -91,6 +91,61 @@ describe('workspace catalog', () => {
     setACLUserPublic.mockRejectedValueOnce(new Error('ACL denied'))
     await expect(writeWorkspaceCatalog(store, user, workspace, { exists: false }, lists, {}, { setACLUserPublic })).rejects.toThrow('ACL denied')
     expect(put).not.toHaveBeenCalled()
+  })
+
+  it('preserves Study Modules when refreshing the questionnaire catalog', async () => {
+    const { store, load, put } = setup()
+    const studyModule = { resource: sym(`${workspace}Themes/Essay/index.ttl`), title: 'Essay Study Module' }
+    load.mockResolvedValue(catalogResponse(`
+      <#this> a <https://schema.org/DataCatalog>;
+        <http://purl.org/dc/terms/creator> <${user.uri}>.
+      <#study-modules> <https://schema.org/itemListElement> <${studyModule.resource.uri}>.
+      <${studyModule.resource.uri}> <http://purl.org/dc/terms/title> "${studyModule.title}".
+    `, '"existing"'))
+    const previous = await readWorkspaceCatalog(store, user, workspace)
+
+    await writeWorkspaceCatalog(store, user, workspace, previous, lists, {}, { setACLUserPublic })
+
+    load.mockResolvedValue(catalogResponse(String(put.mock.calls[0][2]?.data)))
+    await expect(readWorkspaceCatalog(store, user, workspace)).resolves.toMatchObject({
+      lists: { ...lists, studyModules: [studyModule] }
+    })
+  })
+
+  it('backfills only missing modules without overwriting a catalogued title', async () => {
+    const { store, load, put, request } = setup(solidLogicSingleton.store)
+    const known = sym(`${workspace}Themes/Essay/index.ttl#this`)
+    const discovered = sym(`${workspace}Themes/Legacy/index.ttl`)
+    load.mockResolvedValue(catalogResponse(`
+      <#this> a <https://schema.org/DataCatalog>;
+        <http://purl.org/dc/terms/creator> <${user.uri}>.
+      <#study-modules> <https://schema.org/itemListElement> <${known.uri}>.
+      <${known.uri}> <http://purl.org/dc/terms/title> "Current title".
+    `, '"existing"'))
+
+    try {
+      await expect(recordWorkspaceCatalogChange(store, user, {
+        discoveredStudyModules: [
+          { resource: known.doc(), title: 'Older title' },
+          { resource: discovered, title: 'Legacy module' }
+        ]
+      }, workspace)).resolves.toBeUndefined()
+
+      expect(put).toHaveBeenCalledTimes(1)
+      load.mockResolvedValue(catalogResponse(String(put.mock.calls[0][2]?.data)))
+      await expect(readWorkspaceCatalog(store, user, workspace)).resolves.toMatchObject({
+        lists: { studyModules: expect.arrayContaining([
+          { resource: known, title: 'Current title' },
+          { resource: discovered, title: 'Legacy module' }
+        ]) }
+      })
+      await recordWorkspaceCatalogChange(store, user, {
+        discoveredStudyModules: [{ resource: discovered, title: 'Legacy module' }]
+      }, workspace)
+      expect(put).toHaveBeenCalledTimes(1)
+    } finally {
+      request.mockRestore()
+    }
   })
 
   it('updates a catalog resource when its existing identifier has a fragment', async () => {

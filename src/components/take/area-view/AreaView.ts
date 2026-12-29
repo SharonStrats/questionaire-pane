@@ -208,6 +208,9 @@ export default class QuestionairePaneTakeQuestionAreaView extends WebComponent {
       })
       this.savedResultContainer = saved.resultContainer
       this.shareStatus = shareWithCreator ? 'shared' : 'saved'
+      this.dispatchEvent(new CustomEvent('questionaire-take-submitted', {
+        bubbles: true, composed: true, detail: { resource: subject.uri }
+      }))
       if (saved.pokemonProgress) {
         this.dispatchEvent(new CustomEvent('pokemon-progress-changed', {
           detail: saved.pokemonProgress, bubbles: true, composed: true

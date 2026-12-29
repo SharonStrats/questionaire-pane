@@ -18,7 +18,8 @@ import {
   loadWritingPracticeResources
 } from '../service/englishPracticePersistence'
 import type { EnglishPracticeAttempt, EnglishPracticeType } from '../service/englishPracticePersistence'
-import { createStudyModule, loadStudyModules, storeAssignedStudyModule, updateStudyModule } from '../service/studyModulePersistence'
+import { createStudyModule, loadStudyModule, loadStudyModules, publishStudyModule, storeAssignedStudyModule, updateStudyModule, type StudyModuleEntry } from '../service/studyModulePersistence'
+import { completeStudyModuleStep, loadStudyModuleProgress } from '../service/studyModuleProgress'
 import { loadInboxSharedDocuments, loadStoredSharedDocuments, loadWorkspaceDocuments, storeSharedDocument } from '../service/workspaceDocuments'
 import { loadStudyLearningProgress, studyDeckMetrics } from '../service/studyLearningProgress'
 import { showPokemonLevelUp } from '../components/standalone/pokemon-level-up/PokemonLevelUpDialog'
@@ -110,6 +111,8 @@ const store = solidStore as LiveStore
 let friendChatClient: FriendChatClient | undefined
 let friendChatDialog: FriendChatDialog | undefined
 let unsubscribeChatHome: (() => void) | undefined
+let activeStudyModuleStep: { moduleUri: string, stepId: string, completionRule: 'submitted' | 'opened' } | undefined
+let activeStudyModuleWorkspace = ''
 
 function setChatFriends (friends: FriendSummary[]): void {
   friendChatClient?.setFriends(friends)
@@ -126,7 +129,35 @@ app.addEventListener('questionaire-take-review-visibility', (event) => {
   const { visible } = (event as CustomEvent<{ visible: boolean }>).detail
   document.querySelector<HTMLElement>('#PageHeader')?.toggleAttribute('hidden', visible)
 })
-app.addEventListener('questionaire-standalone-home', () => returnToHome())
+app.addEventListener('questionaire-standalone-home', () => {
+  if (!activeStudyModuleStep) {
+    returnToHome()
+    return
+  }
+  activeStudyModuleStep = undefined
+  const me = authn.currentUser()
+  if (me) void renderLibrary(me).then(() => {
+    app.querySelector<QuestionaireHome>('questionaire-home')?.showStudyModules()
+  })
+})
+const completeActiveStudyModuleStep = (resource?: string) => {
+  if (!activeStudyModuleStep || !resource || !activeStudyModuleWorkspace) return
+  void (async () => {
+    const me = authn.currentUser()
+    if (!me) return
+    const current = await loadStudyModuleProgress(store, me, activeStudyModuleWorkspace, activeStudyModuleStep.moduleUri)
+    const updated = await completeStudyModuleStep(store, me, current, activeStudyModuleStep.stepId)
+    const home = app.querySelector<QuestionaireHome>('questionaire-home')
+    if (home) home.studyModuleProgress = { ...home.studyModuleProgress, [updated.moduleUri]: updated }
+    activeStudyModuleStep = undefined
+  })().catch(error => message(error instanceof Error ? error.message : 'Unable to save Study Module progress.', 'error'))
+}
+app.addEventListener('questionaire-take-submitted', event => {
+  completeActiveStudyModuleStep((event as CustomEvent<{ resource?: string }>).detail?.resource)
+})
+app.addEventListener('questionaire-english-practice-submitted', event => {
+  completeActiveStudyModuleStep((event as CustomEvent<{ resource?: string }>).detail?.resource)
+})
 app.addEventListener('questionaire-standalone-area-select', event => {
   const area = (event as CustomEvent<'learning' | 'content'>).detail
   const applyArea = (): boolean => {
@@ -1422,6 +1453,7 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       }
       home.workspaceReady = Boolean(workspaceUrl)
       home.workspaceUrl = workspaceUrl
+      activeStudyModuleWorkspace = workspaceUrl
       await renderContainerPicker(me, workspaceUrl, format)
     })().catch((error: unknown) => {
       message(error instanceof Error ? error.message : 'Unable to browse your Pod.', 'error')
@@ -1504,6 +1536,7 @@ async function renderLibrary (me: NamedNode): Promise<void> {
         description?: string
         folderUrl?: string
         onComplete?: (error?: unknown) => void
+        requireOrder?: boolean
         resourceUri?: string
         steps?: Array<{ title: string, resource: string, completionRule: 'submitted' | 'opened' }>
       }>).detail
@@ -1523,13 +1556,14 @@ async function renderLibrary (me: NamedNode): Promise<void> {
             ? home.studyModules.find(module => module.resource.uri === detail.resourceUri)
             : undefined
           const saved = existing
-            ? await updateStudyModule(store, me, existing, detail.title, detail.description ?? '', steps)
+            ? await updateStudyModule(store, me, existing, detail.title, detail.description ?? '', detail.requireOrder ?? true, steps)
             : await createStudyModule(
               store,
               me,
               `${detail.folderUrl.replace(/\/?$/, '/')}${encodeURIComponent(detail.title)}/`,
               detail.title,
               detail.description ?? '',
+              detail.requireOrder ?? true,
               steps
             )
           home.studyModules = [
@@ -1553,16 +1587,51 @@ async function renderLibrary (me: NamedNode): Promise<void> {
         home.statusKind = 'error'
       })
     })
+  home.addEventListener('questionaire-home-publish-study-module', event => {
+    const module = (event as CustomEvent<StudyModuleEntry>).detail
+    if (!module) return
+    void publishStudyModule(store, me, module).then(published => {
+      home.studyModules = home.studyModules.map(candidate =>
+        candidate.resource.uri === module.resource.uri ? published : candidate)
+      home.status = 'Study Module published. Future edits require publishing a new snapshot.'
+      home.statusKind = 'info'
+    }).catch(error => {
+      home.status = userFacingError(error, 'Unable to publish the Study Module.', 'Unable to publish the Study Module.')
+      home.statusKind = 'error'
+    })
+  })
+  home.addEventListener('questionaire-home-study-module-progress-error', event => {
+    const error = (event as CustomEvent<unknown>).detail
+    home.status = userFacingError(error, 'Unable to save Study Module progress.', 'Unable to save Study Module progress.')
+    home.statusKind = 'error'
+  })
+  home.addEventListener('questionaire-home-study-module-progress-updated', event => {
+    const progress = (event as CustomEvent<import('../service/studyModuleProgress').StudyModuleProgress>).detail
+    if (progress?.moduleUri) home.studyModuleProgress = {
+      ...home.studyModuleProgress,
+      [progress.moduleUri]: progress
+    }
+  })
   home.addEventListener('questionaire-home-open', (event) => {
-    const detail = (event as CustomEvent<NamedNode | { resource?: NamedNode, label?: string }>).detail
+    const detail = (event as CustomEvent<NamedNode | {
+      resource?: NamedNode, label?: string, studyModule?: NamedNode,
+      stepId?: string, completionRule?: 'submitted' | 'opened'
+    }>).detail
     const subject: NamedNode | undefined = detail && 'resource' in detail
       ? detail.resource
       : detail as NamedNode | undefined
     if (subject?.uri) {
+      if (detail && 'studyModule' in detail && detail.studyModule && detail.stepId && detail.completionRule) {
+        activeStudyModuleStep = {
+          moduleUri: detail.studyModule.uri,
+          stepId: detail.stepId,
+          completionRule: detail.completionRule
+        }
+      }
       const englishPractice = parseEnglishPracticeResource(subject.uri)
       if (englishPractice) {
         const promptText = detail && 'resource' in detail ? detail.label ?? '' : ''
-        void renderEnglishPractice(me, englishPractice.practiceType, englishPractice.promptId, promptText).catch(error => {
+        void renderEnglishPractice(me, englishPractice.practiceType, englishPractice.promptId, promptText, undefined, undefined, false, subject).catch(error => {
           message(error instanceof Error ? error.message : 'Unable to open English practice.', 'error')
         })
         return
@@ -1786,6 +1855,7 @@ async function renderLibrary (me: NamedNode): Promise<void> {
     }
     home.workspaceReady = Boolean(workspaceUrl)
     home.workspaceUrl = workspaceUrl
+    activeStudyModuleWorkspace = workspaceUrl
   } catch (error) {
     if (!workspaceUrl) {
       home.workspaceReady = false
@@ -1849,42 +1919,52 @@ async function renderLibrary (me: NamedNode): Promise<void> {
         home.entries = catalog.lists.entries
         home.publishedEntries = catalog.lists.publishedEntries
         home.writingPracticeEntries = catalog.lists.writingPractice
-        const catalogModules = await Promise.all((catalog.lists.studyModules ?? []).map(module =>
-          loadStudyModules(store, me, module.resource.uri.replace(/index\.ttl$/, ''))
-        ))
-        const indexedModules = catalogModules.flat()
-        home.studyModules = indexedModules
-        if (catalog.lists.studyModules?.length && indexedModules.length) {
-          home.loadingStudyModules = false
-        } else {
-          home.loadingStudyModules = true
-          void loadStudyModules(store, me, workspaceUrl).then(async modules => {
-            home.studyModules = modules
-            for (const module of modules) {
-              const catalogError = await recordWorkspaceCatalogChange(store, me, {
-                studyModule: { resource: module.resource, title: module.title }
-              }, workspaceUrl)
-              if (catalogError) {
-                home.status = catalogError
-                home.statusKind = 'error'
-              }
-            }
-          }).catch(error => {
-            home.status = userFacingError(error, 'Unable to load Study Modules.', 'Unable to load Study Modules.')
-            home.statusKind = 'error'
-          }).finally(() => {
-            home.loadingStudyModules = false
-          })
-        }
       }
       workspaceCatalog = catalog
       home.loadingWritingPractice = false
     } catch (error) {
       setStatus(`Unable to read the workspace catalog: ${error instanceof Error ? error.message : String(error)}`, 'error')
-      home.loadingStudyModules = false
     } finally {
       logPerformance('workspace catalog', catalogStartedAt)
     }
+    const studyModuleWorkspace = workspaceUrl
+    const cataloguedModules = workspaceCatalog?.lists?.studyModules ?? []
+    const mergeStudyModules = (modules: StudyModuleEntry[]) => {
+      const byDocument = new Map(
+        [...modules, ...home.studyModules].map(module => [module.resource.uri, module] as const)
+      )
+      home.studyModules = [...byDocument.values()].sort((left, right) => left.title.localeCompare(right.title))
+    }
+    void (async () => {
+      const catalogDocuments = new Map(cataloguedModules.map(({ resource }) => [resource.doc().uri, resource.doc()]))
+      const catalogLoads = await Promise.allSettled([...catalogDocuments.values()].map(async resource => {
+        const module = await loadStudyModule(store, me, resource)
+        if (module) {
+          mergeStudyModules([module])
+          home.loadingStudyModules = false
+        }
+      }))
+
+      const modules = await loadStudyModules(store, me, studyModuleWorkspace, new Set(catalogDocuments.keys()))
+      mergeStudyModules(modules)
+      home.loadingStudyModules = false
+      if (modules.length) {
+        const catalogError = await recordWorkspaceCatalogChange(store, me, {
+          discoveredStudyModules: modules.map(({ resource, title }) => ({ resource, title }))
+        }, studyModuleWorkspace)
+        if (catalogError) {
+          home.status = catalogError
+          home.statusKind = 'error'
+        }
+      }
+      const failed = catalogLoads.find(result => result.status === 'rejected')
+      if (failed?.status === 'rejected') throw failed.reason
+    })().catch(error => {
+      home.status = userFacingError(error, 'Unable to load all Study Modules.', 'Unable to load all Study Modules.')
+      home.statusKind = 'error'
+    }).finally(() => {
+      home.loadingStudyModules = false
+    })
     void (async () => {
       const storageUrl = await findStorageContainer(me)
       if (storageUrl) {
