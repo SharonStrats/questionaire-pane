@@ -975,8 +975,21 @@ async function renderLibrary (me: NamedNode): Promise<void> {
     const resource = !attempt && typeof detail === 'object' && detail !== null && 'resource' in detail
       ? detail.resource
       : undefined
-    void renderEnglishPractice(me, practiceType, attempt?.promptId ?? '', attempt?.prompt ?? '', undefined, attempt, false, resource).catch(error => {
-      message(`Unable to open English practice: ${error instanceof Error ? error.message : String(error)}`, 'error')
+    void (async () => {
+     if (resource) {
+       await loadResource(store, resource)
+     }
+     const resourcePrompt = resource
+       ? store.any(sym(`${resource.uri}#this`), quizVocabulary('prompt'), undefined, resource)?.value ?? ''
+       : ''
+     const promptId = attempt?.promptId ??
+       (resource ? practiceType === 'paragraph' ? 'custom-paragraph' : 'custom' : '')
+     await renderEnglishPractice(
+       me, practiceType, promptId, attempt?.prompt ?? resourcePrompt,
+       undefined, attempt, false, resource
+     )
+    })().catch(error => {
+     message(`Unable to open English practice: ${error instanceof Error ? error.message : String(error)}`, 'error')
     })
     home.addEventListener('questionaire-home-open-english-attempts', () => {
       void renderEnglishPractice(me, 'paragraph', '', '', undefined, undefined, true).catch(error => {

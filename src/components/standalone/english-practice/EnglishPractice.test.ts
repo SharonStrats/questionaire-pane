@@ -83,6 +83,33 @@ describe('English practice submission', () => {
     expect(element.shadowRoot?.querySelector<HTMLTextAreaElement>('.english-paragraph-response-field textarea')?.disabled).toBe(false)
   })
 
+  it('saves a non-owner response as an attempt without writing the draft', async () => {
+    mocks.assess.mockResolvedValue({
+      overallFeedback: 'Well done.', strengths: [], areasToImprove: [], paragraphFeedback: [], needsReview: false
+    })
+    mocks.saveAttempt.mockImplementation(async (_store, _user, _workspace, attempt) => attempt)
+    const element = document.createElement('questionaire-english-practice') as EnglishPractice
+    element.initialPromptId = 'custom-paragraph'
+    element.initialPromptText = 'Explain how the setting shapes the story.'
+    element.endpoint = 'https://services.example/feedback'
+    element.store = {} as LiveStore
+    element.user = sym('https://pod.example/profile#me')
+    element.workspaceUrl = 'https://pod.example/workspace/'
+    document.body.append(element)
+
+    await vi.waitFor(() => expect(element.shadowRoot?.querySelector('textarea')).not.toBeNull())
+    const response = element.shadowRoot!.querySelector<HTMLTextAreaElement>('textarea')!
+    response.value = 'The setting creates tension.'
+    response.dispatchEvent(new Event('input', { bubbles: true }))
+    await new Promise(resolve => setTimeout(resolve, 750))
+
+    expect(mocks.saveDraft).not.toHaveBeenCalled()
+    element.shadowRoot!.querySelector<HTMLButtonElement>('.english-paragraph-submit')!.click()
+    await vi.waitFor(() => expect(mocks.saveAttempt).toHaveBeenCalledTimes(1))
+    expect(mocks.deleteDraft).not.toHaveBeenCalled()
+    expect(mocks.saveAttempt.mock.calls[0][3].response).toBe('The setting creates tension.')
+  })
+
   it('lets the owner edit a custom paragraph resource', async () => {
     const user = sym('https://pod.example/profile#me')
     const resource = sym('https://pod.example/workspace/my-paragraph.ttl')

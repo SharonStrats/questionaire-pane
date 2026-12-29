@@ -406,6 +406,13 @@ export default class EnglishPractice extends WebComponent {
   }
 
   private async flushDraft (): Promise<void> {
+    if (this.promptLocked) {
+      if (this.draftTimer) clearTimeout(this.draftTimer)
+      this.draftTimer = undefined
+      this.draftDirty = false
+      this.draftStatus = 'Your response will be saved as an attempt.'
+      return
+    }
     if (this.draftTimer) {
       clearTimeout(this.draftTimer)
       this.draftTimer = undefined
@@ -450,6 +457,11 @@ export default class EnglishPractice extends WebComponent {
   }
 
   private scheduleDraftSave (): void {
+    if (this.promptLocked) {
+      this.draftDirty = false
+      this.draftStatus = 'Your response will be saved as an attempt.'
+      return
+    }
     this.draftDirty = true
     this.draftStatus = 'Unsaved changes.'
     this.error = ''
@@ -461,6 +473,14 @@ export default class EnglishPractice extends WebComponent {
   }
 
   private async loadCurrentDraft (): Promise<void> {
+    if (this.promptLocked) {
+      this.responseText = ''
+      this.feedback = undefined
+      this.draftDirty = false
+      this.draftStatus = 'Your response will be saved as an attempt.'
+      this.loadingDraft = false
+      return
+    }
     if (!this.store || !this.user || !this.workspaceUrl) {
       this.error = 'Your Pod is not ready to load English practice.'
       return
@@ -706,12 +726,14 @@ export default class EnglishPractice extends WebComponent {
         rubric
       })
       this.responseText = ''
-      try {
-        await deleteEnglishPracticeDraft(
-          this.store!, this.user!, this.workspaceUrl, this.practiceType, this.selectedPromptId
-        )
-      } catch (error) {
-        this.error = `Feedback is available, but the submitted writing could not be removed from Saved drafts: ${error instanceof Error ? error.message : String(error)}`
+      if (!this.promptLocked) {
+        try {
+          await deleteEnglishPracticeDraft(
+            this.store!, this.user!, this.workspaceUrl, this.practiceType, this.selectedPromptId
+          )
+        } catch (error) {
+          this.error = `Feedback is available, but the submitted writing could not be removed from Saved drafts: ${error instanceof Error ? error.message : String(error)}`
+        }
       }
       this.pendingAttempt = {
         id: crypto.randomUUID(),
@@ -941,10 +963,12 @@ export default class EnglishPractice extends WebComponent {
               <span>Target ${this.selectedPrompt.suggestedWordRange}</span>
             </div>
             <div class="english-paragraph-editor-actions">
-            <button type="button" class="english-paragraph-save" ?disabled=${this.loading || this.loadingDraft || Boolean(this.pendingAttempt)}
-              @click=${this.saveForLater}>
-              Save for later
-            </button>
+            ${this.promptLocked ? nothing : html`
+              <button type="button" class="english-paragraph-save" ?disabled=${this.loading || this.loadingDraft || Boolean(this.pendingAttempt)}
+                @click=${this.saveForLater}>
+                Save for later
+              </button>
+            `}
             <button type="button" class="english-paragraph-submit" ?disabled=${this.loading || this.loadingDraft || Boolean(this.pendingAttempt) || !this.responseText.trim() || !this.endpoint}
               @click=${this.assess}>
               ${this.loading ? 'Submitting…' : 'Submit for feedback'} <span aria-hidden="true">→</span>
@@ -1203,10 +1227,12 @@ export default class EnglishPractice extends WebComponent {
               <span>Target ${this.selectedPrompt.suggestedWordRange}</span>
             </div>
             <div class="english-paragraph-editor-actions">
-            <button type="button" class="english-paragraph-save" ?disabled=${this.loading || this.loadingDraft || (this.selectedPromptId === customEssayPromptId && this.customDraftLoadFailed) || Boolean(this.pendingAttempt)}
-              @click=${this.saveForLater}>
-              Save for later
-            </button>
+            ${this.promptLocked ? nothing : html`
+              <button type="button" class="english-paragraph-save" ?disabled=${this.loading || this.loadingDraft || (this.selectedPromptId === customEssayPromptId && this.customDraftLoadFailed) || Boolean(this.pendingAttempt)}
+                @click=${this.saveForLater}>
+                Save for later
+              </button>
+            `}
             <button type="button" class="english-paragraph-submit" ?disabled=${this.loading || this.loadingDraft || (this.selectedPromptId === customEssayPromptId && this.customDraftLoadFailed) || Boolean(this.pendingAttempt) || !this.responseText.trim() || !this.selectedPrompt.prompt.trim() || !this.endpoint}
               @click=${this.assess}>
               ${this.loading ? 'Submitting…' : 'Submit for feedback'} <span aria-hidden="true">→</span>
