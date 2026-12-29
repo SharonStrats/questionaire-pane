@@ -164,11 +164,21 @@ async function putDocument (
 function practicePaths (workspaceUrl: string, practiceType: EnglishPracticeType, promptId: string) {
   validateIdentity(practiceType, promptId)
   const root = `${ensureTrailingSlash(validHttpUri(workspaceUrl))}english-practice/`
+  const isCustomPrompt = promptId === 'custom' || promptId === 'custom-paragraph'
   return {
     root,
-    draft: sym(`${root}drafts/${practiceType}-${promptId}.ttl`),
+    draft: sym(isCustomPrompt
+      ? `${ensureTrailingSlash(validHttpUri(workspaceUrl))}${practiceType}-${promptId}.ttl`
+      : `${root}drafts/${practiceType}-${promptId}.ttl`),
     attempts: sym(`${root}attempts/`)
   }
+}
+
+function legacyCustomDraftResource (
+  workspaceUrl: string, practiceType: EnglishPracticeType, promptId: string
+): NamedNode {
+  const root = `${ensureTrailingSlash(validHttpUri(workspaceUrl))}english-practice/drafts/`
+  return sym(`${root}${practiceType}-${promptId}.ttl`)
 }
 
 export function englishPracticeAttemptResource (
@@ -275,6 +285,35 @@ export async function loadEnglishPracticeDraft (
   resource?: NamedNode
 ): Promise<EnglishPracticeDraft | undefined> {
   const draft = resource ?? practicePaths(workspaceUrl, practiceType, promptId).draft
+  const current = await readEnglishPracticeDraft(store, user, draft, practiceType, promptId)
+  if (!resource || !isCustomPromptId(promptId)) return current
+
+  const legacy = legacyCustomDraftResource(workspaceUrl, practiceType, promptId)
+  const legacyDraft = await readEnglishPracticeDraft(store, user, legacy, practiceType, promptId)
+  if (!legacyDraft || (current?.prompt?.trim() && current.response.trim())) return current
+
+  const migrated = {
+    ...(current ?? legacyDraft),
+    prompt: current?.prompt?.trim() ? current.prompt : legacyDraft.prompt,
+    response: current?.response.trim() ? current.response : legacyDraft.response,
+    updatedAt: current?.updatedAt ?? legacyDraft.updatedAt
+  }
+  await saveEnglishPracticeDraft(store, user, workspaceUrl, migrated, resource)
+  await deleteDraftResource(store, user, legacy)
+  return migrated
+}
+
+function isCustomPromptId (promptId: string): boolean {
+  return promptId === 'custom' || promptId === 'custom-paragraph'
+}
+
+async function readEnglishPracticeDraft (
+  store: LiveStore,
+  user: NamedNode,
+  draft: NamedNode,
+  practiceType: EnglishPracticeType,
+  promptId: string
+): Promise<EnglishPracticeDraft | undefined> {
   const loaded = await loadDocument(store, draft)
   if (!loaded.exists) return undefined
   assertOwner(store, draft, user)
@@ -303,7 +342,7 @@ export async function saveEnglishPracticeDraft (
   const paths = practicePaths(workspaceUrl, draft.practiceType, draft.promptId)
   if (!Number.isFinite(Date.parse(draft.updatedAt))) throw new Error('English practice draft time must be a valid date.')
   const targetResource = resource ?? paths.draft
-  if (!resource) {
+  if (!resource && !draft.promptId.startsWith('custom')) {
     await createContainerIfMissing(store, paths.root)
     await createContainerIfMissing(store, `${paths.root}drafts/`)
   }
@@ -335,6 +374,14 @@ export async function deleteEnglishPracticeDraft (
   promptId: string
 ): Promise<void> {
   const { draft } = practicePaths(workspaceUrl, practiceType, promptId)
+  await deleteDraftResource(store, user, draft)
+}
+
+async function deleteDraftResource (
+  store: LiveStore,
+  user: NamedNode,
+  draft: NamedNode
+): Promise<void> {
   await serializeWrite(store, draft.uri, async () => {
     const loaded = await loadDocument(store, draft)
     if (!loaded.exists) return

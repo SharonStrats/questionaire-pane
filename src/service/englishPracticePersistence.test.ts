@@ -133,9 +133,47 @@ describe('English practice Pod persistence', () => {
 
     await saveEnglishPracticeDraft(store, user, workspace, draft)
     await expect(loadEnglishPracticeDraft(store, user, workspace, 'essay', 'custom')).resolves.toEqual(draft)
+    expect(store.fetcher?.webOperation).toHaveBeenCalledWith(
+      'PUT',
+      `${workspace}essay-custom.ttl`,
+      expect.anything()
+    )
     await saveEnglishPracticeDraft(store, user, workspace, { ...draft, prompt: '' })
     await expect(loadEnglishPracticeDraft(store, user, workspace, 'essay', 'custom'))
       .resolves.toEqual({ ...draft, prompt: '' })
+  })
+
+  it('migrates a legacy custom draft into the direct writing resource', async () => {
+    const { store, documents } = fixture()
+    const resource = sym(`${workspace}dangersoflackofcriticalthinking.ttl`)
+    const legacy = `${workspace}english-practice/drafts/paragraph-custom-paragraph.ttl`
+    documents.set(resource.uri, {
+      etag: '"1"',
+      data: `@prefix quiz: <https://sharonstrats.github.io/solidnext-vocab/vocab/quiz#>.
+        @prefix dct: <http://purl.org/dc/terms/>.
+        <${resource.uri}#this> quiz:practiceType "paragraph"; quiz:promptId "custom-paragraph";
+          quiz:response ""; quiz:updatedAt "2026-11-18T10:00:00.000Z";
+          dct:creator <${user.uri}>.`
+    })
+    documents.set(legacy, {
+      etag: '"1"',
+      data: `@prefix quiz: <https://sharonstrats.github.io/solidnext-vocab/vocab/quiz#>.
+        @prefix dct: <http://purl.org/dc/terms/>.
+        <${legacy}#this> quiz:practiceType "paragraph"; quiz:promptId "custom-paragraph";
+          quiz:prompt "How does the setting shape the story?";
+          quiz:response "The setting changes the mood.";
+          quiz:updatedAt "2026-11-18T10:00:00.000Z";
+          dct:creator <${user.uri}>.`
+    })
+
+    await expect(loadEnglishPracticeDraft(
+      store, user, workspace, 'paragraph', 'custom-paragraph', resource
+    )).resolves.toMatchObject({
+      prompt: 'How does the setting shape the story?',
+      response: 'The setting changes the mood.'
+    })
+    expect(documents.has(legacy)).toBe(false)
+    expect(documents.get(resource.uri)?.data).toContain('How does the setting shape the story?')
   })
 
   it('lists saved paragraph and essay drafts for later retrieval', async () => {

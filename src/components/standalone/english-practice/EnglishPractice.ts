@@ -3,7 +3,7 @@ import { customElement, showDialog, WebComponent } from 'solid-ui'
 import 'solid-ui/components/combobox'
 import 'solid-ui/components/combobox-option'
 import { property, state } from 'lit/decorators.js'
-import type { LiveStore, NamedNode } from 'rdflib'
+import { sym, type LiveStore, type NamedNode } from 'rdflib'
 import styles from './EnglishPractice.styles.css'
 import { englishParagraphPrompts } from '../../../data/englishParagraphPrompts'
 import { englishEssayPrompts } from '../../../data/englishEssayPrompts'
@@ -202,7 +202,21 @@ export default class EnglishPractice extends WebComponent {
   }
 
   private get promptLocked (): boolean {
-    return Boolean(this.initialPromptId)
+    return Boolean(this.initialPromptId) || !this.canEditPrompt
+  }
+
+  private get canEditPrompt (): boolean {
+    if (this.initialPromptId) return false
+    if (!this.practiceResource) return true
+    if (!this.store || !this.user) return false
+    const subject = sym(`${this.practiceResource.uri}#this`)
+    const creator = this.store.any(
+      subject,
+      sym('http://purl.org/dc/terms/creator'),
+      undefined,
+      this.practiceResource
+    )
+    return creator?.value === this.user.uri
   }
 
   disconnectedCallback (): void {
@@ -819,7 +833,7 @@ export default class EnglishPractice extends WebComponent {
       <main class="english-paragraph-practice">
         <aside class="english-paragraph-sidebar" aria-label="Paragraph practice instructions">
           <span class="english-practice-eyebrow">Paragraph practice</span>
-          ${this.selectedPromptId === customParagraphPromptId ? html`
+          ${this.selectedPromptId === customParagraphPromptId && this.canEditPrompt ? html`
             <h1>Your own question</h1>
             <label class="english-custom-prompt">
               <span>Paragraph question</span>
@@ -833,20 +847,20 @@ export default class EnglishPractice extends WebComponent {
               <questionaire-pane-formatting-toolbar .formats=${['bold', 'italic', 'bullet']}></questionaire-pane-formatting-toolbar>
             </label>
             <p>Your question and paragraph share one custom draft, saved to your Pod.</p>
-          ` : html`<h1>${this.selectedPrompt.prompt}</h1>`}
+          ` : html`<h1>${this.selectedPrompt.prompt || 'Question set by the creator'}</h1>`}
           <p>Write a clear, well-structured paragraph responding to the question below.</p>
           <div class="english-paragraph-tags">
             <span>${this.selectedPromptCategory}</span>
             <span>${this.selectedPrompt.suggestedWordRange}</span>
             <select class="english-paragraph-grade-select" aria-label="Grade" .value=${String(this.grade)}
-              ?disabled=${this.loading || this.loadingDraft || this.promptLocked}
+              ?disabled=${this.loading || this.loadingDraft || this.promptLocked || !this.canEditPrompt}
               @change=${(event: Event) => this.setGrade((event.target as HTMLSelectElement).value)}>
               ${[7, 8, 9, 10, 11, 12].map(grade => html`
                 <option value=${String(grade)}>Grade ${grade}</option>
               `)}
             </select>
             <select class="english-paragraph-grade-select" aria-label="Question source" .value=${this.sourceFocus}
-              ?disabled=${this.loading || this.loadingDraft || this.loadingGeneratedPrompts || this.promptLocked}
+              ?disabled=${this.loading || this.loadingDraft || this.loadingGeneratedPrompts || this.promptLocked || !this.canEditPrompt}
               @change=${(event: Event) => { void this.setSourceFocus((event.target as HTMLSelectElement).value) }}>
               <option value="generic">Generic</option>
               ${this.grade === 10 ? html`<option value="animal-farm">Animal Farm</option>` : nothing}
@@ -1084,7 +1098,7 @@ export default class EnglishPractice extends WebComponent {
       <main class="english-paragraph-practice english-essay-practice">
         <aside class="english-paragraph-sidebar" aria-label="Essay practice instructions">
           <span class="english-practice-eyebrow">Essay practice</span>
-          ${this.selectedPromptId === customEssayPromptId ? html`
+          ${this.selectedPromptId === customEssayPromptId && this.canEditPrompt ? html`
             <h1>Your own question</h1>
             <label class="english-custom-prompt">
               <span>Essay question</span>
@@ -1098,18 +1112,18 @@ export default class EnglishPractice extends WebComponent {
               <questionaire-pane-formatting-toolbar .formats=${['bold', 'italic', 'bullet']}></questionaire-pane-formatting-toolbar>
             </label>
             <p>Your question and essay share one custom draft, saved to your Pod.</p>
-          ` : html`<h1>${this.selectedPrompt.prompt}</h1>`}
+          ` : html`<h1>${this.selectedPrompt.prompt || 'Question set by the creator'}</h1>`}
           <p>Develop a clear, organised essay with a strong argument, relevant evidence and detailed explanation.</p>
           <div class="english-paragraph-tags">
             <span>${this.selectedPromptCategory}</span>
             <span>${this.selectedPrompt.suggestedWordRange}</span>
             <select class="english-paragraph-grade-select" aria-label="Grade" .value=${String(this.grade)}
-              ?disabled=${this.loading || this.loadingDraft || this.promptLocked}
+              ?disabled=${this.loading || this.loadingDraft || this.promptLocked || !this.canEditPrompt}
               @change=${(event: Event) => this.setGrade((event.target as HTMLSelectElement).value)}>
               ${[7, 8, 9, 10, 11, 12].map(grade => html`<option value=${String(grade)}>Grade ${grade}</option>`)}
             </select>
             <select class="english-paragraph-grade-select" aria-label="Question source" .value=${this.sourceFocus}
-              ?disabled=${this.loading || this.loadingDraft || this.loadingGeneratedPrompts || this.promptLocked}
+              ?disabled=${this.loading || this.loadingDraft || this.loadingGeneratedPrompts || this.promptLocked || !this.canEditPrompt}
               @change=${(event: Event) => { void this.setSourceFocus((event.target as HTMLSelectElement).value) }}>
               <option value="generic">Generic</option>
               ${this.grade === 10 ? html`<option value="animal-farm">Animal Farm</option>` : nothing}
