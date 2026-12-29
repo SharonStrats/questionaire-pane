@@ -33,17 +33,17 @@ export default class PodContainerPickerDialog extends DialogComponent<void> {
       font-size: 16px;
     }
     solid-ui-dialog-content *, solid-ui-dialog-header h1 { font-size: 16px; }
-    .location { color: #667085; overflow-wrap: anywhere; }
-    .status { color: #667085; }
-    .error { color: #b42318; }
+    .location { color: var(--solid-ui-color-gray-500, #667085); overflow-wrap: anywhere; }
+    .status { color: var(--solid-ui-color-gray-500, #667085); }
+    .error { color: var(--solid-ui-color-danger, #b42318); }
     ul { display: grid; gap: 8px; max-height: 330px; overflow-y: auto; padding: 0; list-style: none; }
     .actions, .name-actions { display: flex; flex-wrap: wrap; gap: 8px; }
     .name-actions { align-items: end; margin-top: 16px; }
-    label { display: grid; flex: 1 1 260px; gap: 6px; color: #344054; font-weight: 600; }
-    input { box-sizing: border-box; width: 100%; padding: 9px 10px; border: 1px solid #c8cedb; border-radius: 8px; color: #344054; font: inherit; }
+    label { display: grid; flex: 1 1 260px; gap: 6px; color: var(--solid-ui-color-gray-700, #344054); font-weight: 600; }
+    input { box-sizing: border-box; width: 100%; padding: 9px 10px; border: 1px solid var(--solid-ui-color-gray-300, #c8cedb); border-radius: 8px; color: var(--solid-ui-color-gray-700, #344054); font: inherit; }
     solid-ui-button.folder { display: flex; width: 100%; justify-content: flex-start; }
-    .folder icon-lucide-folder { width: 1rem; height: 1rem; color: #667085; }
-    solid-ui-button.close { display: inline-flex; width: 2.5rem; height: 2.5rem; }
+    .folder icon-lucide-folder { width: 16px; height: 16px; color: var(--solid-ui-color-gray-500, #667085); }
+    solid-ui-button.close { display: inline-flex; width: 40px; height: 40px; }
   `
 
   store!: LiveStore
