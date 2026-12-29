@@ -152,17 +152,17 @@ export default class QuestionairePaneCreateLearningModuleSidebar extends WebComp
                       @click=${() => this.selectSection(section.uri)}
                     >
                       <span class="questionaire-pane-create-sidebar-passage-number">${sectionIndex + 1}</span>
-                      <solid-ui-button
-                        class="questionaire-pane-create-sidebar-passage-delete"
-                        variant="ghost"
-                        aria-label=${`Delete ${section.title || `passage ${sectionIndex + 1}`}`}
-                        title=${`Delete ${section.title || `passage ${sectionIndex + 1}`}`}
-                        @click=${(event: Event) => this.deleteSection(section, event)}
-                      >
-                        <icon-lucide-trash-2 slot="icon" aria-hidden="true"></icon-lucide-trash-2>
-                      </solid-ui-button>
                       <span class="questionaire-pane-create-sidebar-passage">
                         <strong class="questionaire-pane-create-sidebar-passage-title">${section.title || `Question set ${sectionIndex + 1}`}</strong>
+                        <solid-ui-button
+                          class="questionaire-pane-create-sidebar-passage-delete"
+                          variant="ghost"
+                          aria-label=${`Delete ${section.title || `passage ${sectionIndex + 1}`}`}
+                          title=${`Delete ${section.title || `passage ${sectionIndex + 1}`}`}
+                          @click=${(event: Event) => this.deleteSection(section, event)}
+                        >
+                          <icon-lucide-trash-2 slot="icon" aria-hidden="true"></icon-lucide-trash-2>
+                        </solid-ui-button>
                         <span
                           class="questionaire-pane-create-sidebar-passage-text ${this.expandedSectionUris.has(section.uri) ? 'questionaire-pane-create-sidebar-passage-text--expanded' : ''} ${this.overflowingSectionUris.has(section.uri) ? 'questionaire-pane-create-sidebar-passage-text--overflowing' : ''}"
                           data-passage-uri=${section.uri}
