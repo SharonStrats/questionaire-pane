@@ -160,6 +160,7 @@ export interface QuestionaireMutationService {
   updateQuestionnaireFormat(options: { baseUrl: string, format: 'quiz' | 'survey' | 'learning-module' }): Promise<void>
   addLearningSection(options: { baseUrl: string, title?: string, information?: string }): Promise<{ section: NamedNode }>
   updateLearningSection(options: { section: NamedNode, title: string, information: string }): Promise<void>
+  repairLeadingLearningSection(options: { baseUrl: string, target: NamedNode, source: NamedNode }): Promise<void>
   deleteLearningSection(options: { baseUrl: string, section: NamedNode }): Promise<void>
   updateLearningSectionInformation(options: { section: NamedNode, information: string }): Promise<void>
   addQuestionToQuestionnaire(options: QuestionaireQuestionOptions): Promise<QuestionaireQuestionResult>
@@ -442,6 +443,71 @@ export function createQuestionaireMutations (store: LiveStore): QuestionaireMuta
 
     await fetcher.webOperation('DELETE', sectionDoc.uri, {})
     store.removeDocument(sectionDoc)
+  }
+
+  async function repairLeadingLearningSection (options: { baseUrl: string, target: NamedNode, source: NamedNode }) {
+    const fetcher = store.fetcher
+    const updater = store.updater
+    if (!fetcher || !updater) {
+      throw new Error('Missing fetcher or updater on questionnaire store')
+    }
+
+    const baseUrl = ensureTrailingSlash(options.baseUrl)
+    const draft = sym(`${baseUrl}draft.ttl`)
+    const draftDoc = draft.doc()
+    const targetDoc = options.target.doc()
+    const sourceDoc = options.source.doc()
+    await fetcher.load(draftDoc)
+    await fetcher.load(targetDoc)
+    await fetcher.load(sourceDoc)
+
+    const title = store.any(options.source, questionairePredicates.questionnaire.title, undefined, sourceDoc)
+    const information = store.any(options.source, questionairePredicates.questionnaire.information, undefined, sourceDoc)
+    const sourceQuestions = store.each(options.source, questionairePredicates.questionnaire.question, undefined, sourceDoc)
+      .filter((question): question is NamedNode => question.termType === 'NamedNode')
+    const draftSourceLink = store.statementsMatching(
+      draft,
+      questionairePredicates.questionnaire.section,
+      options.source,
+      draftDoc
+    )
+    const sourceQuestionLinks = store.statementsMatching(
+      options.source,
+      questionairePredicates.questionnaire.question,
+      undefined,
+      sourceDoc
+    )
+    const targetStatements: Statement[] = []
+    if (title) targetStatements.push(st(options.target, questionairePredicates.questionnaire.title, title, targetDoc))
+    if (information) targetStatements.push(st(options.target, questionairePredicates.questionnaire.information, information, targetDoc))
+    targetStatements.push(...sourceQuestions.map(question =>
+      st(options.target, questionairePredicates.questionnaire.question, question, targetDoc)
+    ))
+    await updater.update(
+      [
+        ...store.statementsMatching(options.target, questionairePredicates.questionnaire.title, undefined, targetDoc),
+        ...store.statementsMatching(options.target, questionairePredicates.questionnaire.information, undefined, targetDoc),
+        ...sourceQuestionLinks,
+        ...draftSourceLink
+      ],
+      targetStatements
+    )
+
+    for (const question of sourceQuestions) {
+      const questionDoc = question.doc()
+      const sourcePartOf = store.statementsMatching(
+        question,
+        questionairePredicates.question.isPartOf,
+        options.source,
+        questionDoc
+      )
+      await updater.update(sourcePartOf, [
+        st(question, questionairePredicates.question.isPartOf, options.target, questionDoc)
+      ])
+    }
+
+    await fetcher.webOperation('DELETE', sourceDoc.uri, {})
+    store.removeDocument(sourceDoc)
   }
 
   async function addQuestionToQuestionnaire (
@@ -1289,6 +1355,7 @@ export function createQuestionaireMutations (store: LiveStore): QuestionaireMuta
     deleteQuestionFromQuestionnaire,
     addLearningSection,
     updateLearningSection,
+    repairLeadingLearningSection,
     deleteLearningSection,
     updateLearningSectionInformation
   }

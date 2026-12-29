@@ -14,6 +14,7 @@ import type { LearningModuleSectionSummary } from '../learning-module-sidebar/Le
 import '../learning-module-passage-setup/LearningModulePassageSetup'
 import '../question-cards/dispatcher/Dispatcher'
 import { scrollQuestionEditorToTop } from './questionEditorNavigation'
+import { error } from '../../../utils/debug'
 
 @customElement('questionaire-pane-create-question-area-view')
 export default class QuestionairePaneCreateQuestionAreaView extends WebComponent {
@@ -59,6 +60,7 @@ export default class QuestionairePaneCreateQuestionAreaView extends WebComponent
   private questionsRefreshToken = 0
   private questionSelectionToken = 0
   private questionsKey = ''
+  private learningSectionRepairKey = ''
 
   @property({ attribute: false })
   accessor selectedQuestionTypeUri: string | null = null
@@ -112,8 +114,8 @@ export default class QuestionairePaneCreateQuestionAreaView extends WebComponent
     let questions: QuestionaireQuestionSummary[] = []
     try {
       questions = await loadQuestionaireQuestionSummaries(store, subject)
-    } catch (error) {
-      console.error('Unable to load questionnaire questions', error)
+    } catch (loadError) {
+      error('Unable to load questionnaire questions', loadError)
       if (refreshToken === this.questionsRefreshToken) {
         this.questionsLoading = false
       }
@@ -129,6 +131,36 @@ export default class QuestionairePaneCreateQuestionAreaView extends WebComponent
       ? store.each(draft, questionairePredicates.questionnaire.section, undefined, draft.doc()) as NamedNode[]
       : []
     this.sections = nextSections
+    const leadingSection = nextSections[0]
+    const firstPopulatedSection = nextSections.find((section) =>
+      Boolean(
+        store.any(section, questionairePredicates.questionnaire.title, undefined, section.doc())?.value?.trim() ||
+        store.any(section, questionairePredicates.questionnaire.information, undefined, section.doc())?.value?.trim()
+      )
+    )
+    const repairKey = leadingSection && firstPopulatedSection && leadingSection !== firstPopulatedSection
+      ? `${leadingSection.value}:${firstPopulatedSection.value}`
+      : ''
+    if (
+      getQuestionnaireFormat(store, subject) === 'learning-module' &&
+      leadingSection &&
+      firstPopulatedSection &&
+      leadingSection === nextSections[0] &&
+      questions.some((question) => question.sectionUri === leadingSection.value) &&
+      !store.any(leadingSection, questionairePredicates.questionnaire.title, undefined, leadingSection.doc()) &&
+      !store.any(leadingSection, questionairePredicates.questionnaire.information, undefined, leadingSection.doc()) &&
+      this.learningSectionRepairKey !== repairKey
+    ) {
+      this.learningSectionRepairKey = repairKey
+      await createQuestionaireLogic(store).repairLeadingLearningSection({
+        baseUrl: this.getBaseUrl() ?? '',
+        target: leadingSection,
+        source: firstPopulatedSection
+      })
+      await this.refreshQuestions()
+      return
+    }
+    this.learningSectionRepairKey = repairKey
     if (!this.selectedSectionUri || !nextSections.some((section) => section.value === this.selectedSectionUri)) {
       this.selectedSectionUri = nextSections[0]?.value ?? null
     }
