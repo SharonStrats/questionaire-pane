@@ -1,7 +1,7 @@
 import { html, nothing } from 'lit'
 import { customElement, WebComponent } from 'solid-ui'
 import { property, state } from 'lit/decorators.js'
-import type { LiveStore, NamedNode } from 'rdflib'
+import { sym, type LiveStore, type NamedNode } from 'rdflib'
 import {
   deleteCatalogResource,
   loadCatalogResourceEntries,
@@ -103,9 +103,19 @@ export default class QuestionaireCatalogManager extends WebComponent {
         this.store, this.user, this.workspaceUrl,
         this.editingUri, this.editPath, entry.title
       )
+      if (!this.store.fetcher) throw new Error('Unable to check the updated resource: no Pod fetcher.')
+      const updatedResource = sym(this.editPath)
+      let exists = true
+      try {
+        await this.store.fetcher.load(updatedResource, { force: true, clearPreviousData: true })
+      } catch {
+        exists = false
+      }
+      this.entries = this.entries.map(candidate => candidate.resource.uri === this.editingUri
+        ? { ...candidate, resource: updatedResource, exists, error: exists ? undefined : 'Resource could not be loaded.' }
+        : candidate)
       this.cancelEdit()
       this.status = 'Catalog entry updated.'
-      await this.refresh()
     } catch (caught) {
       this.error = caught instanceof Error ? caught.message : 'Unable to update the catalog entry.'
     } finally {
