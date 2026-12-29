@@ -5,6 +5,7 @@ import type { QuestionnaireEntry } from '../../../../standalone/library'
 
 import '../QuestionaireTakeSection'
 import 'solid-ui/components/button'
+import 'solid-ui/components/error-state'
 import '~icons/lucide/square-pen'
 
 @customElement('questionaire-my-surveys')
@@ -51,7 +52,11 @@ export default class QuestionaireMySurveys extends WebComponent {
             Create Survey
           </solid-ui-button>
         </div>
-        ${this.status ? html`<p class="questionaire-home-status questionaire-home-status--${this.statusKind}">${this.status}</p>` : nothing}
+        ${this.status
+          ? this.statusKind === 'error'
+            ? html`<solid-ui-error-state title="Unable to load surveys" message=${this.status}></solid-ui-error-state>`
+            : html`<p class="questionaire-home-status">${this.status}</p>`
+          : nothing}
         <questionaire-take-section
           .entries=${this.entries}
           .publishedEntries=${this.publishedEntries}

@@ -9,6 +9,7 @@ import {
   type CatalogResourceEntry
 } from '../../../service/workspaceCatalog'
 import styles from './QuestionaireCatalogManager.styles.css'
+import { userFacingError } from '../../../utils/errorHandling'
 
 import 'solid-ui/components/button'
 import 'solid-ui/components/error-state'
@@ -71,7 +72,7 @@ export default class QuestionaireCatalogManager extends WebComponent {
       this.entries = await loadCatalogResourceEntries(this.store, this.user, this.workspaceUrl)
       this.status = `${this.entries.length} catalog ${this.entries.length === 1 ? 'entry' : 'entries'} loaded.`
     } catch (caught) {
-      this.error = caught instanceof Error ? caught.message : 'Unable to load the catalog.'
+      this.error = userFacingError(caught, 'Unable to load the catalog.', 'Unable to load the catalog.')
     } finally {
       this.loading = false
     }
@@ -117,7 +118,7 @@ export default class QuestionaireCatalogManager extends WebComponent {
       this.cancelEdit()
       this.status = 'Catalog entry updated.'
     } catch (caught) {
-      this.error = caught instanceof Error ? caught.message : 'Unable to update the catalog entry.'
+      this.error = userFacingError(caught, 'Unable to update the catalog entry.', 'Unable to update the catalog entry.')
     } finally {
       this.saving = false
     }
@@ -133,7 +134,7 @@ export default class QuestionaireCatalogManager extends WebComponent {
       this.status = 'Catalog entry removed. The Pod resource was not deleted.'
       await this.refresh()
     } catch (caught) {
-      this.error = caught instanceof Error ? caught.message : 'Unable to remove the catalog entry.'
+      this.error = userFacingError(caught, 'Unable to remove the catalog entry.', 'Unable to remove the catalog entry.')
     } finally {
       this.saving = false
     }

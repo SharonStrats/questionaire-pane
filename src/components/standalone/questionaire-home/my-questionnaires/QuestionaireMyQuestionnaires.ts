@@ -7,6 +7,7 @@ import '../QuestionaireFileLibrary'
 import '../QuestionaireHomeEmptyState'
 import 'solid-ui/components/button'
 import 'solid-ui/components/spinner'
+import 'solid-ui/components/error-state'
 import '~icons/lucide/square-pen'
 
 @customElement('questionaire-my-questionnaires')
@@ -54,7 +55,11 @@ export default class QuestionaireMyQuestionnaires extends WebComponent {
             </solid-ui-button>
           ` : nothing}
         </div>
-        ${this.status ? html`<p class="questionaire-home-status questionaire-home-status--${this.statusKind}">${this.status}</p>` : nothing}
+        ${this.status
+          ? this.statusKind === 'error'
+            ? html`<solid-ui-error-state title="Unable to load questionnaires" message=${this.status}></solid-ui-error-state>`
+            : html`<p class="questionaire-home-status">${this.status}</p>`
+          : nothing}
         ${this.entries.length
           ? html`<questionaire-file-library
               .entries=${this.entries}

@@ -94,6 +94,7 @@ import './page-header'
 import WorkspaceConsentDialog from './WorkspaceConsentDialog'
 import { renderStudyDeck } from './studyCards'
 import { renderDocumentGeneration } from './documentGeneration'
+import { userFacingError, userFacingMessage } from '../utils/errorHandling'
 import type QuestionaireStandaloneApp from './app'
 import './app'
 
@@ -917,7 +918,9 @@ async function renderLibrary (me: NamedNode): Promise<void> {
   // Study-card generation is implemented in its own standalone feature module.
 
   const setStatus = (text: string, kind: 'info' | 'error' = 'info'): void => {
-    home.status = text
+    home.status = kind === 'error'
+      ? userFacingMessage(text, 'Unable to load Questionnaire data.', 'Questionnaire home error')
+      : text
     home.statusKind = kind
   }
 
@@ -1254,7 +1257,7 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       home.status = `${document.title} was added to My Documents.`
       home.statusKind = 'info'
     }).catch(error => {
-      home.status = error instanceof Error ? error.message : 'Unable to add the shared document.'
+      home.status = userFacingError(error, 'Unable to add the shared document.', 'Unable to add the shared document.')
       home.statusKind = 'error'
     })
   })
@@ -1343,7 +1346,7 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       writeHomeMetadataCache(me, home.publishedEntries, decks)
     }
   })().catch(error => {
-    home.status = error instanceof Error ? error.message : 'Unable to load saved or shared study cards.'
+    home.status = userFacingError(error, 'Unable to load saved or shared study cards.', 'Unable to load saved or shared study cards.')
     home.statusKind = 'error'
   })
 
@@ -1428,7 +1431,7 @@ async function renderLibrary (me: NamedNode): Promise<void> {
         home.status = 'Study Module draft saved.'
         home.statusKind = 'info'
       })().catch(error => {
-        home.status = error instanceof Error ? error.message : 'Unable to create the Study Module.'
+        home.status = userFacingError(error, 'Unable to create the Study Module.', 'Unable to create the Study Module.')
         home.statusKind = 'error'
       })
     })
@@ -1464,7 +1467,7 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       home.status = ''
       window.setTimeout(() => { home.workspaceCreated = false }, 4_000)
     }).catch(error => {
-      home.status = error instanceof Error ? error.message : 'Unable to create your Questionaire workspace.'
+      home.status = userFacingError(error, 'Unable to create your Questionaire workspace.', 'Unable to create your Questionaire workspace.')
       home.statusKind = 'error'
     })
   })
@@ -1605,7 +1608,7 @@ async function renderLibrary (me: NamedNode): Promise<void> {
         home.statusKind = 'info'
       }
     })().catch(error => {
-      home.status = error instanceof Error ? error.message : 'Unable to add shared items.'
+      home.status = userFacingError(error, 'Unable to add shared items.', 'Unable to add shared items.')
       home.statusKind = 'error'
     }).finally(() => {
       home.addingShared = false
@@ -1673,24 +1676,40 @@ async function renderLibrary (me: NamedNode): Promise<void> {
   }
   if (workspaceUrl) {
     home.loadingDocuments = true
+    const mergeDocuments = (
+      documents: WorkspaceDocument[],
+      sharedDocuments: WorkspaceDocument[],
+      storedDocuments: WorkspaceDocument[]
+    ) => {
+      const mergedDocuments = new Map(
+        [...documents, ...sharedDocuments, ...storedDocuments]
+          .map(document => [document.resource.value, document] as const)
+      )
+      storedDocuments.forEach(document => mergedDocuments.set(document.resource.value, document))
+      home.documents = [...mergedDocuments.values()]
+    }
     void Promise.all([
-      loadWritingPracticeResources(store, me, workspaceUrl),
-      loadEnglishPracticeAttempts(store, me, workspaceUrl),
-      loadStudyModules(store, me, workspaceUrl),
       loadWorkspaceDocuments(store, me, workspaceUrl),
       loadInboxSharedDocuments(store, me).catch(() => []),
       loadStoredSharedDocuments(store, me, workspaceUrl).catch(() => [])
-    ]).then(([entries, attempts, modules, documents, sharedDocuments, storedDocuments]) => {
+    ]).then(([documents, sharedDocuments, storedDocuments]) => {
+      mergeDocuments(documents, sharedDocuments, storedDocuments)
+    }).catch(error => {
+      home.status = userFacingError(error, 'Unable to load documents.', 'Unable to load documents.')
+      home.statusKind = 'error'
+    }).finally(() => {
+      home.loadingDocuments = false
+    })
+    void Promise.all([
+      loadWritingPracticeResources(store, me, workspaceUrl),
+      loadEnglishPracticeAttempts(store, me, workspaceUrl),
+      loadStudyModules(store, me, workspaceUrl)
+    ]).then(([entries, attempts, modules]) => {
       home.writingPracticeEntries = entries
       home.writingPracticeAttempts = attempts
       home.studyModules = modules
-      const mergedDocuments = new Map([...documents, ...sharedDocuments, ...storedDocuments].map(document => [document.resource.value, document]))
-      storedDocuments.forEach(document => mergedDocuments.set(document.resource.value, document))
-      home.documents = [...mergedDocuments.values()]
-      home.loadingDocuments = false
     }).catch(error => {
-      home.loadingDocuments = false
-      home.status = error instanceof Error ? error.message : 'Unable to load Writing Practice resources.'
+      home.status = userFacingError(error, 'Unable to load Writing Practice resources.', 'Unable to load Writing Practice resources.')
       home.statusKind = 'error'
     })
     const catalogStartedAt = performance.now()
@@ -1714,7 +1733,7 @@ async function renderLibrary (me: NamedNode): Promise<void> {
         writeHomeMetadataCache(me, home.publishedEntries, decks)
       }
     })().catch(error => {
-      home.status = error instanceof Error ? error.message : 'Unable to refresh shared study cards.'
+      home.status = userFacingError(error, 'Unable to refresh shared study cards.', 'Unable to refresh shared study cards.')
       home.statusKind = 'error'
     })
   }
@@ -1879,7 +1898,7 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       return showPokemonLevelUp(store, me, progress, updated => { home.pokemonProgress = updated })
     }
   }).catch(error => {
-    home.status = error instanceof Error ? error.message : 'Unable to load Pokémon progress.'
+    home.status = userFacingError(error, 'Unable to load Pokémon progress.', 'Unable to load Pokémon progress.')
     home.statusKind = 'error'
   })
 }

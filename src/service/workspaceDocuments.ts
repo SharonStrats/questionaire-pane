@@ -23,6 +23,12 @@ export type WorkspaceDocument = {
 const internalFiles = new Set(['catalog.ttl', 'learning-library.ttl'])
 const packageTypes = new Set([disco('Questionnaire').value, schema('Quiz').value, quiz('StudyModule').value])
 
+function statusOf (error: unknown): number | undefined {
+  if (!error || typeof error !== 'object') return undefined
+  const failure = error as { status?: number, response?: { status?: number } }
+  return failure.response?.status ?? failure.status
+}
+
 function fileName (uri: string): string {
   const path = uri.replace(/\/+$/, '')
   return decodeURIComponent(path.slice(path.lastIndexOf('/') + 1))
@@ -70,7 +76,12 @@ export async function loadWorkspaceDocuments (
     const container = sym(containerUrl)
     if (visited.has(container.value)) return
     visited.add(container.value)
-    await store.fetcher!.load(container)
+    try {
+      await store.fetcher!.load(container)
+    } catch (error) {
+      if (statusOf(error) === 404) return
+      throw error
+    }
     const children = (store.each(container, ldp('contains')) as NamedNode[])
       .filter(child => child.termType === 'NamedNode')
     const index = children.find(child => child.value.endsWith('/index.ttl'))

@@ -12,6 +12,7 @@ import '../QuestionaireStudyCrew'
 import '../QuestionaireTakeSection'
 import '../QuestionaireStudyCardsSection'
 import 'solid-ui/components/spinner'
+import 'solid-ui/components/error-state'
 
 @customElement('questionaire-home-overview')
 export default class QuestionaireHomeOverview extends WebComponent {
@@ -88,7 +89,9 @@ export default class QuestionaireHomeOverview extends WebComponent {
           .showCreateQuestionnaire=${false}
         ></questionaire-learning-space-header>
         ${this.status && (!this.showEmpty || this.statusKind === 'error')
-          ? html`<p class="questionaire-home-status questionaire-home-status--${this.statusKind}">${this.status}</p>`
+          ? this.statusKind === 'error'
+            ? html`<solid-ui-error-state title="Unable to load Questionnaire data" message=${this.status}></solid-ui-error-state>`
+            : html`<p class="questionaire-home-status">${this.status}</p>`
           : nothing}
         ${this.entries.length === 0 && !hasQuizzesToTake
           ? this.loadingCreatedQuizzes

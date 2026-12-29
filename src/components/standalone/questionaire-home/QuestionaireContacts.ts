@@ -12,6 +12,7 @@ import 'solid-ui/components/dialog-content'
 import '~icons/lucide/users'
 import '~icons/lucide/plus'
 import '~icons/lucide/x'
+import { userFacingError } from '../../../utils/errorHandling'
 
 const storagePredicate = sym('http://www.w3.org/ns/pim/space#storage')
 const addressBookClass = ns.vcard('AddressBook')
@@ -91,7 +92,7 @@ export default class QuestionaireContacts extends DialogComponent<void> {
         /404|not found/i.test(message) ||
         message === `Fetcher: <${book.doc().uri}>`
       if (!missing) {
-        this.error = message || 'Unable to load the Questionnaire Contacts address book.'
+        this.error = userFacingError(error, 'Unable to load the Questionnaire Contacts address book.', 'Unable to load the Questionnaire Contacts address book.')
       }
     } finally {
       this.loading = false

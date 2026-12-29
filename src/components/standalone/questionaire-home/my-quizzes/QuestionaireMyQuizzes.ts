@@ -6,6 +6,7 @@ import type { QuestionnaireEntry } from '../../../../standalone/library'
 import '../QuestionaireTakeSection'
 import 'solid-ui/components/button'
 import 'solid-ui/components/spinner'
+import 'solid-ui/components/error-state'
 import '~icons/lucide/share-2'
 import '~icons/lucide/square-pen'
 
@@ -65,7 +66,11 @@ export default class QuestionaireMyQuizzes extends WebComponent {
             ${!this.publishedAccessReady ? html`<p role="status">Checking published quizzes...</p>` : nothing}
           ` : nothing}
         </div>
-        ${this.status ? html`<p class="questionaire-home-status questionaire-home-status--${this.statusKind}">${this.status}</p>` : nothing}
+        ${this.status
+          ? this.statusKind === 'error'
+            ? html`<solid-ui-error-state title="Unable to load quizzes" message=${this.status}></solid-ui-error-state>`
+            : html`<p class="questionaire-home-status">${this.status}</p>`
+          : nothing}
         ${this.loadingCreatedQuizzes ? html`<p role="status" class="questionaire-home-status questionaire-home-loading">
           <solid-ui-spinner label="Loading quizzes you created"></solid-ui-spinner>
           <span>Loading quizzes you created…</span>
