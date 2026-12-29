@@ -81,6 +81,25 @@ describe('questionaire text formatting', () => {
     container.remove()
   })
 
+  it('preserves pasted HTML bullets as semantic lists and serialized bullet lines', async () => {
+    const container = document.createElement('div')
+    document.body.append(container)
+    render(html`<questionaire-pane-formatted-text-editor .value=${'- First\n- Second'}></questionaire-pane-formatted-text-editor>`, container)
+    const editor = container.firstElementChild as HTMLElement & {
+      value: string
+      updateComplete: Promise<void>
+    }
+    await editor.updateComplete
+
+    const editable = editor.querySelector<HTMLElement>('[contenteditable="true"]')!
+    expect(editable.querySelectorAll('ul > li')).toHaveLength(2)
+    editable.innerHTML = '<ul><li>First</li><li>Second</li></ul>'
+    editable.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }))
+
+    expect(editor.value).toBe('- First\n- Second')
+    container.remove()
+  })
+
   it('supports a compact single-line mode', async () => {
     const container = document.createElement('div')
     document.body.append(container)

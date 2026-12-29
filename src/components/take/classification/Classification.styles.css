@@ -13,12 +13,9 @@
     border: 1px solid var(--solid-ui-color-gray-200, #e1e4eb);
     border-radius: 10px;
   }
-  select {
+  solid-ui-combobox {
     min-width: 0;
-    padding: 9px 10px;
-    border: 1px solid var(--solid-ui-color-gray-300, #c8cbd7);
-    border-radius: 8px;
-    font: inherit;
+    width: 100%;
   }
   @media (max-width: 768px) {
     .classification-take-row {

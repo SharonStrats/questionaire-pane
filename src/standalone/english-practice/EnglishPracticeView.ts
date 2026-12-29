@@ -25,6 +25,9 @@ export default class EnglishPracticeView extends WebComponent {
   @property()
   accessor workspaceUrl = ''
 
+  @property({ attribute: false })
+  accessor practiceResource: NamedNode | undefined
+
   @property()
   accessor initialPracticeType: EnglishPracticeType = 'paragraph'
 
@@ -59,6 +62,7 @@ export default class EnglishPracticeView extends WebComponent {
               .store=${this.store}
               .user=${this.user}
               .workspaceUrl=${this.workspaceUrl}
+              .practiceResource=${this.practiceResource}
               .initialPracticeType=${this.initialPracticeType}
               .initialPromptId=${this.initialPromptId}
               .initialPromptText=${this.initialPromptText}

@@ -56,36 +56,9 @@ solid-ui-combobox {
   margin-bottom: 0;
 }
 
-button {
-  display: inline-flex;
-  min-height: 40px;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 0 16px;
-  border: 1px solid var(--solid-ui-color-gray-200, #dfe1ea);
-  border-radius: 9px;
-  color: var(--solid-ui-color-gray-700, #4f586d);
-  background: var(--solid-ui-color-white, #fff);
-  font: inherit;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-button:hover {
-  border-color: var(--solid-ui-color-primary, #6948ff);
-  color: var(--solid-ui-color-primary, #6948ff);
-}
-
-button:focus-visible {
-  outline: 2px solid var(--solid-ui-color-primary, #6948ff);
-  outline-offset: 2px;
-}
-
 icon-lucide-plus,
 icon-lucide-calendar-plus,
-icon-lucide-file-text {
+icon-lucide-pencil {
   width: 16px;
   height: 16px;
   flex: 0 0 16px;
@@ -153,11 +126,10 @@ textarea {
   gap: 8px;
 }
 
-.questionaire-english-assignment-actions button {
-  flex: 0 0 40px;
-  width: 40px;
-  padding: 0;
-  color: var(--solid-ui-color-primary, #6948ff);
+.questionaire-english-assignment-card solid-ui-button {
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
 }
 
 @media (max-width: 768px) {

@@ -194,25 +194,8 @@
 }
 
 .english-paragraph-prompt-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
   min-height: 42px;
   margin-top: 20px;
-  padding: 0 14px;
-  border: 1px solid #d5dce7;
-  border-radius: 12px;
-  color: var(--solid-ui-color-gray-600, #52616b);
-  background: var(--solid-ui-color-white, #fff);
-  font: inherit;
-  font-size: 11px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.english-paragraph-prompt-button:disabled {
-  cursor: progress;
-  opacity: .6;
 }
 
 .english-paragraph-history-button {
@@ -246,6 +229,32 @@
   color: var(--solid-ui-color-gray-900, #17213a);
   font-size: 25px;
   font-weight: 400;
+}
+
+.english-practice-save-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--solid-ui-color-gray-500, #667085);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.english-practice-save-indicator span {
+  font-size: 1rem;
+}
+
+.english-practice-save-status--unsaved {
+  color: var(--solid-ui-color-warning, #9a6700);
+}
+
+.english-practice-save-status--saved {
+  color: var(--solid-ui-color-success, #287c7a);
+}
+
+.english-practice-save-status--error {
+  color: var(--solid-ui-color-danger, #a33);
 }
 
 .english-paragraph-editor > header p {
@@ -315,22 +324,33 @@
   min-height: 300px;
 }
 
-.english-paragraph-response-field textarea {
+.english-paragraph-response-field questionaire-pane-formatted-text-editor {
   width: 100%;
   min-height: 300px;
   box-sizing: border-box;
-  padding: 18px 24px;
-  border: 1px solid #dce2eb;
   border-radius: 22px;
   color: var(--solid-ui-color-gray-700, #344054);
   background: repeating-linear-gradient(var(--solid-ui-color-white, #fff), var(--solid-ui-color-white, #fff) 44px, #eef1f5 45px, var(--solid-ui-color-white, #fff) 46px);
   font: inherit;
   font-size: var(--solid-ui-font-size-md, 1rem);
   line-height: 2.8;
-  resize: vertical;
 }
 
-.english-essay-practice .english-paragraph-response-field textarea {
+.english-paragraph-response-field questionaire-pane-formatted-text-editor > [contenteditable="true"] {
+  min-height: 300px;
+  padding: 18px 24px;
+  border-radius: 22px;
+  background: transparent;
+  line-height: 2.8;
+}
+
+.english-paragraph-response-field questionaire-pane-formatted-text-editor > [contenteditable="true"] ul {
+  margin: 0;
+  padding-left: 28px;
+  line-height: 1.8;
+}
+
+.english-essay-practice .english-paragraph-response-field questionaire-pane-formatted-text-editor {
   height: 100%;
   min-height: 520px;
 }
@@ -339,7 +359,7 @@
   min-height: calc(100vh - 40px);
 }
 
-.english-paragraph-response-field textarea:focus {
+.english-paragraph-response-field questionaire-pane-formatted-text-editor:focus-within {
   border-color: var(--solid-ui-color-primary, #6c5ce7);
   outline: 3px solid rgb(108 92 231 / 18%);
 }
@@ -869,7 +889,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .english-essay-practice .english-paragraph-response-field textarea {
+  .english-essay-practice .english-paragraph-response-field questionaire-pane-formatted-text-editor {
     height: auto;
     min-height: 400px;
   }

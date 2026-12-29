@@ -1,6 +1,7 @@
 import { graph, literal, Namespace, serialize, sym, type LiveStore, type NamedNode } from 'rdflib'
 import { isEssayFeedback, type EssayFeedback } from './essayFeedbackClient'
 import { createContainerIfMissing, ensureTrailingSlash } from './types'
+import { error as debugError } from '../utils/debug'
 
 const quiz = Namespace('https://sharonstrats.github.io/solidnext-vocab/vocab/quiz#')
 const dct = Namespace('http://purl.org/dc/terms/')
@@ -131,11 +132,12 @@ async function putDocument (
   user: NamedNode,
   document: NamedNode,
   preserveExisting: boolean,
-  build: (target: ReturnType<typeof graph>) => void
+  build: (target: ReturnType<typeof graph>) => void,
+  assumeNew = false
 ): Promise<void> {
   const fetcher = store.fetcher
   if (!fetcher) throw new Error('Missing fetcher on English practice store.')
-  const loaded = await loadDocument(store, document)
+  const loaded = assumeNew ? { exists: false } : await loadDocument(store, document)
   if (loaded.exists && !loaded.etag) {
     throw new Error('The Pod did not provide an ETag; English practice cannot safely be updated.')
   }
@@ -220,7 +222,7 @@ export async function createWritingPracticeResource (
     target.add(subject, quiz('prompt'), literal(''), resource)
     target.add(subject, quiz('response'), literal(''), resource)
     target.add(subject, quiz('updatedAt'), literal(updatedAt), resource)
-  })
+  }, true)
   return { resource, folderUrl: base, title: trimmedTitle, practiceType }
 }
 
@@ -241,34 +243,38 @@ export async function loadWritingPracticeResources (
     const children = store.each(container, ldp('contains'), undefined, container)
       .filter((child): child is NamedNode => child.termType === 'NamedNode')
     await Promise.all(children.map(async child => {
-      if (child.uri.endsWith('/')) {
-        await crawl(child.uri, depth + 1)
-      } else if (child.uri.endsWith('/index.ttl') || child.uri.endsWith('.ttl')) {
-        const resource = await loadDocument(store, child)
-        if (resource.exists) {
-          const subject = rootFor(child)
-          const creator = store.any(subject, dct('creator'), undefined, child)
-          const practiceType = store.anyValue(subject, quiz('practiceType'), undefined, child)
-          const title = store.anyValue(subject, dct('title'), undefined, child)
-          if (store.holds(subject, rdf('type'), quiz('WritingPractice'), child) &&
-              creator?.equals(user) && title && isEnglishPracticeType(practiceType ?? '')) {
-            const type = practiceType as EnglishPracticeType
-            const folderUrl = child.uri.endsWith('/index.ttl')
-              ? child.uri.replace(/index\.ttl$/, '')
-              : containerUrl
-            const customPromptId = type === 'paragraph' ? 'custom-paragraph' : 'custom'
-            const draft = await loadEnglishPracticeDraft(
-              store, user, folderUrl, type, customPromptId,
-              child.uri.endsWith('/index.ttl') ? undefined : child
-            )
-            found.set(child.uri, {
-              resource: child,
-              title,
-              practiceType: type,
-              ...(draft?.prompt ? { prompt: draft.prompt } : {})
-            })
+      try {
+        if (child.uri.endsWith('/')) {
+          await crawl(child.uri, depth + 1)
+        } else if (child.uri.endsWith('/index.ttl') || child.uri.endsWith('.ttl')) {
+          const resource = await loadDocument(store, child)
+          if (resource.exists) {
+            const subject = rootFor(child)
+            const creator = store.any(subject, dct('creator'), undefined, child)
+            const practiceType = store.anyValue(subject, quiz('practiceType'), undefined, child)
+            const title = store.anyValue(subject, dct('title'), undefined, child)
+            if (store.holds(subject, rdf('type'), quiz('WritingPractice'), child) &&
+                creator?.equals(user) && title && isEnglishPracticeType(practiceType ?? '')) {
+              const type = practiceType as EnglishPracticeType
+              const folderUrl = child.uri.endsWith('/index.ttl')
+                ? child.uri.replace(/index\.ttl$/, '')
+                : containerUrl
+              const customPromptId = type === 'paragraph' ? 'custom-paragraph' : 'custom'
+              const draft = await loadEnglishPracticeDraft(
+                store, user, folderUrl, type, customPromptId,
+                child.uri.endsWith('/index.ttl') ? undefined : child
+              )
+              found.set(child.uri, {
+                resource: child,
+                title,
+                practiceType: type,
+                ...(draft?.prompt ? { prompt: draft.prompt } : {})
+              })
+            }
           }
         }
+      } catch (caught) {
+        debugError(`Unable to inspect Writing Practice resource ${child.uri}`, caught)
       }
     }))
   }

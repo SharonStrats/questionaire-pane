@@ -15,7 +15,7 @@ import 'solid-ui/components/combobox'
 import 'solid-ui/components/combobox-option'
 import '~icons/lucide/calendar-plus'
 import '~icons/lucide/plus'
-import '~icons/lucide/file-text'
+import '~icons/lucide/pencil'
 
 type Prompt = {
   id: string
@@ -167,14 +167,14 @@ export default class QuestionaireEnglishAssignments extends WebComponent {
                     <small>Created question</small>
                   </div>
                   <div class="questionaire-english-assignment-actions">
-                    <button type="button" aria-label="Edit ${entry.title}"
+                    <solid-ui-button variant="secondary" aria-label="Edit ${entry.title}"
                       title="Edit question" @click=${() => this.editEntry(entry)}>
-                      <icon-lucide-file-text aria-hidden="true"></icon-lucide-file-text>
-                    </button>
-                    <button type="button" aria-label="Assign ${entry.title}"
+                      <icon-lucide-pencil slot="icon" aria-hidden="true"></icon-lucide-pencil>
+                    </solid-ui-button>
+                    <solid-ui-button variant="secondary" aria-label="Assign ${entry.title}"
                       title="Assign question" @click=${() => this.assignEntry(entry)}>
-                      <icon-lucide-calendar-plus aria-hidden="true"></icon-lucide-calendar-plus>
-                    </button>
+                      <icon-lucide-calendar-plus slot="icon" aria-hidden="true"></icon-lucide-calendar-plus>
+                    </solid-ui-button>
                   </div>
                 </article>
               `)}
@@ -192,10 +192,10 @@ export default class QuestionaireEnglishAssignments extends WebComponent {
                 <h2>${prompt.prompt}</h2>
                 <small>${prompt.suggestedWordRange}</small>
               </div>
-              <button type="button" aria-label="Assign ${this.label} question"
+              <solid-ui-button variant="secondary" aria-label="Assign ${this.label} question"
                 title="Assign question" @click=${() => this.assign(prompt)}>
-                <icon-lucide-calendar-plus aria-hidden="true"></icon-lucide-calendar-plus>
-              </button>
+                <icon-lucide-calendar-plus slot="icon" aria-hidden="true"></icon-lucide-calendar-plus>
+              </solid-ui-button>
             </article>
           `)}
           </div>

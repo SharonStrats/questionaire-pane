@@ -23,7 +23,7 @@ describe('PodContainerPickerDialog', () => {
       .find(element => element.textContent?.trim() === 'Create')!
     button().click()
     await dialog.updateComplete
-    expect(dialog.shadowRoot?.querySelector('[role="alert"]')?.textContent).toBe('Enter a name.')
+    expect(dialog.shadowRoot?.querySelector('solid-ui-error-state')?.getAttribute('message')).toBe('Enter a name.')
     expect(onCreate).not.toHaveBeenCalled()
 
     const input = dialog.shadowRoot!.querySelector('input')!

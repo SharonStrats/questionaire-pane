@@ -13,23 +13,41 @@ function escapeHtml (value: string) {
 }
 
 function valueToHtml (value: string) {
+  const formatInline = (line: string) => {
+    let result = escapeHtml(line)
+    result = result.replace(/\*\*(.+?)\*\*/gs, '<strong>$1</strong>')
+    return result.replace(/(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)/gs, '<em>$1</em>')
+  }
   let result = ''
   let cursor = 0
   const pattern = /\[\[(sub|sup):(.*?)\]\]/gs
   for (const match of value.matchAll(pattern)) {
     const index = match.index ?? 0
-    result += escapeHtml(value.slice(cursor, index)).replace(/\n/g, '<br>')
+    result += formatInline(value.slice(cursor, index)).replace(/\n/g, '<br>')
     const tag = match[1] === 'sub' ? 'sub' : 'sup'
     result += `<${tag}>${escapeHtml(match[2] ?? '')}</${tag}>`
     cursor = index + match[0].length
   }
-  result += escapeHtml(value.slice(cursor))
-  const formatted = result
-    .replace(/\*\*(.+?)\*\*/gs, '<strong>$1</strong>')
-    .replace(/(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)/gs, '<em>$1</em>')
-  return formatted.split('\n').map(line => line.startsWith('- ')
-    ? `<li>${line.slice(2)}</li>`
-    : line).join('<br>')
+  result += formatInline(value.slice(cursor))
+  const lines = result.split('\n')
+  const rendered: string[] = []
+  let bullets: string[] = []
+  const flushBullets = () => {
+    if (bullets.length > 0) {
+      rendered.push(`<ul>${bullets.map(line => `<li>${line.slice(2)}</li>`).join('')}</ul>`)
+      bullets = []
+    }
+  }
+  lines.forEach(line => {
+    if (line.startsWith('- ')) {
+      bullets.push(line)
+    } else {
+      flushBullets()
+      rendered.push(line)
+    }
+  })
+  flushBullets()
+  return rendered.join('<br>')
 }
 
 function htmlToValue (root: Node): string {

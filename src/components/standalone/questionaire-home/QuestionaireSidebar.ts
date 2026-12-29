@@ -97,10 +97,7 @@ export default class QuestionaireSidebar extends WebComponent {
         ${render('questionnaires', 'Questionnaires', html`<icon-lucide-file-text aria-hidden="true"></icon-lucide-file-text>`)}
         ${render('study-modules', 'Study Modules', html`<icon-lucide-layers-3 aria-hidden="true"></icon-lucide-layers-3>`)}
         ${render('contacts', 'Contacts', html`<icon-lucide-users aria-hidden="true"></icon-lucide-users>`)}
-        <div class="questionaire-home-sidebar-group">
-          <div class="questionaire-home-sidebar-group-title"><span>English</span></div>
-          ${render('writing-assignments', 'Writing assignments', html`<icon-lucide-pen-line aria-hidden="true"></icon-lucide-pen-line>`, { subitem: true })}
-        </div>
+        ${render('writing-assignments', 'Writing assignments', html`<icon-lucide-pen-line aria-hidden="true"></icon-lucide-pen-line>`)}
       `
     }
 
@@ -113,10 +110,7 @@ export default class QuestionaireSidebar extends WebComponent {
       ${render('results', 'Review results', html`<icon-lucide-list-checks aria-hidden="true"></icon-lucide-list-checks>`)}
       ${render('tracker', 'Study Planner', html`<icon-lucide-list-checks aria-hidden="true"></icon-lucide-list-checks>`)}
       ${render('documents', 'My Documents', html`<icon-lucide-file-text aria-hidden="true"></icon-lucide-file-text>`)}
-      <div class="questionaire-home-sidebar-group">
-        <div class="questionaire-home-sidebar-group-title"><span>English</span></div>
-        ${render('writing-practice', 'My Writing Practice', html`<icon-lucide-square-pen aria-hidden="true"></icon-lucide-square-pen>`)}
-      </div>
+      ${render('writing-practice', 'My Writing Practice', html`<icon-lucide-square-pen aria-hidden="true"></icon-lucide-square-pen>`)}
       ${render('study-modules', 'My Study Modules', html`<icon-lucide-layers-3 aria-hidden="true"></icon-lucide-layers-3>`)}
     `
   }

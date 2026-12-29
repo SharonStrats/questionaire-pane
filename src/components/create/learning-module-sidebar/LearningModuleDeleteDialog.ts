@@ -1,4 +1,4 @@
-import { html } from 'lit'
+import { css, html } from 'lit'
 import { state } from 'lit/decorators.js'
 import { customElement, DialogComponent } from 'solid-ui'
 import 'solid-ui/components/dialog'
@@ -6,10 +6,19 @@ import 'solid-ui/components/dialog-content'
 import 'solid-ui/components/dialog-footer'
 import 'solid-ui/components/dialog-header'
 import 'solid-ui/components/button'
+import 'solid-ui/components/error-state'
 import '~icons/lucide/x'
+import { userFacingError } from '../../../utils/errorHandling'
 
 @customElement('questionaire-pane-create-learning-module-delete-dialog')
 export default class LearningModuleDeleteDialog extends DialogComponent<void> {
+  static styles = css`
+    solid-ui-dialog-footer.actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 12px;
+    }
+  `
   @state()
   private accessor busy = false
 
@@ -27,7 +36,7 @@ export default class LearningModuleDeleteDialog extends DialogComponent<void> {
       await this.onConfirm?.()
       this.close()
     } catch (caught) {
-      this.error = caught instanceof Error ? caught.message : 'Unable to delete this passage.'
+      this.error = userFacingError(caught, 'Unable to delete this passage.', 'Unable to delete learning-module passage.')
     } finally {
       this.busy = false
     }
@@ -44,9 +53,11 @@ export default class LearningModuleDeleteDialog extends DialogComponent<void> {
         </solid-ui-dialog-header>
         <solid-ui-dialog-content>
           <p>Delete “${this.sectionTitle || 'this passage'}” and all of its questions?</p>
-          ${this.error ? html`<p role="alert">${this.error}</p>` : ''}
+          ${this.error ? html`
+            <solid-ui-error-state title="Unable to delete passage" message=${this.error}></solid-ui-error-state>
+          ` : ''}
         </solid-ui-dialog-content>
-        <solid-ui-dialog-footer slot="footer">
+        <solid-ui-dialog-footer class="actions" slot="footer">
           <solid-ui-button variant="secondary" ?disabled=${this.busy} @click=${() => this.close()}>Cancel</solid-ui-button>
           <solid-ui-button variant="primary" ?disabled=${this.busy} @click=${() => { void this.confirmDelete() }}>
             ${this.busy ? 'Deleting…' : 'Delete passage'}

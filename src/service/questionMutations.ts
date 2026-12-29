@@ -329,17 +329,26 @@ export function createQuestionaireMutations (store: LiveStore): QuestionaireMuta
     await createContainerIfMissing(store, sectionsUrl)
     await store.fetcher?.load(draftDoc)
     const existing = store.each(draft, questionairePredicates.questionnaire.section, undefined, draftDoc)
-    const section = sym(`${sectionsUrl}s${existing.length + 1}.ttl`)
+    let number = existing.reduce((highest, term) => {
+      const match = term.value.match(/\/s(\d+)\.ttl$/)
+      const position = Number(match?.[1])
+      return Number.isSafeInteger(position) ? Math.max(highest, position) : highest
+    }, 0) + 1
+    let section: NamedNode | undefined
+    for (let attempt = 0; !section && attempt < 5; attempt++, number++) {
+      const candidate = sym(`${sectionsUrl}s${number}.ttl`)
+      const turtle = buildTurtleDocument(candidate, scratch => {
+        scratch.add(candidate, ns.rdf('type'), questionairePredicates.questionnaire.sectionClass, candidate)
+        if (options.title?.trim()) {
+          scratch.add(candidate, questionairePredicates.questionnaire.title, literal(options.title.trim()), candidate)
+        }
+        scratch.add(candidate, questionairePredicates.questionnaire.information, literal(options.information ?? ''), candidate)
+        scratch.add(candidate, dct('isPartOf'), draft, candidate)
+      })
+      if (await createDocumentIfMissing(store, candidate, turtle)) section = candidate
+    }
+    if (!section) throw new Error('Unable to find an unused passage filename. Reload the learning module and try again.')
     const sectionDoc = section.doc()
-    const turtle = buildTurtleDocument(sectionDoc, scratch => {
-      scratch.add(section, ns.rdf('type'), questionairePredicates.questionnaire.sectionClass, sectionDoc)
-      if (options.title?.trim()) {
-        scratch.add(section, questionairePredicates.questionnaire.title, literal(options.title.trim()), sectionDoc)
-      }
-      scratch.add(section, questionairePredicates.questionnaire.information, literal(options.information ?? ''), sectionDoc)
-      scratch.add(section, dct('isPartOf'), draft, sectionDoc)
-    })
-    await createDocumentIfMissing(store, sectionDoc, turtle)
     await updater.update([], [st(draft, questionairePredicates.questionnaire.section, section, draftDoc)])
 
     const directQuestions = store.statementsMatching(
@@ -459,7 +468,16 @@ export function createQuestionaireMutations (store: LiveStore): QuestionaireMuta
         question,
         sectionDoc
       )
-      await updater.update([...questionLinks, ...sectionQuestionLinks], [])
+      const questionDeletionGroups = new Map<string, Statement[]>()
+      for (const statement of [...questionLinks, ...sectionQuestionLinks]) {
+        const documentUri = statement.graph.value
+        const statements = questionDeletionGroups.get(documentUri) ?? []
+        statements.push(statement)
+        questionDeletionGroups.set(documentUri, statements)
+      }
+      for (const statements of questionDeletionGroups.values()) {
+        await updater.update(statements, [])
+      }
       try {
         await fetcher.webOperation('DELETE', questionDoc.uri, {})
       } catch (deleteError) {
@@ -747,10 +765,34 @@ export function createQuestionaireMutations (store: LiveStore): QuestionaireMuta
     await fetcher.load(indexDoc)
     await fetcher.load(draftDoc)
 
+    const publishedRootUrl = `${baseUrl}published/`
+    await createContainerIfMissing(store, publishedRootUrl)
+    const publishedRoot = sym(publishedRootUrl)
+    await fetcher.load(publishedRoot)
     const existingVersions = store.each(index, dct('hasVersion'), undefined, indexDoc)
       .filter((version): version is NamedNode => version.termType === 'NamedNode')
       .map((version) => version.uri)
-    const version = nextPublishedVersion(existingVersions)
+    const publishedContainers = store.each(publishedRoot, ns.ldp('contains'))
+      .filter((container): container is NamedNode => container.termType === 'NamedNode')
+      .filter((container) => container.uri.endsWith('/'))
+      .map((container) => `${container.uri}index.ttl#this`)
+    const initialVersion = nextPublishedVersion([...existingVersions, ...publishedContainers])
+    const allocatePublishedVersion = async (candidate: string, attempts: number): Promise<string> => {
+      const created = await createContainerIfMissing(store, `${baseUrl}published/${candidate}/`)
+      if (created) {
+        return candidate
+      }
+      if (attempts >= 5) {
+        throw new Error('Unable to allocate a new published questionnaire version after several attempts.')
+      }
+      const nextCandidate = nextPublishedVersion([
+        ...existingVersions,
+        ...publishedContainers,
+        `${baseUrl}published/${candidate}/index.ttl#this`
+      ])
+      return allocatePublishedVersion(nextCandidate, attempts + 1)
+    }
+    const version = await allocatePublishedVersion(initialVersion, 0)
     const publishedBaseUrl = `${baseUrl}published/${version}/`
     const publishedQuestionsUrl = `${publishedBaseUrl}questions/`
     const publishedResponsesUrl = `${publishedBaseUrl}responses/`
@@ -758,8 +800,6 @@ export function createQuestionaireMutations (store: LiveStore): QuestionaireMuta
     const snapshotDoc = snapshot.doc()
     const responseContainer = sym(publishedResponsesUrl)
 
-    await createContainerIfMissing(store, `${baseUrl}published/`)
-    await createContainerIfMissing(store, publishedBaseUrl)
     await createContainerIfMissing(store, publishedQuestionsUrl)
     await createContainerIfMissing(store, publishedResponsesUrl)
     const publishedImagesUrl = `${publishedBaseUrl}images/`
@@ -1361,11 +1401,22 @@ export function createQuestionaireMutations (store: LiveStore): QuestionaireMuta
     ).filter((section): section is NamedNode => section.termType === 'NamedNode')
     await Promise.all(sectionUris.map(section => fetcher.load(section.doc())))
 
-    const del = [
-      ...store.statementsMatching(undefined, questionPredicate, options.question, undefined)
-    ]
+    const statementsByDocument = new Map<string, { document: NamedNode, statements: Statement[] }>()
+    store.statementsMatching(undefined, questionPredicate, options.question, undefined).forEach((statement) => {
+      const document = statement.graph.termType === 'NamedNode' ? statement.graph.doc() : draftDoc
+      const existing = statementsByDocument.get(document.value)
+      if (existing) {
+        existing.statements.push(statement)
+      } else {
+        statementsByDocument.set(document.value, { document, statements: [statement] })
+      }
+    })
 
-    await updater.update(del, [])
+    await Promise.all(Array.from(statementsByDocument.values()).map(({ document, statements }) =>
+      enqueueDocumentUpdate(document, async () => {
+        await updater.update(statements, [])
+      })
+    ))
 
     try {
       await fetcher.webOperation('DELETE', questionDoc.uri, {})

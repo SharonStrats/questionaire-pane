@@ -7,6 +7,7 @@ import QuestionairePaneCreateQuestionCardBase from '../card-base/CardBase'
 import { readQuestionValue, readQuestionValues } from '../../../../service/questionAccessors'
 import '../header/Header'
 import '../footer/Footer'
+import 'solid-ui/components/combobox'
 import '~icons/lucide/plus'
 import '~icons/lucide/trash-2'
 
@@ -66,7 +67,7 @@ export default class Classification extends QuestionairePaneCreateQuestionCardBa
         </div>
         <div class="classification-statements">
           <div class="classification-heading"><label>Statements</label><button type="button" @click=${() => { this.statements = [...this.statements, { statement: '', classification: '' }] }}><icon-lucide-plus></icon-lucide-plus>Add statement</button></div>
-          ${this.statements.map((item, index) => html`<div class="classification-row classification-statement-row"><input placeholder="Statement" .value=${item.statement} @input=${(event: Event) => { const next = [...this.statements]; next[index] = { ...next[index], statement: (event.target as HTMLInputElement).value }; this.statements = next }}><select .value=${item.classification} @change=${(event: Event) => { const next = [...this.statements]; next[index] = { ...next[index], classification: (event.target as HTMLSelectElement).value }; this.statements = next }}><option value="">Correct classification</option>${this.options.filter(value => value.trim()).map(option => html`<option value=${option}>${option}</option>`)}</select><button type="button" aria-label="Remove statement" @click=${() => { this.statements = this.statements.filter((_, itemIndex) => itemIndex !== index) }}><icon-lucide-trash-2></icon-lucide-trash-2></button></div>`)}
+          ${this.statements.map((item, index) => html`<div class="classification-row classification-statement-row"><input placeholder="Statement" .value=${item.statement} @input=${(event: Event) => { const next = [...this.statements]; next[index] = { ...next[index], statement: (event.target as HTMLInputElement).value }; this.statements = next }}><solid-ui-combobox aria-label="Correct classification" .value=${item.classification} @change=${(event: Event) => { const next = [...this.statements]; next[index] = { ...next[index], classification: (event.currentTarget as HTMLElement & { value?: string }).value ?? '' }; this.statements = next }}><solid-ui-combobox-option value="">Correct classification</solid-ui-combobox-option>${this.options.filter(value => value.trim()).map(option => html`<solid-ui-combobox-option value=${option}>${option}</solid-ui-combobox-option>`)}</solid-ui-combobox><button type="button" aria-label="Remove statement" @click=${() => { this.statements = this.statements.filter((_, itemIndex) => itemIndex !== index) }}><icon-lucide-trash-2></icon-lucide-trash-2></button></div>`)}
         </div>
         <questionaire-pane-create-question-footer .statusLabel=${this.draftDirty ? 'Changes not saved' : 'Saved'} .saveDisabled=${!this.draftDirty} .cancelDisabled=${!this.draftDirty} @questionaire-question-footer-save=${() => { void this.save() }}></questionaire-pane-create-question-footer>
       </section>

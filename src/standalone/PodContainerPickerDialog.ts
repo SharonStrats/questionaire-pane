@@ -9,8 +9,10 @@ import 'solid-ui/components/dialog'
 import 'solid-ui/components/dialog-content'
 import 'solid-ui/components/dialog-header'
 import 'solid-ui/components/button'
+import 'solid-ui/components/error-state'
 import '~icons/lucide/folder'
 import '~icons/lucide/x'
+import { userFacingError } from '../utils/errorHandling'
 
 const ldp = Namespace('http://www.w3.org/ns/ldp#')
 
@@ -77,7 +79,7 @@ export default class PodContainerPickerDialog extends DialogComponent<void> {
         }))
         .sort((left, right) => left.label.localeCompare(right.label))
     } catch (caught) {
-      this.error = caught instanceof Error ? caught.message : 'Unable to browse this Pod folder.'
+      this.error = userFacingError(caught, 'Unable to browse this Pod folder.', 'Unable to browse this Pod folder.')
     } finally {
       this.loading = false
       this.requestUpdate()
@@ -116,7 +118,7 @@ export default class PodContainerPickerDialog extends DialogComponent<void> {
         this.finish()
       }
     } catch (caught) {
-      this.error = caught instanceof Error ? caught.message : 'Unable to create this item.'
+      this.error = userFacingError(caught, 'Unable to create this item.', 'Unable to create this item.')
       this.loading = false
       this.requestUpdate()
     }
@@ -133,7 +135,9 @@ export default class PodContainerPickerDialog extends DialogComponent<void> {
         </solid-ui-dialog-header>
         <solid-ui-dialog-content>
           <p class="location">Current folder: ${this.currentUrl}</p>
-          ${this.error ? html`<p class="error" role="alert">${this.error}</p>` : nothing}
+          ${this.error ? html`
+            <solid-ui-error-state title="Unable to create this item" message=${this.error}></solid-ui-error-state>
+          ` : nothing}
           <div class="actions">
             <solid-ui-button variant="secondary"
               ?disabled=${this.loading || this.currentUrl === `${this.storageUrl.endsWith('/') ? this.storageUrl : `${this.storageUrl}/`}`}

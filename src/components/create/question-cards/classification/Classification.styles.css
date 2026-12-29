@@ -31,7 +31,7 @@
   .classification-heading {
     justify-content: space-between;
   }
-  .classification-row input, .classification-row select {
+  .classification-row input, .classification-row solid-ui-combobox {
     flex: 1;
   }
   button {
@@ -48,7 +48,7 @@
     width: 16px;
     height: 16px;
   }
-  .classification-statement-row select {
+  .classification-statement-row solid-ui-combobox {
     max-width: 220px;
   }
 }

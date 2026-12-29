@@ -7,6 +7,8 @@ import { questionaireContext, type QuestionaireContext } from '../../../context'
 import { questionairePredicates } from '../../../service/predicates'
 import styles from './Classification.styles.css'
 
+import 'solid-ui/components/combobox'
+
 @customElement('questionaire-pane-take-question-classification')
 export default class Classification extends WebComponent {
   static styles = styles
@@ -27,11 +29,11 @@ export default class Classification extends WebComponent {
       <div class="classification-take-list">
         ${statements.map((resource, index) => {
           const statement = store.any(resource, questionairePredicates.question.statementText, undefined, question.doc())?.value ?? ''
-          return html`<label class="classification-take-row"><span>${statement}</span><select .value=${answers[index] ?? ''} @change=${(event: Event) => {
+          return html`<label class="classification-take-row"><span>${statement}</span><solid-ui-combobox aria-label=${`Classification for ${statement}`} .value=${answers[index] ?? ''} @change=${(event: Event) => {
             const next = [...answers]
-            next[index] = (event.target as HTMLSelectElement).value
+            next[index] = (event.currentTarget as HTMLElement & { value?: string }).value ?? ''
             this.dispatchEvent(new CustomEvent('questionaire-card-answer-changed', { bubbles: true, composed: true, detail: { answer: next } }))
-          }}><option value="">Select classification</option>${options.map(option => html`<option value=${option}>${option}</option>`)}</select></label>`
+          }}><solid-ui-combobox-option value="">Select classification</solid-ui-combobox-option>${options.map(option => html`<solid-ui-combobox-option value=${option}>${option}</solid-ui-combobox-option>`)}</solid-ui-combobox></label>`
         })}
       </div>
     `

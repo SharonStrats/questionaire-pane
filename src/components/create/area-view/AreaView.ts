@@ -1,4 +1,4 @@
-import { html } from 'lit'
+import { html, nothing } from 'lit'
 import { consume } from '@lit/context'
 import { property, state } from 'lit/decorators.js'
 import { customElement, showDialog, WebComponent } from 'solid-ui'
@@ -16,6 +16,8 @@ import '../learning-module-passage-setup/LearningModulePassageSetup'
 import '../question-cards/dispatcher/Dispatcher'
 import { scrollQuestionEditorToTop } from './questionEditorNavigation'
 import { error } from '../../../utils/debug'
+import { userFacingError } from '../../../utils/errorHandling'
+import 'solid-ui/components/error-state'
 
 @customElement('questionaire-pane-create-question-area-view')
 export default class QuestionairePaneCreateQuestionAreaView extends WebComponent {
@@ -37,6 +39,12 @@ export default class QuestionairePaneCreateQuestionAreaView extends WebComponent
   private accessor questionEditorLoading = false
 
   @state()
+  private accessor addQuestionError = ''
+
+  @state()
+  private accessor passageError = ''
+
+  @state()
   private accessor questions: QuestionaireQuestionSummary[] = []
 
   @state()
@@ -50,6 +58,8 @@ export default class QuestionairePaneCreateQuestionAreaView extends WebComponent
 
   @state()
   private accessor newSectionInformation = ''
+
+  @state()
   private accessor newSectionTitle = ''
 
   @state()
@@ -227,6 +237,7 @@ export default class QuestionairePaneCreateQuestionAreaView extends WebComponent
     this.activeQuestionTypeUri = questionTypeUri
     this.editorDismissed = false
     await this.refreshQuestions()
+    if (format === 'learning-module') this.closePassageEditor()
     await this.updateComplete
     scrollQuestionEditorToTop(this.renderRoot)
   }
@@ -241,7 +252,16 @@ export default class QuestionairePaneCreateQuestionAreaView extends WebComponent
       return
     }
 
-    await this.addQuestion(questionTypeUri, '')
+    this.addQuestionError = ''
+    try {
+      await this.addQuestion(questionTypeUri, '')
+    } catch (caught) {
+      this.addQuestionError = userFacingError(
+        caught,
+        'Unable to add this question. Please try again.',
+        'Unable to add questionnaire question.'
+      )
+    }
   }
 
   private async handleSidebarSelection (event: CustomEvent<{ questionUri: string }>) {
@@ -255,6 +275,7 @@ export default class QuestionairePaneCreateQuestionAreaView extends WebComponent
     this.activeQuestionUri = event.detail.questionUri
     const selectedQuestion = this.questions.find((question) => question.question.uri === event.detail.questionUri)
     this.activeQuestionTypeUri = selectedQuestion?.typeUri ?? null
+    if (this.addingPassage || this.editingPassageUri) this.closePassageEditor()
     this.editorDismissed = false
     this.questionEditorLoading = false
   }
@@ -290,23 +311,38 @@ export default class QuestionairePaneCreateQuestionAreaView extends WebComponent
     const store = this.questionaire?.store
     const baseUrl = this.getBaseUrl()
     if (!store || !baseUrl) return
-    const result = await createQuestionaireLogic(store).addLearningSection({ baseUrl, title, information })
-    this.selectedSectionUri = result.section.value
-    this.newSectionTitle = ''
-    this.newSectionInformation = ''
-    this.addingPassage = false
-    this.editingPassageUri = null
-    await this.refreshQuestions()
+    this.passageError = ''
+    try {
+      const result = await createQuestionaireLogic(store).addLearningSection({ baseUrl, title, information })
+      this.selectedSectionUri = result.section.value
+      this.activeQuestionUri = null
+      this.activeQuestionTypeUri = null
+      this.editorDismissed = true
+      await this.refreshQuestions()
+      this.closePassageEditor()
+    } catch (caught) {
+      this.passageError = userFacingError(caught, 'Unable to add this passage. Please try again.', 'Unable to add learning-module passage.')
+    }
   }
 
   private startAddingPassage () {
+    this.passageError = ''
     this.editingPassageUri = null
     this.newSectionTitle = ''
     this.newSectionInformation = ''
     this.addingPassage = true
   }
 
+  private closePassageEditor () {
+    this.addingPassage = false
+    this.editingPassageUri = null
+    this.newSectionTitle = ''
+    this.newSectionInformation = ''
+    this.passageError = ''
+  }
+
   private editPassage (sectionUri: string) {
+    this.passageError = ''
     const store = this.questionaire?.store
     const section = this.sections.find(candidate => candidate.value === sectionUri)
     if (!store || !section) return
@@ -321,11 +357,14 @@ export default class QuestionairePaneCreateQuestionAreaView extends WebComponent
     const store = this.questionaire?.store
     const section = this.sections.find(candidate => candidate.value === this.editingPassageUri)
     if (!store || !section) return
-    await createQuestionaireLogic(store).updateLearningSection({ section, title, information })
-    this.newSectionTitle = ''
-    this.newSectionInformation = ''
-    this.editingPassageUri = null
-    await this.refreshQuestions()
+    this.passageError = ''
+    try {
+      await createQuestionaireLogic(store).updateLearningSection({ section, title, information })
+      this.closePassageEditor()
+      await this.refreshQuestions()
+    } catch (caught) {
+      this.passageError = userFacingError(caught, 'Unable to save this passage. Please try again.', 'Unable to save learning-module passage.')
+    }
   }
 
   private async deletePassage (sectionUri: string) {
@@ -432,6 +471,11 @@ export default class QuestionairePaneCreateQuestionAreaView extends WebComponent
                 @questionaire-add-question=${(event: CustomEvent<{ questionTypeUri?: string }>) => { void this.handleSidebarAddQuestion(event) }}
               ></questionaire-pane-create-sidebar>
             `}
+        ${this.addQuestionError
+          ? html`<solid-ui-error-state title="Unable to add question" message=${this.addQuestionError}></solid-ui-error-state>`
+          : this.passageError
+            ? html`<solid-ui-error-state title="Unable to save passage" message=${this.passageError}></solid-ui-error-state>`
+          : nothing}
         ${showLearningPassageEditor ? '' : html`
           <div class="questionaire-pane-create-question-area-view-editor">
             <div class="questionaire-pane-create-question-area-view-editor-card">
@@ -453,7 +497,10 @@ export default class QuestionairePaneCreateQuestionAreaView extends WebComponent
                       @questionaire-question-cancelled=${this.handleQuestionCancelled}
                     ></questionaire-pane-create-question-dispatcher>
                   `
-                : html``}
+                : format === 'learning-module' && this.selectedSectionUri &&
+                  !questions.some(question => question.sectionUri === this.selectedSectionUri)
+                  ? html`<p>Use Add question to add a question to this passage.</p>`
+                  : nothing}
             </div>
           </div>
         `}

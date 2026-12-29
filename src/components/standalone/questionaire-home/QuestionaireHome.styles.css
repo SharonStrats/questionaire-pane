@@ -1270,6 +1270,11 @@ h1 {
   font-size: 11px;
   text-align: left;
 }
+.questionaire-home-sidebar-item:hover,
+.questionaire-home-sidebar-item:focus-visible {
+  color: var(--solid-ui-color-primary, #5e4bd5);
+  background: var(--solid-ui-color-primary-hover, #eeeafd);
+}
 .questionaire-home-sidebar-item > icon-lucide-house,
 .questionaire-home-sidebar-item > icon-lucide-users,
 .questionaire-home-sidebar-item > icon-lucide-inbox,

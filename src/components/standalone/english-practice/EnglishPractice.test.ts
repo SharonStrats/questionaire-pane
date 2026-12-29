@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { sym, type LiveStore } from 'rdflib'
 import type EnglishPractice from './EnglishPractice'
+import EnglishPracticeView from '../../../standalone/english-practice/EnglishPracticeView'
 import type {
   EnglishPracticeAttempt, EnglishPracticeDraft,
   loadEnglishPracticeAttempts, loadEnglishPracticeDraft
@@ -35,6 +36,21 @@ vi.mock('../../../service/essayFeedbackClient', () => ({
   }
 }))
 
+type TestFormattedEditor = HTMLElement & { value: string, disabled: boolean }
+
+function responseEditor (root: ShadowRoot): TestFormattedEditor {
+  return root.querySelector<TestFormattedEditor>('.english-paragraph-response-field questionaire-pane-formatted-text-editor')!
+}
+
+function setResponse (editor: TestFormattedEditor, value: string) {
+  editor.value = value
+  editor.dispatchEvent(new CustomEvent('questionaire-formatted-text-input', {
+    bubbles: true,
+    composed: true,
+    detail: { value }
+  }))
+}
+
 afterEach(() => {
   document.body.replaceChildren()
   vi.resetAllMocks()
@@ -55,7 +71,7 @@ describe('English practice submission', () => {
     expect(element.shadowRoot?.querySelectorAll('.english-paragraph-prompt-button')).toHaveLength(0)
     expect(element.shadowRoot?.querySelector<HTMLSelectElement>('[aria-label="Grade"]')?.disabled).toBe(true)
     expect(element.shadowRoot?.querySelector<HTMLSelectElement>('[aria-label="Question source"]')?.disabled).toBe(true)
-    expect(element.shadowRoot?.querySelector<HTMLTextAreaElement>('.english-paragraph-response-field textarea')?.disabled).toBe(false)
+    expect(responseEditor(element.shadowRoot!).disabled).toBe(false)
   })
 
   it('keeps a custom question read-only while taking it', async () => {
@@ -77,10 +93,10 @@ describe('English practice submission', () => {
     await vi.waitFor(() => expect(element.shadowRoot?.querySelector('.english-paragraph-sidebar h1')?.textContent)
       .toContain('Explain how the setting shapes the story.'))
     expect(element.shadowRoot?.querySelector('.english-custom-prompt')).toBeNull()
-    expect(element.shadowRoot?.querySelector('questionaire-pane-formatting-toolbar')).toBeNull()
+    expect(element.shadowRoot?.querySelector('.english-custom-prompt questionaire-pane-formatting-toolbar')).toBeNull()
     expect(element.shadowRoot?.querySelector<HTMLSelectElement>('[aria-label="Grade"]')?.disabled).toBe(true)
     expect(element.shadowRoot?.querySelector<HTMLSelectElement>('[aria-label="Question source"]')?.disabled).toBe(true)
-    expect(element.shadowRoot?.querySelector<HTMLTextAreaElement>('.english-paragraph-response-field textarea')?.disabled).toBe(false)
+    expect(responseEditor(element.shadowRoot!).disabled).toBe(false)
   })
 
   it('saves a non-owner response as an attempt without writing the draft', async () => {
@@ -92,15 +108,17 @@ describe('English practice submission', () => {
     element.initialPromptId = 'custom-paragraph'
     element.initialPromptText = 'Explain how the setting shapes the story.'
     element.endpoint = 'https://services.example/feedback'
-    element.store = {} as LiveStore
+    element.practiceResource = sym('https://other-pod.example/question.ttl')
+    element.store = { any: vi.fn().mockReturnValue(sym('https://other-pod.example/profile#me')) } as unknown as LiveStore
     element.user = sym('https://pod.example/profile#me')
     element.workspaceUrl = 'https://pod.example/workspace/'
     document.body.append(element)
 
-    await vi.waitFor(() => expect(element.shadowRoot?.querySelector('textarea')).not.toBeNull())
-    const response = element.shadowRoot!.querySelector<HTMLTextAreaElement>('textarea')!
-    response.value = 'The setting creates tension.'
-    response.dispatchEvent(new Event('input', { bubbles: true }))
+    await vi.waitFor(() => expect(element.shadowRoot?.querySelector('questionaire-pane-formatted-text-editor')).not.toBeNull())
+    expect(element.shadowRoot?.querySelector('.english-custom-prompt')).toBeNull()
+    expect(mocks.loadDraft).not.toHaveBeenCalled()
+    const response = responseEditor(element.shadowRoot!)
+    setResponse(response, 'The setting creates tension.')
     await new Promise(resolve => setTimeout(resolve, 750))
 
     expect(mocks.saveDraft).not.toHaveBeenCalled()
@@ -110,28 +128,42 @@ describe('English practice submission', () => {
     expect(mocks.saveAttempt.mock.calls[0][3].response).toBe('The setting creates tension.')
   })
 
-  it('lets the owner edit a custom paragraph resource', async () => {
+  it('opens an empty owned paragraph in the standalone editor and saves suggested prompts to that resource', async () => {
     const user = sym('https://pod.example/profile#me')
     const resource = sym('https://pod.example/workspace/my-paragraph.ttl')
     const store = { any: vi.fn().mockReturnValue(user) } as unknown as LiveStore
     mocks.loadDraft.mockResolvedValue({
       practiceType: 'paragraph',
       promptId: 'custom-paragraph',
-      prompt: 'Explain how the setting shapes the story.',
+      prompt: '',
       response: '',
       updatedAt: '2026-11-18T10:00:00.000Z'
     })
-    const element = document.createElement('questionaire-english-practice') as EnglishPractice
-    element.initialPromptId = 'custom-paragraph'
-    element.practiceResource = resource
-    element.store = store
-    element.user = user
-    element.workspaceUrl = 'https://pod.example/workspace/'
-    document.body.append(element)
+    const view = new EnglishPracticeView()
+    view.initialPromptId = 'custom-paragraph'
+    view.practiceResource = resource
+    view.store = store
+    view.user = user
+    view.workspaceUrl = 'https://pod.example/workspace/'
+    document.body.append(view)
 
-    await vi.waitFor(() => expect(element.shadowRoot?.querySelector('.english-custom-prompt')).not.toBeNull())
-    expect(element.shadowRoot?.querySelector<HTMLElement & { disabled: boolean }>('.english-custom-prompt questionaire-pane-formatted-text-editor')?.disabled).toBe(false)
-    expect(element.shadowRoot?.querySelector<HTMLSelectElement>('[aria-label="Grade"]')?.disabled).toBe(false)
+    const editor = () => view.shadowRoot?.querySelector('questionaire-english-practice')?.shadowRoot
+    const question = () => editor()?.querySelector<HTMLElement & { disabled: boolean, value: string }>('.english-custom-prompt questionaire-pane-formatted-text-editor')
+    await vi.waitFor(() => expect(question()?.disabled).toBe(false))
+    expect(question()?.value).toBe('')
+    expect(mocks.loadDraft).toHaveBeenCalledWith(store, user, view.workspaceUrl, 'paragraph', 'custom-paragraph', resource)
+    expect(editor()?.querySelector<HTMLSelectElement>('[aria-label="Grade"]')?.disabled).toBe(false)
+    expect(editor()?.querySelector<HTMLSelectElement>('[aria-label="Question source"]')?.disabled).toBe(false)
+    const generate = () => Array.from(editor()!.querySelectorAll<HTMLElement>('solid-ui-button')).find(button => button.textContent?.includes('Generate a different prompt'))!
+    generate().click()
+    await vi.waitFor(() => expect(question()?.value).toBeTruthy())
+    const first = question()!.value
+    generate().click()
+    await vi.waitFor(() => expect(question()?.value).not.toBe(first))
+    editor()!.querySelector<HTMLButtonElement>('.english-paragraph-save')!.click()
+    await vi.waitFor(() => expect(mocks.saveDraft).toHaveBeenCalledWith(
+      store, user, view.workspaceUrl, expect.objectContaining({ promptId: 'custom-paragraph', prompt: question()!.value }), resource
+    ))
   })
 
   it('supports a custom paragraph question and persists its draft', async () => {
@@ -156,9 +188,8 @@ describe('English practice submission', () => {
     const question = element.shadowRoot!.querySelector<HTMLElement & { value: string }>('.english-custom-prompt questionaire-pane-formatted-text-editor')!
     question.value = 'How does the setting affect the character?'
     question.dispatchEvent(new CustomEvent('questionaire-formatted-text-input', { bubbles: true, detail: { value: question.value } }))
-    const response = element.shadowRoot!.querySelector<HTMLTextAreaElement>('.english-paragraph-response-field textarea')!
-    response.value = 'The setting changes the character by creating pressure.'
-    response.dispatchEvent(new Event('input'))
+    const response = responseEditor(element.shadowRoot!)
+    setResponse(response, 'The setting changes the character by creating pressure.')
     await element.updateComplete
     await vi.waitFor(() => expect(savedDraft).toMatchObject({
       practiceType: 'paragraph',
@@ -182,7 +213,7 @@ describe('English practice submission', () => {
     expect(root.textContent).toContain('Essay practice')
     expect(root.textContent).toContain('Your essay should include')
     expect(root.textContent).not.toContain('Generate 10 essay prompts')
-    expect(root.querySelector<HTMLTextAreaElement>('textarea')?.getAttribute('rows')).toBe('22')
+    expect(root.querySelector('questionaire-pane-formatted-text-editor')).not.toBeNull()
     expect(Array.from(root.querySelectorAll('button'))
       .find(button => button.textContent?.includes('Assign to study tracker'))).not.toBeUndefined()
   })
@@ -210,7 +241,7 @@ describe('English practice submission', () => {
       element.user = sym('https://pod.example/profile#me')
       element.workspaceUrl = 'https://pod.example/workspace/'
       document.body.append(element)
-      await vi.waitFor(() => expect(element.shadowRoot?.querySelector<HTMLTextAreaElement>('.english-paragraph-response-field textarea')?.disabled).toBe(false))
+      await vi.waitFor(() => expect(responseEditor(element.shadowRoot!).disabled).toBe(false))
       return element
     }
     const chooseOwnQuestion = async (element: EnglishPractice) => {
@@ -224,9 +255,8 @@ describe('English practice submission', () => {
     const defaultQuestion = element.shadowRoot!.querySelector('.english-paragraph-sidebar h1')!.textContent
     await chooseOwnQuestion(element)
     const question = element.shadowRoot!.querySelector<HTMLElement & { value: string }>('.english-custom-prompt questionaire-pane-formatted-text-editor')!
-    const response = element.shadowRoot!.querySelector<HTMLTextAreaElement>('.english-paragraph-response-field textarea')!
-    response.value = 'My response.'
-    response.dispatchEvent(new Event('input'))
+    const response = responseEditor(element.shadowRoot!)
+    setResponse(response, 'My response.')
     await element.updateComplete
     expect(element.shadowRoot!.querySelector<HTMLButtonElement>('.english-paragraph-submit')!.disabled).toBe(true)
     question.value = 'How does the setting shape the story?'
@@ -242,7 +272,7 @@ describe('English practice submission', () => {
     element = await createPractice()
     await chooseOwnQuestion(element)
     expect(element.shadowRoot!.querySelector<HTMLElement & { value: string }>('.english-custom-prompt questionaire-pane-formatted-text-editor')!.value).toBe(question.value)
-    expect(element.shadowRoot!.querySelector<HTMLTextAreaElement>('.english-paragraph-response-field textarea')!.value).toBe('My response.')
+    expect(responseEditor(element.shadowRoot!).value).toBe('My response.')
     element.shadowRoot!.querySelector<HTMLButtonElement>('.english-paragraph-submit')!.click()
     await vi.waitFor(() => expect(element.shadowRoot?.querySelector('.english-paragraph-submission')?.textContent).toContain(question.value))
     expect(mocks.assess.mock.calls[0][0].assignment).toContain(`Task: ${question.value}`)
@@ -262,12 +292,12 @@ describe('English practice submission', () => {
     element.user = sym('https://pod.example/profile#me')
     element.workspaceUrl = 'https://pod.example/workspace/'
     document.body.append(element)
-    await vi.waitFor(() => expect(element.shadowRoot?.querySelector<HTMLButtonElement>('.english-paragraph-prompt-button')?.disabled).toBe(false))
+    await vi.waitFor(() => expect(element.shadowRoot?.querySelector('.english-paragraph-prompt-button')?.shadowRoot?.querySelector('button')?.disabled).toBe(false))
     Array.from(element.shadowRoot!.querySelectorAll<HTMLButtonElement>('.english-paragraph-prompt-button'))
       .find(button => button.textContent?.includes('Use your own question'))!.click()
     await vi.waitFor(() => expect(element.shadowRoot?.textContent).toContain('Pod unavailable'))
     expect(element.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>('.english-custom-prompt questionaire-pane-formatted-text-editor')!.disabled).toBe(true)
-    expect(element.shadowRoot!.querySelector<HTMLTextAreaElement>('.english-paragraph-response-field textarea')!.disabled).toBe(true)
+    expect(responseEditor(element.shadowRoot!).disabled).toBe(true)
     expect(mocks.saveDraft).not.toHaveBeenCalled()
     mocks.loadDraft.mockResolvedValue({
       practiceType: 'essay', promptId: 'custom', prompt: 'A saved question?', response: 'A saved answer.',
@@ -276,7 +306,7 @@ describe('English practice submission', () => {
     Array.from(element.shadowRoot!.querySelectorAll<HTMLButtonElement>('button'))
       .find(button => button.textContent?.includes('Retry loading your custom draft'))!.click()
     await vi.waitFor(() => expect(element.shadowRoot?.querySelector<HTMLElement & { value: string }>('.english-custom-prompt questionaire-pane-formatted-text-editor')?.value).toBe('A saved question?'))
-    expect(element.shadowRoot!.querySelector<HTMLTextAreaElement>('.english-paragraph-response-field textarea')!.value).toBe('A saved answer.')
+    expect(responseEditor(element.shadowRoot!).value).toBe('A saved answer.')
   })
 
   it.each(['paragraph', 'essay'] as const)('saves and restores a %s draft on demand', async practiceType => {
@@ -294,23 +324,14 @@ describe('English practice submission', () => {
     element.user = sym('https://pod.example/profile#me')
     element.workspaceUrl = 'https://pod.example/workspace/'
     document.body.append(element)
-    await vi.waitFor(() => expect(element.shadowRoot?.querySelector('textarea')?.disabled).toBe(false))
-    const response = element.shadowRoot!.querySelector<HTMLTextAreaElement>('.english-paragraph-response-field textarea')!
-    response.value = draft.response
-    response.dispatchEvent(new Event('input'))
+    await vi.waitFor(() => expect(responseEditor(element.shadowRoot!).disabled).toBe(false))
+    const response = responseEditor(element.shadowRoot!)
+    setResponse(response, draft.response)
     await element.updateComplete
     element.shadowRoot!.querySelector<HTMLButtonElement>('.english-paragraph-save')!.click()
     await vi.waitFor(() => expect(mocks.saveDraft).toHaveBeenCalled())
-    expect(element.shadowRoot!.querySelector('.english-practice-save-status')?.textContent).toContain('Draft saved')
-
-    Array.from(element.shadowRoot!.querySelectorAll<HTMLButtonElement>('.english-paragraph-history-button'))
-      .find(button => button.textContent?.includes('Saved drafts'))!.click()
-    await vi.waitFor(() => expect(element.shadowRoot?.querySelector('.english-practice-draft')).not.toBeNull())
-    expect(element.shadowRoot!.textContent).toContain(practiceType === 'paragraph'
-      ? 'Explain why students should or should not be allowed to use phones during school breaks.'
-      : 'Should mobile phones be banned in all Australian schools?')
-    element.shadowRoot!.querySelector<HTMLButtonElement>('.english-practice-review-button')!.click()
-    await vi.waitFor(() => expect(element.shadowRoot?.querySelector<HTMLTextAreaElement>('.english-paragraph-response-field textarea')?.value).toBe(draft.response))
+    expect(element.shadowRoot!.querySelector('.english-practice-save-indicator')?.textContent).toContain('Saved')
+    expect(element.shadowRoot!.querySelector('.english-paragraph-history-button')?.textContent).not.toContain('Saved drafts')
     element.remove()
   })
 
@@ -340,10 +361,9 @@ describe('English practice submission', () => {
     element.user = sym('https://pod.example/profile#me')
     element.workspaceUrl = 'https://pod.example/workspace/'
     document.body.append(element)
-    await vi.waitFor(() => expect(element.shadowRoot?.querySelector('textarea')?.disabled).toBe(false))
-    const textarea = element.shadowRoot!.querySelector('textarea')!
-    textarea.value = 'My essay argument.'
-    textarea.dispatchEvent(new Event('input'))
+    await vi.waitFor(() => expect(responseEditor(element.shadowRoot!).disabled).toBe(false))
+    const textarea = responseEditor(element.shadowRoot!)
+    setResponse(textarea, 'My essay argument.')
     await element.updateComplete
     element.shadowRoot!.querySelector<HTMLButtonElement>('.english-paragraph-submit')!.click()
 
@@ -365,7 +385,7 @@ describe('English practice submission', () => {
     element.user = sym('https://pod.example/profile#me')
     element.workspaceUrl = 'https://pod.example/workspace/'
     document.body.append(element)
-    await vi.waitFor(() => expect(element.shadowRoot?.querySelector('textarea')?.disabled).toBe(false))
+    await vi.waitFor(() => expect(responseEditor(element.shadowRoot!).disabled).toBe(false))
 
     const root = element.shadowRoot!
     const grade = root.querySelector<HTMLSelectElement>('select[aria-label="Grade"]')!
@@ -378,9 +398,8 @@ describe('English practice submission', () => {
     await vi.waitFor(() => expect(root.querySelector('h1')?.textContent)
       .toBe('How does Orwell show that a lack of education makes the animals vulnerable to manipulation?'))
 
-    const textarea = root.querySelector<HTMLTextAreaElement>('.english-paragraph-response-field textarea')!
-    textarea.value = 'Orwell shows the animals cannot read the commandments.'
-    textarea.dispatchEvent(new Event('input'))
+    const textarea = responseEditor(root)
+    setResponse(textarea, 'Orwell shows the animals cannot read the commandments.')
     await element.updateComplete
     root.querySelector<HTMLButtonElement>('.english-paragraph-submit')!.click()
 
@@ -410,11 +429,10 @@ describe('English practice submission', () => {
     element.user = sym('https://pod.example/profile#me')
     element.workspaceUrl = 'https://pod.example/workspace/'
     document.body.append(element)
-    await vi.waitFor(() => expect(element.shadowRoot?.querySelector('textarea')?.disabled).toBe(false))
+    await vi.waitFor(() => expect(responseEditor(element.shadowRoot!).disabled).toBe(false))
     const answer = 'First line.\n\nSecond line with <strong>text</strong>.'
-    const textarea = element.shadowRoot!.querySelector('textarea')!
-    textarea.value = answer
-    textarea.dispatchEvent(new Event('input'))
+    const textarea = responseEditor(element.shadowRoot!)
+    setResponse(textarea, answer)
     await element.updateComplete
     element.shadowRoot!.querySelector<HTMLButtonElement>('.english-paragraph-submit')!.click()
     await vi.waitFor(() => expect(savedAttempt).toBeDefined())
@@ -433,7 +451,7 @@ describe('English practice submission', () => {
     expect(element.shadowRoot!.querySelector('.english-paragraph-submission h2')?.textContent).toBe(savedAttempt!.prompt)
 
     element.shadowRoot!.querySelector<HTMLButtonElement>('.english-paragraph-submission button')!.click()
-    await vi.waitFor(() => expect(element.shadowRoot?.querySelector('textarea')?.value).toBe(''))
+    await vi.waitFor(() => expect(responseEditor(element.shadowRoot!).value).toBe(''))
     expect(Array.from(element.shadowRoot!.querySelectorAll<HTMLButtonElement>('.english-practice-history-button'))
       .some(button => button.textContent?.includes('My English attempts'))).toBe(false)
   })
@@ -455,12 +473,11 @@ describe('English practice submission', () => {
     element.user = sym('https://pod.example/profile#me')
     element.workspaceUrl = 'https://pod.example/workspace/'
     document.body.append(element)
-    await vi.waitFor(() => expect(element.shadowRoot?.querySelector('textarea')?.disabled).toBe(false))
+    await vi.waitFor(() => expect(responseEditor(element.shadowRoot!).disabled).toBe(false))
     const question = element.shadowRoot!.querySelector('h1')!.textContent
     const writeAndSubmit = async (answer: string) => {
-      const textarea = element.shadowRoot!.querySelector<HTMLTextAreaElement>('textarea')!
-      textarea.value = answer
-      textarea.dispatchEvent(new Event('input'))
+      const textarea = responseEditor(element.shadowRoot!)
+      setResponse(textarea, answer)
       await element.updateComplete
       element.shadowRoot!.querySelector<HTMLButtonElement>('.english-paragraph-submit')!.click()
       await vi.waitFor(() => expect(element.shadowRoot?.querySelector('.english-paragraph-feedback-view')).not.toBeNull())
@@ -476,9 +493,9 @@ describe('English practice submission', () => {
       element.store, element.user, element.workspaceUrl, 'paragraph', expect.any(String)
     ))
     element.shadowRoot!.querySelector<HTMLButtonElement>('.english-paragraph-submission button')!.click()
-    await vi.waitFor(() => expect(element.shadowRoot?.querySelector('textarea')).not.toBeNull())
+    await vi.waitFor(() => expect(element.shadowRoot?.querySelector('questionaire-pane-formatted-text-editor')).not.toBeNull())
     expect(element.shadowRoot!.querySelector('h1')!.textContent).toBe(question)
-    expect(element.shadowRoot!.querySelector('textarea')!.value).toBe('')
+    expect(responseEditor(element.shadowRoot!).value).toBe('')
 
     await writeAndSubmit('A different answer.')
     await vi.waitFor(() => expect(mocks.saveAttempt).toHaveBeenCalledTimes(2))
@@ -488,7 +505,7 @@ describe('English practice submission', () => {
     expect(mocks.saveAttempt.mock.calls[0][3].promptId).toBe(mocks.saveAttempt.mock.calls[1][3].promptId)
 
     element.shadowRoot!.querySelector<HTMLButtonElement>('.english-paragraph-submission button')!.click()
-    await vi.waitFor(() => expect(element.shadowRoot?.querySelector('textarea')?.value).toBe(''))
+    await vi.waitFor(() => expect(responseEditor(element.shadowRoot!).value).toBe(''))
     await vi.waitFor(() => expect(mocks.deleteDraft).toHaveBeenCalledWith(
       element.store, element.user, element.workspaceUrl, 'paragraph', expect.any(String)
     ))
@@ -511,10 +528,9 @@ describe('English practice submission', () => {
     element.user = sym('https://pod.example/profile#me')
     element.workspaceUrl = 'https://pod.example/workspace/'
     document.body.append(element)
-    await vi.waitFor(() => expect(element.shadowRoot?.querySelector('textarea')?.disabled).toBe(false))
-    const textarea = element.shadowRoot!.querySelector('textarea')!
-    textarea.value = 'My response.'
-    textarea.dispatchEvent(new Event('input'))
+    await vi.waitFor(() => expect(responseEditor(element.shadowRoot!).disabled).toBe(false))
+    const textarea = responseEditor(element.shadowRoot!)
+    setResponse(textarea, 'My response.')
     await element.updateComplete
     element.shadowRoot!.querySelector<HTMLButtonElement>('.english-paragraph-submit')!.click()
     await vi.waitFor(() => expect(element.shadowRoot?.textContent).toContain('Pod unavailable'))
@@ -523,7 +539,7 @@ describe('English practice submission', () => {
     await vi.waitFor(() => expect(mocks.saveAttempt).toHaveBeenCalledTimes(2))
     expect(element.shadowRoot!.textContent).toContain('Pod unavailable')
     expect(element.shadowRoot!.textContent).toContain('Well done.')
-    expect(element.shadowRoot!.querySelector('textarea')).toBeNull()
+    expect(element.shadowRoot!.querySelector('questionaire-pane-formatted-text-editor')).toBeNull()
   })
 
   it('shows actual rubric scores, evidence and next steps in paragraph feedback', async () => {
@@ -561,10 +577,9 @@ describe('English practice submission', () => {
     element.user = sym('https://pod.example/profile#me')
     element.workspaceUrl = 'https://pod.example/workspace/'
     document.body.append(element)
-    await vi.waitFor(() => expect(element.shadowRoot?.querySelector('textarea')?.disabled).toBe(false))
-    const textarea = element.shadowRoot!.querySelector('textarea')!
-    textarea.value = 'My paragraph.'
-    textarea.dispatchEvent(new Event('input'))
+    await vi.waitFor(() => expect(responseEditor(element.shadowRoot!).disabled).toBe(false))
+    const textarea = responseEditor(element.shadowRoot!)
+    setResponse(textarea, 'My paragraph.')
     await element.updateComplete
     element.shadowRoot!.querySelector<HTMLButtonElement>('.english-paragraph-submit')!.click()
     await vi.waitFor(() => expect(element.shadowRoot?.querySelector('.paragraph-feedback-rubric')).not.toBeNull())
@@ -578,7 +593,7 @@ describe('English practice submission', () => {
     expect(root.textContent).toContain('An example revision.')
     expect(root.textContent).toContain('Develop another example.')
     element.shadowRoot!.querySelector<HTMLButtonElement>('.english-paragraph-submission button')!.click()
-    await vi.waitFor(() => expect(element.shadowRoot?.querySelector('textarea')?.value).toBe(''))
+    await vi.waitFor(() => expect(responseEditor(element.shadowRoot!).value).toBe(''))
     await vi.waitFor(() => expect(mocks.saveDraft).toHaveBeenLastCalledWith(
       element.store, element.user, element.workspaceUrl, expect.objectContaining({ response: '' })
     ))
@@ -597,11 +612,10 @@ describe('English practice submission', () => {
     document.body.append(element)
     await element.updateComplete
     await vi.waitFor(() => {
-      expect(element.shadowRoot?.querySelector('textarea')?.disabled).toBe(false)
+      expect(responseEditor(element.shadowRoot!).disabled).toBe(false)
     })
-    const textarea = element.shadowRoot!.querySelector('textarea')!
-    textarea.value = 'My response.'
-    textarea.dispatchEvent(new Event('input'))
+    const textarea = responseEditor(element.shadowRoot!)
+    setResponse(textarea, 'My response.')
     await element.updateComplete
 
     const submit = element.shadowRoot!.querySelector<HTMLButtonElement>('.english-paragraph-submit')!
