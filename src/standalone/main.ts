@@ -1536,8 +1536,16 @@ async function renderLibrary (me: NamedNode): Promise<void> {
             saved,
             ...home.studyModules.filter(module => module.resource.uri !== saved.resource.uri)
           ]
-          home.status = 'Study Module draft saved.'
-          home.statusKind = 'info'
+          const catalogError = await recordWorkspaceCatalogChange(store, me, {
+            studyModule: { resource: saved.resource, title: saved.title }
+          }, workspaceUrl)
+          if (catalogError) {
+            home.status = catalogError
+            home.statusKind = 'error'
+          } else {
+            home.status = 'Study Module draft saved.'
+            home.statusKind = 'info'
+          }
           detail.onComplete?.()
         })().catch(error => {
           detail?.onComplete?.(error)
@@ -1785,6 +1793,7 @@ async function renderLibrary (me: NamedNode): Promise<void> {
     }
   }
   if (workspaceUrl) {
+    home.loadingStudyModules = true
     home.loadingWritingPractice = true
     home.loadingDocuments = true
     const mergeDocuments = (
@@ -1834,6 +1843,7 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       home.statusKind = 'error'
     }).finally(() => {
       home.loadingWritingPractice = false
+      home.loadingStudyModules = false
     })
     const catalogStartedAt = performance.now()
     try {
@@ -1842,6 +1852,16 @@ async function renderLibrary (me: NamedNode): Promise<void> {
         home.entries = catalog.lists.entries
         home.publishedEntries = catalog.lists.publishedEntries
         home.writingPracticeEntries = catalog.lists.writingPractice
+        const catalogModules = await Promise.all((catalog.lists.studyModules ?? []).map(module =>
+          loadStudyModules(store, me, module.resource.uri.replace(/index\.ttl$/, ''))
+        ))
+        const indexedModules = catalogModules.flat()
+        if (indexedModules.length) {
+          home.studyModules = [
+            ...indexedModules,
+            ...home.studyModules.filter(module => !indexedModules.some(indexed => indexed.resource.uri === module.resource.uri))
+          ]
+        }
       }
       workspaceCatalog = catalog
       home.loadingWritingPractice = false

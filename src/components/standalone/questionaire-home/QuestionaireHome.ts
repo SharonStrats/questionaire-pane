@@ -164,6 +164,9 @@ export default class QuestionaireHome extends WebComponent {
   @property({ attribute: false })
   accessor studyModules: StudyModuleEntry[] = []
 
+  @property({ type: Boolean })
+  accessor loadingStudyModules = false
+
   @property({ attribute: false })
   accessor documents: WorkspaceDocument[] = []
 
@@ -449,6 +452,7 @@ export default class QuestionaireHome extends WebComponent {
             ></questionaire-content-studio-home>                                                                        ` : showingCatalog ? html`<questionaire-catalog-manager .store=${this.store} .user=${this.resultsUser} .workspaceUrl=${this.workspaceUrl}></questionaire-catalog-manager>` : showingMyDocuments ? html`<questionaire-documents .documents=${this.documents} .loading=${this.loadingDocuments}></questionaire-documents>` : showingResults ? html`<questionaire-results-page .user=${this.resultsUser} .store=${this.store}></questionaire-results-page>` : showingTracker ? html`<study-planner .user=${this.resultsUser} .store=${this.store}></study-planner>` : showingStudyModules ? html`
               <questionaire-study-modules
                 .modules=${this.studyModules}
+                .loading=${this.loadingStudyModules}
                 .entries=${this.filteredEntries}
                 .writingEntries=${this.writingPracticeEntries}
                 .documents=${this.documents}

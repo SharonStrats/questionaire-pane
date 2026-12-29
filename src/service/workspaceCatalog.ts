@@ -17,6 +17,7 @@ type CatalogLists = {
   entries: QuestionnaireEntry[]
   publishedEntries: QuestionnaireEntry[]
   writingPractice: WritingPracticeEntry[]
+  studyModules?: Array<{ resource: NamedNode, title: string }>
 }
 
 type CatalogRead = {
@@ -38,6 +39,7 @@ type CatalogChange =
   | { result: QuestionnaireResultSummary }
   | { attempt: NonNullable<CatalogHistories['attempts']>[number] }
   | { writingPractice: NonNullable<CatalogHistories['writingPractice']>[number] }
+  | { studyModule: { resource: NamedNode, title: string } }
 
 export interface CatalogResourceEntry {
   resource: NamedNode
@@ -222,6 +224,10 @@ export async function readWorkspaceCatalog (store: LiveStore, user: NamedNode, w
     lists: {
       entries: readEntries('questionnaires'),
       publishedEntries: readEntries('published'),
+      studyModules: list('study-modules').flatMap(resource => {
+        const title = snapshot.anyValue(resource, dct('title'), undefined, document)
+        return title ? [{ resource, title }] : []
+      }),
       writingPractice: [
         ...readWritingPractice('paragraphs', 'paragraph'),
         ...readWritingPractice('essays', 'essay')
@@ -301,6 +307,7 @@ export async function writeWorkspaceCatalog (
     const storage = store.any(user, space('storage'), undefined, user.doc())
     if (storage?.termType === 'NamedNode') add(results, dct('source'), sym(`${ensureTrailingSlash(storage.value)}questionnaire-results/`))
     const english = { paragraph: collection('paragraphs'), essay: collection('essays') }
+    const studyModules = collection('study-modules')
     for (const list of Object.values(english)) {
       add(list, dct('source'), sym(`${base}english-practice/attempts/`))
       add(list, dct('source'), sym(`${base}english-practice/drafts/`))
@@ -332,6 +339,11 @@ export async function writeWorkspaceCatalog (
       add(practice.resource, rdf('type'), quiz('WritingPractice'))
       add(practice.resource, dct('title'), literal(practice.title))
       add(practice.resource, quiz('practiceType'), literal(practice.practiceType))
+    }
+    for (const module of lists.studyModules ?? []) {
+      add(studyModules, schema('itemListElement'), module.resource)
+      add(module.resource, rdf('type'), quiz('StudyModule'))
+      add(module.resource, dct('title'), literal(module.title))
     }
     if (change || !histories.results) preserve(results, item =>
       !histories.results?.some(result => `${result.container.uri}index.ttl#this` === item.uri))
@@ -380,7 +392,7 @@ export async function recordWorkspaceCatalogChange (
     let saved = false
     for (let retry = 0; !saved && retry < 3; retry++) {
       const current = await readWorkspaceCatalog(store, user, workspace)
-      const lists = current.lists ?? { entries: [], publishedEntries: [], writingPractice: [] }
+      const lists = current.lists ?? { entries: [], publishedEntries: [], writingPractice: [], studyModules: [] }
       if ('entry' in change) {
         if (change.publishedFrom) {
           const knownVersions = current.snapshot?.each(change.publishedFrom, dct('hasVersion'), undefined, document) ?? []
@@ -390,6 +402,10 @@ export async function recordWorkspaceCatalogChange (
         } else {
           lists.entries = lists.entries.filter(entry => !entry.subject.equals(change.entry.subject)).concat(change.entry)
         }
+      } else if ('studyModule' in change) {
+        lists.studyModules = (lists.studyModules ?? [])
+          .filter(module => !module.resource.equals(change.studyModule.resource))
+          .concat(change.studyModule)
       }
       saved = await writeWorkspaceCatalog(store, user, workspace, current, lists, {
         ...('result' in change ? { results: [change.result] } : {}),

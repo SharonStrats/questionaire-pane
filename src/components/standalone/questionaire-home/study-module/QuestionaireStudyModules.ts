@@ -14,6 +14,7 @@ import '~icons/lucide/calendar-plus'
 import '~icons/lucide/printer'
 import 'solid-ui/components/combobox'
 import 'solid-ui/components/combobox-option'
+import 'solid-ui/components/spinner'
 
 interface ResourceOption {
   uri: string
@@ -34,6 +35,9 @@ export default class QuestionaireStudyModules extends WebComponent {
 
   @property({ attribute: false })
   accessor documents: WorkspaceDocument[] = []
+
+  @property({ type: Boolean })
+  accessor loading = false
 
   @property({ type: Boolean })
   accessor creator = false
@@ -396,7 +400,12 @@ export default class QuestionaireStudyModules extends WebComponent {
         ` : html`<div class="questionaire-home-section-heading"><div><h2>Study Modules</h2><p>Learning paths you have created for learners.</p></div></div>`}
         ${this.showHero ? html`<h2>Module library</h2>` : nothing}
         <div class="questionaire-study-module-list">
-          ${this.modules.length ? this.modules.map(module => this.renderCard(module)) : html`
+          ${this.loading ? html`
+            <p class="questionaire-study-module-loading" role="status">
+              <solid-ui-spinner></solid-ui-spinner>
+              Loading your Study Modules…
+            </p>
+          ` : this.modules.length ? this.modules.map(module => this.renderCard(module)) : html`
             <p>${this.creator ? 'Create your first Study Module.' : 'Assigned Study Modules will appear here.'}</p>
           `}
         </div>

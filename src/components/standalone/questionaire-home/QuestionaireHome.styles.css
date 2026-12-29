@@ -331,6 +331,21 @@ button {
   background: #fcfaff;
   font-size: 1rem;
 }
+.questionaire-study-module-loading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 28px 24px;
+  border: 1px solid #e4dff0;
+  border-radius: 16px;
+  color: #675a7b;
+  background: #fff;
+  font-size: 1rem;
+}
+.questionaire-study-module-loading solid-ui-spinner {
+  flex: 0 0 20px;
+}
 .questionaire-study-module-builder-footer {
   display: flex;
   align-items: center;
