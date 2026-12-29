@@ -463,23 +463,38 @@ function returnToHome (): void {
   }
 }
 
-function showQuestionnaire (subject: NamedNode, warning = ''): void {
+function showQuestionnaire (subject: NamedNode, warning = '', replaceCurrent = false): void {
   ensurePageHeaderProvider()
   setPageHeaderHidden(false)
   app.classList.remove('app-home', 'app-loading', 'app-welcome')
-  app.showView(
-    'questionnaire',
-    html`<questionaire-standalone-questionnaire .subject=${subject} .warning=${warning}></questionaire-standalone-questionnaire>`,
-    app.currentViewKey === 'library'
-  )
+  const view = html`<questionaire-standalone-questionnaire .subject=${subject} .warning=${warning}></questionaire-standalone-questionnaire>`
+  if (replaceCurrent) {
+    app.replaceView('questionnaire', view)
+  } else {
+    app.showView('questionnaire', view, app.currentViewKey === 'library')
+  }
+}
+
+function showQuestionnaireLoading (): void {
+  ensurePageHeaderProvider()
+  setPageHeaderHidden(false)
+  app.classList.remove('app-home', 'app-welcome')
+  app.classList.add('app-loading')
+  app.showView('questionnaire-loading', html`
+    <div class="page-loading" role="status" aria-live="polite">
+      <span class="page-loading-spinner" aria-hidden="true"></span>
+      <p>Loading questionnaire…</p>
+    </div>
+  `, app.currentViewKey === 'library')
 }
 
 async function openSubject (uri: string): Promise<void> {
   if (!isHttpUrl(uri)) throw new Error('The subject must be an HTTP(S) URL.')
   const subject = sym(uri)
   if (!store.fetcher) throw new Error('Unable to load questionnaire: no Solid fetcher is available.')
+  showQuestionnaireLoading()
   await loadResource(store, subject)
-  showQuestionnaire(subject)
+  showQuestionnaire(subject, '', true)
 }
 
 async function openQuestionnaireDialog (me: NamedNode): Promise<void> {
@@ -502,8 +517,9 @@ async function openSharedSubject (uri: string): Promise<void> {
   if (!isHttpUrl(uri)) throw new Error('The subject must be an HTTP(S) URL.')
   const subject = sym(uri)
   if (!store.fetcher) throw new Error('Unable to load questionnaire: no Solid fetcher is available.')
+  showQuestionnaireLoading()
   await loadResource(store, subject)
-  showQuestionnaire(await publishedQuestionnaireForTake(store, subject))
+  showQuestionnaire(await publishedQuestionnaireForTake(store, subject), '', true)
 }
 
 async function createQuestionnaire (

@@ -36,6 +36,11 @@ export default class QuestionaireStandaloneApp extends WebComponent {
     this.view = view
   }
 
+  replaceView (key: string, view: TemplateResult): void {
+    this.currentViewKey = key
+    this.view = view
+  }
+
   restorePreviousView (): boolean {
     const previous = this.previousViews.pop()
     if (!previous) return false
