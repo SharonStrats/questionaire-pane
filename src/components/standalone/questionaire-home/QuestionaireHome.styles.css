@@ -276,6 +276,10 @@ button {
 .questionaire-study-module-resource-row > solid-ui-menu {
   flex: 1;
 }
+.questionaire-study-module-resource-row > solid-ui-combobox {
+  flex: 1 1 auto;
+  min-width: 0;
+}
 .questionaire-study-module-steps button[slot='trigger'] {
   display: flex;
   align-items: center;
@@ -292,6 +296,7 @@ button {
   text-align: left;
 }
 .questionaire-study-module-resource-row > .questionaire-home-button {
+  flex: 0 0 auto;
   min-width: 188px;
   justify-content: center;
   border: 0;
