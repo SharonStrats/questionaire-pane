@@ -125,7 +125,7 @@ async function mutateCatalog (
     headers: { 'If-Match': etag },
     contentType: 'text/turtle',
     data: buildTurtleDocument(document, target => snapshot.statements.forEach(statement =>
-      target.add(statement.subject, statement.predicate, statement.object)))
+      target.add(st(statement.subject, statement.predicate, statement.object, document))))
   })
   if (!result.ok) throw new Error(`Unable to update the workspace catalog: HTTP ${result.status}`)
 }
@@ -134,12 +134,12 @@ export async function updateCatalogResource (
   store: LiveStore, user: NamedNode, workspace: string,
   oldUri: string, newUri: string, title: string
 ): Promise<void> {
-  const oldResource = validateCatalogResourceUri(oldUri)
+  validateCatalogResourceUri(documentUri(oldUri))
   const newResource = validateCatalogResourceUri(newUri)
   const trimmedTitle = title.trim()
   if (!trimmedTitle) throw new Error('Catalog entries require a title.')
   await mutateCatalog(store, user, workspace, (catalog, document) => {
-    const oldSubject = sym(oldResource.uri)
+    const oldSubject = sym(oldUri)
     const newSubject = sym(newResource.uri)
     for (const statement of [...catalog.statementsMatching(undefined, schema('itemListElement'), oldSubject, document)]) {
       catalog.remove(statement)

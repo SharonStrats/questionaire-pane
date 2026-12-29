@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { graph, LiveStore, Namespace, parse, sym } from 'rdflib'
-import { readWorkspaceCatalog, writeWorkspaceCatalog } from './workspaceCatalog'
+import { readWorkspaceCatalog, updateCatalogResource, writeWorkspaceCatalog } from './workspaceCatalog'
 
 const workspace = 'https://pod.example/Questionnaires/'
 const catalog = `${workspace}catalog.ttl`
@@ -87,5 +87,26 @@ describe('workspace catalog', () => {
     setACLUserPublic.mockRejectedValueOnce(new Error('ACL denied'))
     await expect(writeWorkspaceCatalog(store, user, workspace, { exists: false }, lists, {}, { setACLUserPublic })).rejects.toThrow('ACL denied')
     expect(put).not.toHaveBeenCalled()
+  })
+
+  it('updates a catalog resource when its existing identifier has a fragment', async () => {
+    const { store, load, put } = setup()
+    const oldResource = 'https://pod.example/older-quiz/index.ttl#this'
+    const newResource = 'https://pod.example/older-quiz/indexr.ttl'
+    load.mockResolvedValue(catalogResponse(`
+      <${catalog}#this> a <https://schema.org/DataCatalog>;
+        <http://purl.org/dc/terms/creator> <${user.uri}>.
+      <${catalog}#questionnaires> <https://schema.org/itemListElement> <${oldResource}>.
+      <${oldResource}> <http://purl.org/dc/terms/title> "Example".
+    `, '"catalog"'))
+
+    await updateCatalogResource(store, user, workspace, oldResource, newResource, 'Example')
+
+    expect(put).toHaveBeenCalledWith('PUT', catalog, expect.objectContaining({
+      headers: { 'If-Match': '"catalog"' }
+    }))
+    const request = put.mock.calls[0][2]
+    expect(String(request?.data)).toContain('indexr.ttl')
+    expect(String(request?.data)).not.toContain('index.ttl#this')
   })
 })
