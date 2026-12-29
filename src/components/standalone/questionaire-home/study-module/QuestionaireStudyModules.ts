@@ -44,8 +44,19 @@ export default class QuestionaireStudyModules extends WebComponent {
   @state()
   private accessor creating = false
 
+  @state()
+  private accessor creationFolderUrl = ''
+
   openCreate (): void {
+    this.dispatchEvent(new CustomEvent('questionaire-home-select-study-module-location', {
+      bubbles: true,
+      composed: true
+    }))
+  }
+
+  beginCreate (folderUrl: string): void {
     this.creating = true
+    this.creationFolderUrl = folderUrl
     this.selectedResources = []
     this.pendingResource = undefined
     this.resourceInput = ''
@@ -120,6 +131,7 @@ export default class QuestionaireStudyModules extends WebComponent {
       detail: {
         title,
         description,
+        folderUrl: this.creationFolderUrl,
         steps: this.selectedResources.map(resource => ({
           title: resource.title,
           resource: resource.uri,

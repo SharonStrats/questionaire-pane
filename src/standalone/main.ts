@@ -442,12 +442,7 @@ async function renderContainerPicker (
 
 async function renderStudyModuleContainerPicker (
   me: NamedNode,
-  detail: {
-    title: string
-    description?: string
-    steps: Array<{ title: string, resource: string, completionRule: 'submitted' | 'opened' }>
-  },
-  onSaved: () => Promise<void>
+  onSelectLocation: (baseUrl: string) => Promise<void>
 ): Promise<void> {
   const storageUrl = await findStorageContainer(me)
   if (!storageUrl) throw new Error('Your Pod profile does not advertise a storage container.')
@@ -456,15 +451,7 @@ async function renderStudyModuleContainerPicker (
   dialog.store = store
   dialog.storageUrl = storageUrl
   dialog.format = 'study-module'
-  dialog.onSelectLocation = async (baseUrl: string) => {
-    const folderUrl = `${baseUrl.replace(/\/?$/, '/')}${encodeURIComponent(detail.title)}/`
-    await createStudyModule(store, me, folderUrl, detail.title, detail.description ?? '', detail.steps.map(step => ({
-      title: step.title,
-      resource: sym(step.resource),
-      completionRule: step.completionRule
-    })))
-    await onSaved()
-  }
+  dialog.onSelectLocation = onSelectLocation
   dialog.onClose = () => dialog.remove()
   document.body.appendChild(dialog)
 }
@@ -1490,28 +1477,40 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       message(`Unable to open writing question: ${error instanceof Error ? error.message : String(error)}`, 'error')
     })
   })
+    home.addEventListener('questionaire-home-select-study-module-location', () => {
+        void renderStudyModuleContainerPicker(me, async (baseUrl) => {
+          const builder = home.querySelector<HTMLElement & { beginCreate?: (folderUrl: string) => void }>(
+            'questionaire-study-modules'
+          )
+          if (!builder?.beginCreate) throw new Error('Study Module builder is unavailable.')
+          builder.beginCreate(baseUrl)
+        }).catch(error => {
+          home.status = userFacingError(error, 'Unable to choose the Study Module location.', 'Unable to choose the Study Module location.')
+          home.statusKind = 'error'
+        })
+    })
     home.addEventListener('questionaire-home-create-study-module', (event) => {
       const detail = (event as CustomEvent<{
         title?: string
         description?: string
+          folderUrl?: string
         steps?: Array<{ title: string, resource: string, completionRule: 'submitted' | 'opened' }>
       }>).detail
         void (async () => {
-          if (!detail?.title || !detail.steps?.length) {
-            home.status = 'A Study Module needs a title and at least one step.'
+          if (!detail?.title || !detail.folderUrl || !detail.steps?.length) {
+            home.status = 'A Study Module needs a location, title, and at least one step.'
             home.statusKind = 'error'
             return
           }
-          const studyModule = {
-            title: detail.title,
-            description: detail.description,
-            steps: detail.steps
-          }
-          await renderStudyModuleContainerPicker(me, studyModule, async () => {
-            if (workspaceUrl) home.studyModules = await loadStudyModules(store, me, workspaceUrl)
-            home.status = 'Study Module draft saved.'
-            home.statusKind = 'info'
-          })
+          const folderUrl = `${detail.folderUrl.replace(/\/?$/, '/')}${encodeURIComponent(detail.title)}/`
+          await createStudyModule(store, me, folderUrl, detail.title, detail.description ?? '', detail.steps.map(step => ({
+            title: step.title,
+            resource: sym(step.resource),
+            completionRule: step.completionRule
+          })))
+          if (workspaceUrl) home.studyModules = await loadStudyModules(store, me, workspaceUrl)
+          home.status = 'Study Module draft saved.'
+          home.statusKind = 'info'
         })().catch(error => {
         home.status = userFacingError(error, 'Unable to create the Study Module.', 'Unable to create the Study Module.')
         home.statusKind = 'error'
