@@ -148,7 +148,14 @@ export default class QuestionaireStudyModules extends WebComponent {
         description,
         folderUrl: this.creationFolderUrl,
         onComplete: (error?: unknown) => {
-          this.saveStatus = error ? 'error' : 'saved'
+          if (error) {
+            this.saveStatus = 'error'
+            return
+          }
+          this.creating = false
+          this.creationFolderUrl = ''
+          this.initialTitle = ''
+          this.saveStatus = 'idle'
         },
         steps: this.selectedResources.map(resource => ({
           title: resource.title,
