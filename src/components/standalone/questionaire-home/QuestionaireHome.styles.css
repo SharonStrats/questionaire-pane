@@ -13,6 +13,30 @@ button {
 .questionaire-writing-practice {
   padding: 48px 0 64px;
 }
+.questionaire-writing-practice-loading,
+.questionaire-english-assignments-loading {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  min-height: 144px;
+  margin: 0 0 32px;
+  padding: 32px 16px;
+  border: 1px solid var(--solid-ui-color-primary-hover, #e4dfff);
+  border-radius: 12px;
+  color: var(--solid-ui-color-gray-900, #101828);
+  background: var(--solid-ui-color-violet-50, #f6f3fb);
+  text-align: center;
+}
+.questionaire-writing-practice-loading solid-ui-spinner,
+.questionaire-english-assignments-loading solid-ui-spinner {
+  --solid-ui-spinner-size: 32px;
+}
+.questionaire-writing-practice-loading p,
+.questionaire-english-assignments-loading p {
+  margin: 0;
+  font-weight: 600;
+}
 .questionaire-writing-practice-heading {
   padding: 0 0 44px;
 }

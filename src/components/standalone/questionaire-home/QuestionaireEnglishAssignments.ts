@@ -3,6 +3,7 @@ import { property } from 'lit/decorators.js'
 import { customElement, showDialog, WebComponent } from 'solid-ui'
 import type { LiveStore, NamedNode } from 'rdflib'
 import type { EnglishPracticeType, WritingPracticeEntry } from '../../../service/englishPracticePersistence'
+import 'solid-ui/components/spinner'
 import { englishPracticeDraftResource } from '../../../service/englishPracticePersistence'
 import { englishParagraphPrompts } from '../../../data/englishParagraphPrompts'
 import { englishEssayPrompts } from '../../../data/englishEssayPrompts'
@@ -148,7 +149,10 @@ export default class QuestionaireEnglishAssignments extends WebComponent {
           </solid-ui-button>
         </div>
         ${this.loading ? html`
-          <p role="status">Loading your created questions…</p>
+          <div class="questionaire-english-assignments-loading" role="status">
+            <solid-ui-spinner aria-hidden="true"></solid-ui-spinner>
+            <p>Loading your created questions…</p>
+          </div>
         ` : this.entries.length ? html`
           <section aria-labelledby="created-writing-questions-heading">
             <h2 id="created-writing-questions-heading">My created questions</h2>

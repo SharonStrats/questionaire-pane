@@ -2,6 +2,7 @@ import { html, nothing } from 'lit'
 import { property } from 'lit/decorators.js'
 import { customElement, WebComponent } from 'solid-ui'
 import type { EnglishPracticeAttempt, WritingPracticeEntry } from '../../../service/englishPracticePersistence'
+import 'solid-ui/components/spinner'
 
 import '~icons/lucide/file-text'
 import '~icons/lucide/pen-line'
@@ -132,7 +133,12 @@ export default class QuestionaireWritingPractice extends WebComponent {
             </button>
           </div>
         </div>
-        ${this.loading ? html`<p role="status">Loading your writing practice…</p>` : nothing}
+        ${this.loading ? html`
+          <div class="questionaire-writing-practice-loading" role="status">
+            <solid-ui-spinner aria-hidden="true"></solid-ui-spinner>
+            <p>Loading your writing practice…</p>
+          </div>
+        ` : nothing}
         ${(['paragraph', 'essay'] as const).map(practiceType => html`
           <section class="questionaire-writing-practice-group"
             aria-labelledby="${practiceType}-practice-heading">

@@ -1765,11 +1765,10 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       if (catalog.lists) {
         home.entries = catalog.lists.entries
         home.publishedEntries = catalog.lists.publishedEntries
-        if (catalog.lists.writingPractice.length) {
-          home.writingPracticeEntries = catalog.lists.writingPractice
-        }
+        home.writingPracticeEntries = catalog.lists.writingPractice
       }
       workspaceCatalog = catalog
+      home.loadingWritingPractice = false
     } catch (error) {
       setStatus(`Unable to read the workspace catalog: ${error instanceof Error ? error.message : String(error)}`, 'error')
     } finally {

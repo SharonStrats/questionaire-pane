@@ -240,7 +240,7 @@ export async function loadWritingPracticeResources (
     if (!loaded.exists) return
     const children = store.each(container, ldp('contains'), undefined, container)
       .filter((child): child is NamedNode => child.termType === 'NamedNode')
-    for (const child of children) {
+    await Promise.all(children.map(async child => {
       if (child.uri.endsWith('/')) {
         await crawl(child.uri, depth + 1)
       } else if (child.uri.endsWith('/index.ttl') || child.uri.endsWith('.ttl')) {
@@ -270,7 +270,7 @@ export async function loadWritingPracticeResources (
           }
         }
       }
-    }
+    }))
   }
   await crawl(workspaceUrl, 0)
   return [...found.values()].sort((left, right) => left.title.localeCompare(right.title))
