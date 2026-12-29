@@ -14,7 +14,11 @@ const entry = {
   subject: source, title: 'Example', description: 'Description', kind: 'quiz' as const,
   questionCount: 7, indexes: { private: true, public: false }
 }
-const lists = { entries: [entry], publishedEntries: [{ ...entry, subject: published, indexes: { private: false, public: false } }] }
+const lists = {
+  entries: [entry],
+  publishedEntries: [{ ...entry, subject: published, indexes: { private: false, public: false } }],
+  writingPractice: []
+}
 
 function setup () {
   const store = new LiveStore(undefined)

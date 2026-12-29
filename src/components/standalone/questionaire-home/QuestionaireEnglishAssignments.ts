@@ -42,6 +42,9 @@ export default class QuestionaireEnglishAssignments extends WebComponent {
   @property({ attribute: false })
   accessor entries: WritingPracticeEntry[] = []
 
+  @property({ type: Boolean })
+  accessor loading = false
+
   private get prompts (): Prompt[] {
     return this.practiceType === 'paragraph' ? englishParagraphPrompts : englishEssayPrompts
   }
@@ -144,7 +147,9 @@ export default class QuestionaireEnglishAssignments extends WebComponent {
             Create
           </solid-ui-button>
         </div>
-        ${this.entries.length ? html`
+        ${this.loading ? html`
+          <p role="status">Loading your created questions…</p>
+        ` : this.entries.length ? html`
           <section aria-labelledby="created-writing-questions-heading">
             <h2 id="created-writing-questions-heading">My created questions</h2>
             <p>Edit a question you have already created or assign it to someone.</p>

@@ -1,4 +1,4 @@
-import { html } from 'lit'
+import { html, nothing } from 'lit'
 import { property } from 'lit/decorators.js'
 import { customElement, WebComponent } from 'solid-ui'
 import type { EnglishPracticeAttempt, WritingPracticeEntry } from '../../../service/englishPracticePersistence'
@@ -17,6 +17,9 @@ export default class QuestionaireWritingPractice extends WebComponent {
 
   @property({ attribute: false })
   accessor attempts: EnglishPracticeAttempt[] = []
+
+  @property({ type: Boolean })
+  accessor loading = false
 
   protected createRenderRoot (): HTMLElement {
     return this
@@ -129,6 +132,7 @@ export default class QuestionaireWritingPractice extends WebComponent {
             </button>
           </div>
         </div>
+        ${this.loading ? html`<p role="status">Loading your writing practice…</p>` : nothing}
         ${(['paragraph', 'essay'] as const).map(practiceType => html`
           <section class="questionaire-writing-practice-group"
             aria-labelledby="${practiceType}-practice-heading">

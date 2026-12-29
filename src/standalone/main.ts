@@ -622,7 +622,7 @@ async function ensureQuestionnaireWorkspaceWithConsent (me: NamedNode): Promise<
       me,
       workspace,
       catalog,
-      { entries: [], publishedEntries: [] },
+      { entries: [], publishedEntries: [], writingPractice: [] },
       {},
       solidLogicSingleton.acl
     )
@@ -1709,6 +1709,7 @@ async function renderLibrary (me: NamedNode): Promise<void> {
     }
   }
   if (workspaceUrl) {
+    home.loadingWritingPractice = true
     home.loadingDocuments = true
     const mergeDocuments = (
       documents: WorkspaceDocument[],
@@ -1738,13 +1739,25 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       loadWritingPracticeResources(store, me, workspaceUrl),
       loadEnglishPracticeAttempts(store, me, workspaceUrl),
       loadStudyModules(store, me, workspaceUrl)
-    ]).then(([entries, attempts, modules]) => {
+    ]).then(async ([entries, attempts, modules]) => {
+      const catalogEntries = workspaceCatalog?.lists?.writingPractice ?? []
       home.writingPracticeEntries = entries
       home.writingPracticeAttempts = attempts
       home.studyModules = modules
+      const knownResources = new Set(catalogEntries.map(entry => entry.resource.uri))
+      const missingCatalogEntries = entries.filter(entry => !knownResources.has(entry.resource.uri))
+      for (const entry of missingCatalogEntries) {
+        const catalogError = await recordWorkspaceCatalogChange(store, me, { writingPractice: entry }, workspaceUrl)
+        if (catalogError) {
+          home.status = userFacingError(catalogError, 'Unable to update the Writing Practice catalog.', 'Unable to update the Writing Practice catalog.')
+          home.statusKind = 'error'
+        }
+      }
     }).catch(error => {
       home.status = userFacingError(error, 'Unable to load Writing Practice resources.', 'Unable to load Writing Practice resources.')
       home.statusKind = 'error'
+    }).finally(() => {
+      home.loadingWritingPractice = false
     })
     const catalogStartedAt = performance.now()
     try {
@@ -1752,6 +1765,9 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       if (catalog.lists) {
         home.entries = catalog.lists.entries
         home.publishedEntries = catalog.lists.publishedEntries
+        if (catalog.lists.writingPractice.length) {
+          home.writingPracticeEntries = catalog.lists.writingPractice
+        }
       }
       workspaceCatalog = catalog
     } catch (error) {
@@ -1861,7 +1877,8 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       if (!authn.currentUser()?.equals(me)) return
       await writeWorkspaceCatalog(store, me, catalogWorkspace, catalog, {
         entries: home.entries,
-        publishedEntries
+        publishedEntries,
+        writingPractice: home.writingPracticeEntries
       }, {
         results: results.status === 'fulfilled' ? results.value : undefined,
         attempts: attempts.status === 'fulfilled' ? attempts.value : undefined,

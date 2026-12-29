@@ -16,6 +16,7 @@ const space = Namespace('http://www.w3.org/ns/pim/space#')
 type CatalogLists = {
   entries: QuestionnaireEntry[]
   publishedEntries: QuestionnaireEntry[]
+  writingPractice: WritingPracticeEntry[]
 }
 
 type CatalogRead = {
@@ -209,7 +210,24 @@ export async function readWorkspaceCatalog (store: LiveStore, user: NamedNode, w
       indexes: { public: publicIndex.has(subject.uri), private: privateIndex.has(subject.uri) }
     }
   }).sort((left, right) => left.title.localeCompare(right.title))
-  return { exists: true, etag, snapshot, lists: { entries: readEntries('questionnaires'), publishedEntries: readEntries('published') } }
+  const readWritingPractice = (name: 'paragraphs' | 'essays', practiceType: WritingPracticeEntry['practiceType']) =>
+    list(name).flatMap((resource): WritingPracticeEntry[] => {
+      const title = snapshot.anyValue(resource, dct('title'), undefined, document)
+      return title ? [{ resource, title, practiceType }] : []
+    })
+  return {
+    exists: true,
+    etag,
+    snapshot,
+    lists: {
+      entries: readEntries('questionnaires'),
+      publishedEntries: readEntries('published'),
+      writingPractice: [
+        ...readWritingPractice('paragraphs', 'paragraph'),
+        ...readWritingPractice('essays', 'essay')
+      ]
+    }
+  }
 }
 
 export async function writeWorkspaceCatalog (
@@ -362,7 +380,7 @@ export async function recordWorkspaceCatalogChange (
     let saved = false
     for (let retry = 0; !saved && retry < 3; retry++) {
       const current = await readWorkspaceCatalog(store, user, workspace)
-      const lists = current.lists ?? { entries: [], publishedEntries: [] }
+      const lists = current.lists ?? { entries: [], publishedEntries: [], writingPractice: [] }
       if ('entry' in change) {
         if (change.publishedFrom) {
           const knownVersions = current.snapshot?.each(change.publishedFrom, dct('hasVersion'), undefined, document) ?? []

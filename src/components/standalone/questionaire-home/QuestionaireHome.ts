@@ -158,6 +158,9 @@ export default class QuestionaireHome extends WebComponent {
   @property({ attribute: false })
   accessor writingPracticeAttempts: EnglishPracticeAttempt[] = []
 
+  @property({ type: Boolean })
+  accessor loadingWritingPractice = false
+
   @property({ attribute: false })
   accessor studyModules: StudyModuleEntry[] = []
 
@@ -496,6 +499,7 @@ export default class QuestionaireHome extends WebComponent {
                 .workspaceUrl=${this.workspaceUrl}
                 .entries=${this.writingPracticeEntries}
                 .attempts=${this.writingPracticeAttempts}
+                .loading=${this.loadingWritingPractice}
               ></questionaire-writing-practice>
             ` : showingWritingAssignments ? html`
               <questionaire-english-assignments
@@ -503,6 +507,7 @@ export default class QuestionaireHome extends WebComponent {
                 .user=${this.resultsUser}
                 .workspaceUrl=${this.workspaceUrl}
                 .entries=${this.writingPracticeEntries}
+                .loading=${this.loadingWritingPractice}
               ></questionaire-english-assignments>
             ` : showingShared ? html`
               <questionaire-inbox-page
