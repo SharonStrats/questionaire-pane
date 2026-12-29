@@ -2,6 +2,7 @@ import { sym, type LiveStore, type NamedNode } from 'rdflib'
 import { ensureTrailingSlash } from './types'
 import { questionairePredicates } from './predicates'
 import { readQuestionTypeUri, readQuestionValue, readQuestionValues } from './questionAccessors'
+import { error } from '../utils/debug'
 
 export interface QuestionaireQuestionSummary {
   question: NamedNode
@@ -55,38 +56,45 @@ export async function loadQuestionaireQuestionSummaries (
     )
     questionStatements = publishedOnly ? [...questionStatements, ...nested] : nested
   }
-  const questionSummaries = await Promise.all(
-    questionStatements.map(async (statement) => {
-      const question = statement.object as NamedNode
-      await fetcher.load(question.doc())
+  const questionSummaries = (await Promise.all(
+    questionStatements
+      .filter(statement => statement.object.termType === 'NamedNode')
+      .map(async (statement): Promise<QuestionaireQuestionSummary | null> => {
+        const question = statement.object as NamedNode
+        try {
+          await fetcher.load(question.doc())
+        } catch (loadError) {
+          error('Unable to load questionnaire question resource', loadError)
+          return null
+        }
 
-      const correctOptions = readQuestionValues(store, question, 'correctOption')
-      const options = readQuestionValues(store, question, 'option')
-      const typeUri = readQuestionTypeUri(store, question)
+        const correctOptions = readQuestionValues(store, question, 'correctOption')
+        const options = readQuestionValues(store, question, 'option')
+        const typeUri = readQuestionTypeUri(store, question)
 
-      return {
-        question,
-        title: store.any(question, questionairePredicates.question.title, undefined, question.doc())?.value ?? '',
-        typeUri,
-        options: typeUri.endsWith('#TrueFalseQuestion')
-          ? ['true', 'false']
-          : [...options, ...correctOptions.filter((option) => !options.includes(option))],
-        items: readQuestionValues(store, question, 'item'),
-        correctOptions,
-        hint: readQuestionValue(store, question, 'hint'),
-        answers: readQuestionValues(store, question, 'answer'),
-        leftItems: readQuestionValues(store, question, 'leftItem'),
-        rightItems: readQuestionValues(store, question, 'rightItem'),
-        sectionUri: store.any(question, questionairePredicates.question.isPartOf, undefined, question.doc())?.value,
-        sectionInformation: (() => {
-          const parent = store.any(question, questionairePredicates.question.isPartOf, undefined, question.doc())
-          return parent?.termType === 'NamedNode'
-            ? store.any(parent as NamedNode, questionairePredicates.questionnaire.information, undefined, (parent as NamedNode).doc())?.value
-            : undefined
-        })(),
-      }
-    })
-  )
+        return {
+          question,
+          title: store.any(question, questionairePredicates.question.title, undefined, question.doc())?.value ?? '',
+          typeUri,
+          options: typeUri.endsWith('#TrueFalseQuestion')
+            ? ['true', 'false']
+            : [...options, ...correctOptions.filter((option) => !options.includes(option))],
+          items: readQuestionValues(store, question, 'item'),
+          correctOptions,
+          hint: readQuestionValue(store, question, 'hint'),
+          answers: readQuestionValues(store, question, 'answer'),
+          leftItems: readQuestionValues(store, question, 'leftItem'),
+          rightItems: readQuestionValues(store, question, 'rightItem'),
+          sectionUri: store.any(question, questionairePredicates.question.isPartOf, undefined, question.doc())?.value,
+          sectionInformation: (() => {
+            const parent = store.any(question, questionairePredicates.question.isPartOf, undefined, question.doc())
+            return parent?.termType === 'NamedNode'
+              ? store.any(parent as NamedNode, questionairePredicates.questionnaire.information, undefined, (parent as NamedNode).doc())?.value
+              : undefined
+          })(),
+        }
+      })
+  )).filter((summary): summary is QuestionaireQuestionSummary => summary !== null)
 
   return questionSummaries
 }
