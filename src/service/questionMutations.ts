@@ -1319,9 +1319,17 @@ export function createQuestionaireMutations (store: LiveStore): QuestionaireMuta
     const questionDoc = options.question.doc()
 
     await fetcher.load(draftDoc)
+    await fetcher.load(questionDoc)
+    const sectionUris = store.each(
+      options.question,
+      questionairePredicates.question.isPartOf,
+      undefined,
+      questionDoc
+    ).filter((section): section is NamedNode => section.termType === 'NamedNode')
+    await Promise.all(sectionUris.map(section => fetcher.load(section.doc())))
 
     const del = [
-      ...store.statementsMatching(draft, questionPredicate, options.question, draftDoc)
+      ...store.statementsMatching(undefined, questionPredicate, options.question, undefined)
     ]
 
     await updater.update(del, [])
