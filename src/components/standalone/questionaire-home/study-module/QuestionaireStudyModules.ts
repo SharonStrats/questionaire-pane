@@ -1,7 +1,10 @@
 import { html, nothing } from 'lit'
 import { property, state } from 'lit/decorators.js'
 import { customElement, WebComponent } from 'solid-ui'
+import type { LiveStore } from 'rdflib'
+import { sym, Namespace } from 'rdflib'
 import type { QuestionnaireEntry } from '../../../../standalone/library'
+import { loadResource } from '../../../../standalone/library'
 import type { StudyModuleEntry } from '../../../../service/studyModulePersistence'
 import type { WritingPracticeEntry } from '../../../../service/englishPracticePersistence'
 import type { WorkspaceDocument } from '../../../../service/workspaceDocuments'
@@ -15,6 +18,11 @@ import '~icons/lucide/printer'
 import 'solid-ui/components/combobox'
 import 'solid-ui/components/combobox-option'
 import 'solid-ui/components/spinner'
+
+const dct = Namespace('http://purl.org/dc/terms/')
+const schema = Namespace('https://schema.org/')
+const rdfs = Namespace('http://www.w3.org/2000/01/rdf-schema#')
+const quiz = Namespace('https://sharonstrats.github.io/solidnext-vocab/vocab/quiz#')
 
 interface ResourceOption {
   uri: string
@@ -35,6 +43,9 @@ export default class QuestionaireStudyModules extends WebComponent {
 
   @property({ attribute: false })
   accessor documents: WorkspaceDocument[] = []
+
+  @property({ attribute: false })
+  accessor store: LiveStore | null = null
 
   @property({ type: Boolean })
   accessor loading = false
@@ -112,6 +123,12 @@ export default class QuestionaireStudyModules extends WebComponent {
   @state()
   private accessor saveStatus: 'idle' | 'saving' | 'saved' | 'error' = 'idle'
 
+  @state()
+  private accessor addingStep = false
+
+  @state()
+  private accessor stepError = ''
+
   protected createRenderRoot (): HTMLElement {
     return this
   }
@@ -147,12 +164,32 @@ export default class QuestionaireStudyModules extends WebComponent {
     this.pendingResource = knownResource ?? { uri: value, title: value, kind: 'document' }
   }
 
-  private addStep (): void {
+  private async addStep (): Promise<void> {
     const resource = this.pendingResource
     if (!resource || this.selectedResources.some(item => item.uri === resource.uri)) return
-    this.selectedResources = [...this.selectedResources, resource]
-    this.pendingResource = undefined
-    this.resourceInput = ''
+    this.addingStep = true
+    this.stepError = ''
+    try {
+      let title = resource.title
+      const knownEntry = this.entries.find(entry => entry.subject.doc().uri === resource.uri || entry.subject.uri === resource.uri)
+      if (knownEntry) {
+        title = knownEntry.title
+      } else if (this.store?.fetcher && title === resource.uri) {
+        const document = sym(resource.uri.endsWith('/') ? `${resource.uri}index.ttl` : resource.uri)
+        await loadResource(this.store, document)
+        const subject = sym(`${document.uri}#this`)
+        title = [dct('title'), schema('name'), rdfs('label'), quiz('name')]
+          .map(predicate => this.store?.anyValue(subject, predicate, undefined, document))
+          .find(value => value?.trim()) ?? title
+      }
+      this.selectedResources = [...this.selectedResources, { ...resource, title }]
+      this.pendingResource = undefined
+      this.resourceInput = ''
+    } catch (error) {
+      this.stepError = `Unable to load the resource title: ${error instanceof Error ? error.message : String(error)}`
+    } finally {
+      this.addingStep = false
+    }
     this.saveStatus = 'idle'
   }
 
@@ -265,10 +302,11 @@ export default class QuestionaireStudyModules extends WebComponent {
                 </solid-ui-combobox-option>
               `)}
             </solid-ui-combobox>
-            <button type="button" class="questionaire-home-button" ?disabled=${!this.pendingResource} @click=${this.addStep}>
+            <button type="button" class="questionaire-home-button" ?disabled=${!this.pendingResource || this.addingStep} @click=${() => { void this.addStep() }}>
               <icon-lucide-plus aria-hidden="true"></icon-lucide-plus> Add step
             </button>
           </div>
+          ${this.stepError ? html`<p class="questionaire-study-module-step-error" role="alert">${this.stepError}</p>` : nothing}
           <ol>
             ${this.selectedResources.map((resource, index) => html`
               <li>
@@ -402,8 +440,8 @@ export default class QuestionaireStudyModules extends WebComponent {
         <div class="questionaire-study-module-list">
           ${this.loading ? html`
             <p role="status" class="questionaire-home-status questionaire-home-loading">
-              <solid-ui-spinner label="Preparing your Questionnaires workspace"></solid-ui-spinner>
-              <span>Preparing your Questionnaires workspace…</span>
+              <solid-ui-spinner label="Loading your Study Modules"></solid-ui-spinner>
+              <span>Loading your Study Modules…</span>
             </p>
           ` : this.modules.length ? this.modules.map(module => this.renderCard(module)) : html`
             <p>${this.creator ? 'Create your first Study Module.' : 'Assigned Study Modules will appear here.'}</p>

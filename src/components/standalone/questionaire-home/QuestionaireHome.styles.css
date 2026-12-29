@@ -306,6 +306,11 @@ button {
   font-size: 1rem;
   font-weight: 600;
 }
+.questionaire-study-module-step-error {
+  margin: 12px 0 0;
+  color: var(--solid-ui-color-danger, #b42318);
+  font-size: 0.875rem;
+}
 .questionaire-study-module-steps button[slot='trigger'] > span {
   overflow-wrap: anywhere;
 }
