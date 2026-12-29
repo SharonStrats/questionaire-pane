@@ -91,6 +91,14 @@ h1, h2, p {
   background: var(--solid-ui-color-warning-50, #fffaeb);
 }
 
+.entry--editing {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.entry--editing .entry-actions {
+  grid-column: 2;
+}
+
 .entry-status {
   color: var(--solid-ui-color-success-600, #039855);
 }
@@ -132,7 +140,9 @@ h1, h2, p {
 }
 
 .entry-actions icon-lucide-pencil,
-.entry-actions icon-lucide-trash-2 {
+.entry-actions icon-lucide-trash-2,
+.entry-actions icon-lucide-check,
+.entry-actions icon-lucide-x {
   width: 16px;
   height: 16px;
 }

@@ -16,6 +16,8 @@ import '~icons/lucide/check-circle-2'
 import '~icons/lucide/alert-triangle'
 import '~icons/lucide/pencil'
 import '~icons/lucide/trash-2'
+import '~icons/lucide/check'
+import '~icons/lucide/x'
 
 @customElement('questionaire-catalog-manager')
 export default class QuestionaireCatalogManager extends WebComponent {
@@ -167,7 +169,7 @@ export default class QuestionaireCatalogManager extends WebComponent {
               <h2 class="entry-group-title" id=${`catalog-group-${group.collection}`}>${this.collectionLabel(group.collection)}</h2>
               <div class="entries">
                 ${group.entries.map(entry => html`
-                  <article class="entry ${entry.exists ? '' : 'entry--missing'}">
+                  <article class="entry ${entry.exists ? '' : 'entry--missing'} ${this.editingUri === entry.resource.uri ? 'entry--editing' : ''}">
                     <div class="entry-status" aria-label=${entry.exists ? 'Resource found' : 'Resource not found'}>
                       ${entry.exists
                         ? html`<icon-lucide-check-circle-2 aria-hidden="true"></icon-lucide-check-circle-2>`
@@ -190,10 +192,14 @@ export default class QuestionaireCatalogManager extends WebComponent {
                     <div class="entry-actions">
                       ${this.editingUri === entry.resource.uri
                         ? html`
-                          <solid-ui-button variant="primary" ?disabled=${this.saving}
-                            @click=${() => { void this.saveEdit() }}>Save</solid-ui-button>
-                          <solid-ui-button variant="secondary" ?disabled=${this.saving}
-                            @click=${this.cancelEdit}>Cancel</solid-ui-button>
+                          <solid-ui-button variant="ghost" aria-label="Cancel editing catalog entry"
+                            ?disabled=${this.saving} @click=${this.cancelEdit}>
+                            <icon-lucide-x slot="icon" aria-hidden="true"></icon-lucide-x>
+                          </solid-ui-button>
+                          <solid-ui-button variant="ghost" aria-label="Save catalog entry"
+                            ?disabled=${this.saving} @click=${() => { void this.saveEdit() }}>
+                            <icon-lucide-check slot="icon" aria-hidden="true"></icon-lucide-check>
+                          </solid-ui-button>
                         `
                         : html`
                           <solid-ui-button variant="ghost" aria-label="Edit catalog entry"
