@@ -152,14 +152,15 @@ export default class QuestionairePaneCreateLearningModuleSidebar extends WebComp
                       @click=${() => this.selectSection(section.uri)}
                     >
                       <span class="questionaire-pane-create-sidebar-passage-number">${sectionIndex + 1}</span>
-                      <button
+                      <solid-ui-button
                         class="questionaire-pane-create-sidebar-passage-delete"
-                        type="button"
+                        variant="ghost"
                         aria-label=${`Delete ${section.title || `passage ${sectionIndex + 1}`}`}
+                        title=${`Delete ${section.title || `passage ${sectionIndex + 1}`}`}
                         @click=${(event: Event) => this.deleteSection(section, event)}
                       >
-                        <icon-lucide-trash-2 aria-hidden="true"></icon-lucide-trash-2>
-                      </button>
+                        <icon-lucide-trash-2 slot="icon" aria-hidden="true"></icon-lucide-trash-2>
+                      </solid-ui-button>
                       <span class="questionaire-pane-create-sidebar-passage">
                         <strong class="questionaire-pane-create-sidebar-passage-title">${section.title || `Question set ${sectionIndex + 1}`}</strong>
                         <span
