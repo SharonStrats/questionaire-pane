@@ -447,6 +447,7 @@ export default class QuestionaireHome extends WebComponent {
               .workspaceCreated=${this.workspaceCreated}
               .pokemonProgress=${this.pokemonProgress}
               .studyModules=${this.studyModules}
+              .loadingStudyModules=${this.loadingStudyModules}
               .writingPracticeEntries=${this.writingPracticeEntries}
               @questionaire-home-open-study-module-creator=${this.openStudyModuleCreator}
             ></questionaire-content-studio-home>                                                                        ` : showingCatalog ? html`<questionaire-catalog-manager .store=${this.store} .user=${this.resultsUser} .workspaceUrl=${this.workspaceUrl}></questionaire-catalog-manager>` : showingMyDocuments ? html`<questionaire-documents .documents=${this.documents} .loading=${this.loadingDocuments}></questionaire-documents>` : showingResults ? html`<questionaire-results-page .user=${this.resultsUser} .store=${this.store}></questionaire-results-page>` : showingTracker ? html`<study-planner .user=${this.resultsUser} .store=${this.store}></study-planner>` : showingStudyModules ? html`

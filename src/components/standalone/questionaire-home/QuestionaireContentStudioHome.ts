@@ -39,6 +39,9 @@ export default class QuestionaireContentStudioHome extends WebComponent {
   @property({ attribute: false })
   accessor studyModules: StudyModuleEntry[] = []
 
+  @property({ type: Boolean })
+  accessor loadingStudyModules = false
+
   @property({ attribute: false })
   accessor writingPracticeEntries: WritingPracticeEntry[] = []
 
@@ -69,6 +72,7 @@ export default class QuestionaireContentStudioHome extends WebComponent {
       ></questionaire-my-questionnaires>
       <questionaire-study-modules
         .modules=${this.studyModules}
+        .loading=${this.loadingStudyModules}
         .entries=${this.entries}
         .writingEntries=${this.writingPracticeEntries}
         .creator

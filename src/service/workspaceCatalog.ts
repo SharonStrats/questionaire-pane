@@ -78,7 +78,7 @@ export async function loadCatalogResourceEntries (
   const snapshot = catalog.snapshot
   if (!snapshot || !store.fetcher) return []
   const document = catalogDocument(workspace)
-  const collections = ['questionnaires', 'published', 'paragraphs', 'essays', 'results']
+  const collections = ['questionnaires', 'published', 'paragraphs', 'essays', 'study-modules', 'results']
   const resources = new Map<string, { resource: NamedNode, collection: string }>()
   for (const collection of collections) {
     for (const term of snapshot.each(sym(`${document.uri}#${collection}`), schema('itemListElement'), undefined, document)) {

@@ -146,6 +146,7 @@ export default class QuestionaireCatalogManager extends WebComponent {
       published: 'Published questionnaire',
       paragraphs: 'Paragraph practice',
       essays: 'Essay practice',
+      'study-modules': 'Study Module',
       results: 'Quiz result'
     }[collection] ?? collection
   }
