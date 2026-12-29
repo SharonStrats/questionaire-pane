@@ -50,7 +50,7 @@ export default class PodContainerPickerDialog extends DialogComponent<void> {
   storageUrl = ''
   format: CreationFormat = 'quiz'
   onCreate: ((baseUrl: string, name: string, format: CreationFormat) => Promise<void>) | undefined
-  onSelectLocation: ((baseUrl: string) => Promise<void>) | undefined
+  onSelectLocation: ((baseUrl: string, name: string) => Promise<void>) | undefined
   onClose: (() => void) | undefined
 
   private currentUrl = ''
@@ -96,7 +96,7 @@ export default class PodContainerPickerDialog extends DialogComponent<void> {
     if (this.loading) return
     const input = this.renderRoot.querySelector<HTMLInputElement>('input')
     const name = input?.value.trim() ?? ''
-    if (this.format !== 'study-module' && (!name || name === '.' || name === '..')) {
+    if (!name || name === '.' || name === '..') {
       this.error = `Enter a ${this.nameMode === 'folder' ? 'folder' : 'name'}.`
       this.requestUpdate()
       return
@@ -116,7 +116,7 @@ export default class PodContainerPickerDialog extends DialogComponent<void> {
         if (this.format === 'study-module') {
           const onSelectLocation = this.onSelectLocation
           if (!onSelectLocation) throw new Error('Location selection is not configured.')
-          await onSelectLocation(this.currentUrl)
+          await onSelectLocation(this.currentUrl, name)
           this.finish()
           return
         }
@@ -165,8 +165,13 @@ export default class PodContainerPickerDialog extends DialogComponent<void> {
           </div>
           ${this.format === 'study-module' ? html`
             <div class="name-actions">
+              <label>Module name
+                <input autofocus @keydown=${(event: KeyboardEvent) => {
+                  if (event.key === 'Enter') void this.create()
+                }}>
+              </label>
               <solid-ui-button variant="primary" ?disabled=${this.loading} @click=${() => { void this.create() }}>
-                Use this folder
+                Continue
               </solid-ui-button>
             </div>
           ` : html`

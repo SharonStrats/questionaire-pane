@@ -50,9 +50,11 @@ describe('PodContainerPickerDialog', () => {
       expect(dialog.shadowRoot?.querySelector('.status')?.textContent).toContain('No folders')
     })
 
+    const input = dialog.shadowRoot!.querySelector('input')!
+    input.value = 'My Study Module'
     await (dialog as unknown as { create: () => Promise<void> }).create()
 
     expect(onSelectLocation).toHaveBeenCalledOnce()
-    expect(onSelectLocation).toHaveBeenCalledWith('https://pod.example/Questionnaires/')
+    expect(onSelectLocation).toHaveBeenCalledWith('https://pod.example/Questionnaires/', 'My Study Module')
   })
 })

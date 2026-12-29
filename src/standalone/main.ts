@@ -442,7 +442,7 @@ async function renderContainerPicker (
 
 async function renderStudyModuleContainerPicker (
   me: NamedNode,
-  onSelectLocation: (baseUrl: string) => Promise<void>
+  onSelectLocation: (baseUrl: string, name: string) => Promise<void>
 ): Promise<void> {
   const storageUrl = await findStorageContainer(me)
   if (!storageUrl) throw new Error('Your Pod profile does not advertise a storage container.')
@@ -1478,12 +1478,12 @@ async function renderLibrary (me: NamedNode): Promise<void> {
     })
   })
     home.addEventListener('questionaire-home-select-study-module-location', () => {
-        void renderStudyModuleContainerPicker(me, async (baseUrl) => {
-          const builder = home.querySelector<HTMLElement & { beginCreate?: (folderUrl: string) => void }>(
+        void renderStudyModuleContainerPicker(me, async (baseUrl, name) => {
+          const builder = home.querySelector<HTMLElement & { beginCreate?: (folderUrl: string, title: string) => void }>(
             'questionaire-study-modules'
           )
           if (!builder?.beginCreate) throw new Error('Study Module builder is unavailable.')
-          builder.beginCreate(baseUrl)
+          builder.beginCreate(baseUrl, name)
         }).catch(error => {
           home.status = userFacingError(error, 'Unable to choose the Study Module location.', 'Unable to choose the Study Module location.')
           home.statusKind = 'error'

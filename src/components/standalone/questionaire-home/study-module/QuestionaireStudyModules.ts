@@ -54,9 +54,10 @@ export default class QuestionaireStudyModules extends WebComponent {
     }))
   }
 
-  beginCreate (folderUrl: string): void {
+  beginCreate (folderUrl: string, title = ''): void {
     this.creating = true
     this.creationFolderUrl = folderUrl
+    this.initialTitle = title
     this.selectedResources = []
     this.pendingResource = undefined
     this.resourceInput = ''
@@ -64,6 +65,9 @@ export default class QuestionaireStudyModules extends WebComponent {
 
   @state()
   private accessor resourceInput = ''
+
+  @state()
+  private accessor initialTitle = ''
 
   @state()
   private accessor pendingResource: ResourceOption | undefined
@@ -162,7 +166,7 @@ export default class QuestionaireStudyModules extends WebComponent {
         <section class="questionaire-study-module-details">
           <h2>Module details</h2>
           <label>Module title
-            <input data-module-title placeholder="e.g. From sunlight to a strong essay">
+            <input data-module-title .value=${this.initialTitle} placeholder="e.g. From sunlight to a strong essay">
           </label>
           <label>Description
             <textarea data-module-description placeholder="What will learners do?"></textarea>
