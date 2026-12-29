@@ -50,7 +50,10 @@ export default class QuestionaireStudyModules extends WebComponent {
   openCreate (): void {
     this.dispatchEvent(new CustomEvent('questionaire-home-select-study-module-location', {
       bubbles: true,
-      composed: true
+      composed: true,
+      detail: {
+        beginCreate: (folderUrl: string, title: string) => this.beginCreate(folderUrl, title)
+      }
     }))
   }
 

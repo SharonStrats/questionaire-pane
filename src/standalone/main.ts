@@ -442,9 +442,10 @@ async function renderContainerPicker (
 
 async function renderStudyModuleContainerPicker (
   me: NamedNode,
+  initialUrl: string,
   onSelectLocation: (baseUrl: string, name: string) => Promise<void>
 ): Promise<void> {
-  const storageUrl = await findStorageContainer(me)
+  const storageUrl = initialUrl || await findStorageContainer(me)
   if (!storageUrl) throw new Error('Your Pod profile does not advertise a storage container.')
 
   const dialog = new PodContainerPickerDialog()
@@ -1477,18 +1478,26 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       message(`Unable to open writing question: ${error instanceof Error ? error.message : String(error)}`, 'error')
     })
   })
-    home.addEventListener('questionaire-home-select-study-module-location', () => {
-        void renderStudyModuleContainerPicker(me, async (baseUrl, name) => {
-          const builder = home.querySelector<HTMLElement & { beginCreate?: (folderUrl: string, title: string) => void }>(
-            'questionaire-study-modules'
-          )
-          if (!builder?.beginCreate) throw new Error('Study Module builder is unavailable.')
-          builder.beginCreate(baseUrl, name)
-        }).catch(error => {
-          home.status = userFacingError(error, 'Unable to choose the Study Module location.', 'Unable to choose the Study Module location.')
-          home.statusKind = 'error'
-        })
+  home.addEventListener('questionaire-home-select-study-module-location', (event) => {
+    const beginCreate = (event as CustomEvent<{
+      beginCreate?: (folderUrl: string, title: string) => void
+    }>).detail?.beginCreate
+    void (async () => {
+      if (!workspaceUrl) workspaceUrl = await ensureQuestionnaireWorkspaceWithConsent(me) ?? ''
+      if (!workspaceUrl) {
+        home.status = 'Create your Questionnaires workspace before creating a Study Module.'
+        home.statusKind = 'info'
+        return
+      }
+      if (!beginCreate) throw new Error('Study Module builder is unavailable.')
+      await renderStudyModuleContainerPicker(me, workspaceUrl, async (baseUrl, name) => {
+        beginCreate(baseUrl, name)
+      })
+    })().catch(error => {
+      home.status = userFacingError(error, 'Unable to choose the Study Module location.', 'Unable to choose the Study Module location.')
+      home.statusKind = 'error'
     })
+  })
     home.addEventListener('questionaire-home-create-study-module', (event) => {
       const detail = (event as CustomEvent<{
         title?: string
