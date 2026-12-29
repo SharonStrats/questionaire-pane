@@ -974,11 +974,12 @@ async function createService (
   ) {
     const normalizedAnswer = normalizeAnswer(answer)
     const normalizedExpected = expectedAnswers.map(normalizeAnswer).filter(Boolean)
-    if (!normalizedAnswer || normalizedExpected.length === 0) {
+    const gradingCriteria = options.gradingCriteria ?? []
+    if (!normalizedAnswer || (normalizedExpected.length === 0 && gradingCriteria.length === 0)) {
       return { correct: false, score: 0, maxScore: 1, feedback: '', confidence: 0, needsReview: false, method: 'exact' as const }
     }
 
-    if (!options.gradingCriteria?.length && normalizedExpected.includes(normalizedAnswer)) {
+    if (!gradingCriteria.length && normalizedExpected.includes(normalizedAnswer)) {
       return { correct: true, score: 1, maxScore: 1, feedback: '', confidence: 1, needsReview: false, method: 'exact' as const }
     }
 
@@ -988,14 +989,14 @@ async function createService (
         studentAnswer: answer,
         expectedAnswer: expectedAnswers[0],
         passage: options.passage,
-        rubric: options.gradingCriteria?.length
-          ? options.gradingCriteria
+        rubric: gradingCriteria.length
+          ? gradingCriteria
           : expectedAnswers.map((expectedAnswer) => ({
               criterion: expectedAnswer,
               points: 1
             })),
-        maxScore: options.gradingCriteria?.length
-          ? options.gradingCriteria.reduce((sum, criterion) => sum + criterion.points, 0)
+        maxScore: gradingCriteria.length
+          ? gradingCriteria.reduce((sum, criterion) => sum + criterion.points, 0)
           : expectedAnswers.length
       }
       try {

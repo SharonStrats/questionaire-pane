@@ -6,6 +6,7 @@ import {
   sharePersistedQuestionnaireResults,
   shareQuestionnaireResults
 } from './shareQuestionnaireResults'
+import type { ShortAnswerEvaluation } from './quizAiService'
 
 const creator = sym('https://creator.example/profile#me')
 const user = sym('https://taker.example/profile#me')
@@ -87,6 +88,29 @@ describe('shareQuestionnaireResults', () => {
       method === 'PUT' && uri === `${result.resultContainer.uri}responses/r1.ttl`
     )
     expect(responseWrite?.[2].data).toContain(submitted)
+  })
+
+  it('persists short-answer AI evaluation details with the response', async () => {
+    const { store, options } = fixture()
+    const evaluation: ShortAnswerEvaluation = {
+      correct: false,
+      score: 1,
+      maxScore: 2,
+      feedback: 'Add evidence from the passage.',
+      confidence: 0.88,
+      needsReview: true,
+      method: 'sidecar'
+    }
+    const result = await persistQuestionnaireResults(store, null, questionnaire, {
+      ...options,
+      answerEvaluations: { [options.questionUris[0]]: evaluation }
+    })
+    const responseWrite = store.fetcher.webOperation.mock.calls.find(([method, uri]) =>
+      method === 'PUT' && uri === `${result.resultContainer.uri}responses/r1.ttl`
+    )
+    expect(responseWrite?.[2].data).toContain('Add evidence from the passage.')
+    expect(responseWrite?.[2].data).toContain('quiz:aiScore')
+    expect(responseWrite?.[2].data).toContain('quiz:aiMethod')
   })
 
   it('grants the published results folder and its contents to the questionnaire creator', async () => {

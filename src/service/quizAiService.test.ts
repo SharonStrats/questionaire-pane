@@ -608,6 +608,27 @@ describe('quiz short-answer sidecar opt-in', () => {
     expect(request.maxScore).toBe(3)
   })
 
+  it('uses the configured sidecar when a short answer has rubric criteria but no accepted answer literal', async () => {
+    const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      ...sidecarResponse,
+      maxScore: 2,
+      score: 2
+    }), { status: 200 }))
+    configureQuizAiService({ sidecarClient: new ShortAnswerSidecarClient({ endpoint: 'http://localhost:5001', fetch }) })
+
+    const result = await (await loadQuizAiService()).evaluateShortAnswer(
+      'Plants make food using sunlight.',
+      [],
+      {
+        question: 'Explain why plants need sunlight.',
+        gradingCriteria: [{ criterion: 'Explains food production', points: 2 }]
+      }
+    )
+
+    expect(fetch).toHaveBeenCalledOnce()
+    expect(result).toMatchObject({ method: 'sidecar', feedback: 'Correct.' })
+  })
+
   it('does not treat a partial rubric decision as fully correct', async () => {
     const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({
       ...sidecarResponse,

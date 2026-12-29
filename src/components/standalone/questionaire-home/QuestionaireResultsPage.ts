@@ -8,6 +8,7 @@ import {
   type QuestionnaireResultHistoryEntry,
   type QuestionnaireResultSummary
 } from '../../../service/questionnaireResults'
+import type { EnglishPracticeAttempt } from '../../../service/englishPracticePersistence'
 import styles from './QuestionaireResultsPage.styles.css'
 import 'solid-ui/components/spinner'
 import '~icons/lucide/arrow-left'
@@ -23,6 +24,9 @@ export default class QuestionaireResultsPage extends WebComponent {
 
   @property({ attribute: false })
   accessor store: LiveStore | null = null
+
+  @property({ attribute: false })
+  accessor writingAttempts: EnglishPracticeAttempt[] = []
 
   @state()
   private accessor entries: QuestionnaireResultSummary[] | undefined
@@ -98,6 +102,36 @@ export default class QuestionaireResultsPage extends WebComponent {
     `
   }
 
+  private renderWritingSection (practiceType: 'paragraph' | 'essay') {
+    const attempts = this.writingAttempts.filter(attempt => attempt.practiceType === practiceType)
+    const label = practiceType === 'paragraph' ? 'Paragraphs' : 'Essays'
+    return html`
+      <section class="writing-results-section" aria-labelledby="${practiceType}-results-heading">
+        <div class="writing-results-heading">
+          <div>
+            <p class="kicker">${label}</p>
+            <h2 id="${practiceType}-results-heading">${label} and feedback</h2>
+          </div>
+          <span class="writing-results-count">${attempts.length} saved</span>
+        </div>
+        ${attempts.length ? html`
+          <div class="writing-results-list">
+            ${attempts.map(attempt => html`
+              <article class="writing-result-card">
+                <div class="writing-result-meta">
+                  <strong>${attempt.prompt}</strong>
+                  <time datetime=${attempt.createdAt}>${new Date(attempt.createdAt).toLocaleString()}</time>
+                </div>
+                <p class="writing-result-response">${attempt.response}</p>
+                <p class="writing-result-feedback">${attempt.feedback.overallFeedback}</p>
+              </article>
+            `)}
+          </div>
+        ` : html`<p class="notice">No saved ${practiceType} attempts yet.</p>`}
+      </section>
+    `
+  }
+
   render () {
     if (this.selected) {
       const { title, questionsToReview, unavailableResponses } = this.selected
@@ -156,6 +190,13 @@ export default class QuestionaireResultsPage extends WebComponent {
                         </ul>
                       </div>
                     ` : nothing}
+                    ${review.aiEvaluation?.feedback ? html`
+                      <div class="ai-feedback" role="note">
+                        <h4>AI evaluation</h4>
+                        <p>${review.aiEvaluation.feedback}</p>
+                        <span>Score: ${review.aiEvaluation.score} / ${review.aiEvaluation.maxScore}</span>
+                      </div>
+                    ` : nothing}
                     ${review.explanation ? html`<p class="explanation"><strong>Why this matters:</strong> ${review.explanation}</p>` : nothing}
                   </article>
                 </li>
@@ -209,6 +250,8 @@ export default class QuestionaireResultsPage extends WebComponent {
             ` : this.entries ? html`<p role="status">No saved quiz results yet.</p>` : nothing}
           </div>
         </div>
+        ${this.renderWritingSection('paragraph')}
+        ${this.renderWritingSection('essay')}
       </section>
     `
   }

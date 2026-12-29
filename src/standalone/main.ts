@@ -19,7 +19,6 @@ import {
 } from '../service/englishPracticePersistence'
 import type { EnglishPracticeAttempt, EnglishPracticeType } from '../service/englishPracticePersistence'
 import { createStudyModule, loadStudyModule, loadStudyModules, publishStudyModule, storeAssignedStudyModule, updateStudyModule, type StudyModuleEntry } from '../service/studyModulePersistence'
-import { completeStudyModuleStep, loadStudyModuleProgress } from '../service/studyModuleProgress'
 import { loadInboxSharedDocuments, loadStoredSharedDocuments, loadWorkspaceDocuments, storeSharedDocument } from '../service/workspaceDocuments'
 import { loadStudyLearningProgress, studyDeckMetrics } from '../service/studyLearningProgress'
 import { showPokemonLevelUp } from '../components/standalone/pokemon-level-up/PokemonLevelUpDialog'
@@ -30,6 +29,8 @@ import '../components/create/main-view/MainView'
 import '../components/take/main-view/MainView'
 import type QuestionaireHome from '../components/standalone/questionaire-home'
 import '../components/standalone/questionaire-home'
+import type { OpenStudyModuleStep } from '../components/standalone/questionaire-home/study-module/QuestionaireStudyModules'
+import StudyModuleReadingDialog from '../components/standalone/questionaire-home/study-module/StudyModuleReadingDialog'
 import '../components/standalone/live-quiz/LiveQuiz'
 import '../components/standalone/live-quiz/LiveStudyCards'
 import '../components/standalone/english-practice/EnglishPractice'
@@ -48,6 +49,7 @@ import {
   findQuestionnaireWorkspace,
   ensureQuestionnaireWorkspace,
   entriesFromSubjects,
+  isPublishedQuestionnaire,
   discoverSharedQuestionnaires,
   loadQuestionnaireMetrics,
   loadResource,
@@ -111,8 +113,23 @@ const store = solidStore as LiveStore
 let friendChatClient: FriendChatClient | undefined
 let friendChatDialog: FriendChatDialog | undefined
 let unsubscribeChatHome: (() => void) | undefined
-let activeStudyModuleStep: { moduleUri: string, stepId: string, completionRule: 'submitted' | 'opened' } | undefined
-let activeStudyModuleWorkspace = ''
+let activeStudyModuleStep: { resources: string[], complete: () => Promise<void> } | undefined
+
+function studyModuleResourceIdentity (uri: string): string {
+  const url = new URL(uri)
+  url.hash = ''
+  url.search = ''
+  url.pathname = url.pathname.replace(/\/index\.ttl\/?$/i, '/').replace(/\/+$/, '/')
+  return url.href
+}
+
+function sameStudyModuleResource (left: string, right: string): boolean {
+  try {
+    return left === right || studyModuleResourceIdentity(left) === studyModuleResourceIdentity(right)
+  } catch {
+    return left === right
+  }
+}
 
 function setChatFriends (friends: FriendSummary[]): void {
   friendChatClient?.setFriends(friends)
@@ -130,34 +147,22 @@ app.addEventListener('questionaire-take-review-visibility', (event) => {
   document.querySelector<HTMLElement>('#PageHeader')?.toggleAttribute('hidden', visible)
 })
 app.addEventListener('questionaire-standalone-home', () => {
-  if (!activeStudyModuleStep) {
-    returnToHome()
-    return
-  }
   activeStudyModuleStep = undefined
-  const me = authn.currentUser()
-  if (me) void renderLibrary(me).then(() => {
-    app.querySelector<QuestionaireHome>('questionaire-home')?.showStudyModules()
-  })
+  returnToHome()
 })
-const completeActiveStudyModuleStep = (resource?: string) => {
-  if (!activeStudyModuleStep || !resource || !activeStudyModuleWorkspace) return
-  void (async () => {
-    const me = authn.currentUser()
-    if (!me) return
-    const current = await loadStudyModuleProgress(store, me, activeStudyModuleWorkspace, activeStudyModuleStep.moduleUri)
-    const updated = await completeStudyModuleStep(store, me, current, activeStudyModuleStep.stepId)
-    const home = app.querySelector<QuestionaireHome>('questionaire-home')
-    if (home) home.studyModuleProgress = { ...home.studyModuleProgress, [updated.moduleUri]: updated }
-    activeStudyModuleStep = undefined
-  })().catch(error => message(error instanceof Error ? error.message : 'Unable to save Study Module progress.', 'error'))
+const completeActiveStudyModuleStep = async (event: Event) => {
+  const pending = activeStudyModuleStep
+  const { resource } = (event as CustomEvent<{ resource?: string }>).detail
+  if (!pending || !resource || !pending.resources.some(candidate => sameStudyModuleResource(candidate, resource))) return
+  try {
+    await pending.complete()
+    if (activeStudyModuleStep === pending) activeStudyModuleStep = undefined
+  } catch (error) {
+    message(error instanceof Error ? error.message : 'Unable to save Study Module progress.', 'error')
+  }
 }
-app.addEventListener('questionaire-take-submitted', event => {
-  completeActiveStudyModuleStep((event as CustomEvent<{ resource?: string }>).detail?.resource)
-})
-app.addEventListener('questionaire-english-practice-submitted', event => {
-  completeActiveStudyModuleStep((event as CustomEvent<{ resource?: string }>).detail?.resource)
-})
+app.addEventListener('questionaire-take-submitted', completeActiveStudyModuleStep)
+app.addEventListener('questionaire-english-practice-submitted', completeActiveStudyModuleStep)
 app.addEventListener('questionaire-standalone-area-select', event => {
   const area = (event as CustomEvent<'learning' | 'content'>).detail
   const applyArea = (): boolean => {
@@ -504,7 +509,13 @@ async function openStorageFileDialog (me: NamedNode): Promise<void> {
 }
 
 function returnToHome (): void {
-  if (app.restorePreviousView()) return
+  if (app.restorePreviousView()) {
+    if (app.currentViewKey === 'library') {
+      setPageHeaderHidden(true)
+      app.classList.add('app-home')
+    }
+    return
+  }
   const me = authn.currentUser()
   if (me) {
     void renderLibrary(me)
@@ -570,6 +581,100 @@ async function openSharedSubject (uri: string): Promise<void> {
   showQuestionnaireLoading()
   await loadResource(store, subject)
   showQuestionnaire(await publishedQuestionnaireForTake(store, subject), '', true)
+}
+
+async function openStudyModuleResource (me: NamedNode, detail: OpenStudyModuleStep): Promise<void> {
+  const { module, step, onComplete, isComplete } = detail
+  const { resource } = step
+  if (!isHttpUrl(resource.uri)) throw new Error('The resource must be an HTTP(S) URL.')
+  const trackCompletion = (activity: NamedNode, requiresSubmission = step.completionRule === 'submitted') => {
+    if (requiresSubmission) {
+      activeStudyModuleStep = {
+        resources: [activity.uri, resource.uri],
+        complete: () => onComplete(step)
+      }
+    } else {
+      onComplete(step).catch(error => {
+        message(error instanceof Error ? error.message : 'Unable to save Study Module progress.', 'error')
+      })
+    }
+  }
+  const stepIndex = module.steps.findIndex(candidate => candidate.id === step.id)
+  const nextStep = stepIndex >= 0 ? module.steps[stepIndex + 1] : undefined
+  const practice = parseEnglishPracticeResource(resource.uri)
+  if (practice) {
+    await renderEnglishPractice(me, practice.practiceType, practice.promptId, step.title, undefined, undefined, false, resource)
+    if (app.currentViewKey !== 'english-practice') throw new Error('Unable to open the writing activity.')
+    trackCompletion(resource)
+    return
+  }
+
+  const url = new URL(resource.uri)
+  const isFolder = url.pathname.endsWith('/') && !url.search && !url.hash
+  const rdfResource = isFolder ? sym(new URL('index.ttl', url).href)
+    : /\.ttl$/i.test(url.pathname) || !/\.[^/]+$/.test(url.pathname) ? resource : undefined
+  if (rdfResource) {
+    try {
+      await loadResource(store, rdfResource)
+    } catch (error) {
+      const failure = error as { status?: number, response?: { status?: number } }
+      if (!isFolder || (failure.response?.status ?? failure.status) !== 404) throw error
+    }
+    const document = rdfResource.doc()
+    const root = sym(`${document.uri}#this`)
+    for (const subject of rdfResource.equals(root) ? [root] : [rdfResource, root]) {
+      if (store.holds(subject, ns.rdf('type'), quizVocabulary('WritingPractice'), document)) {
+        const type = store.anyValue(subject, quizVocabulary('practiceType'), undefined, document)
+        if (type !== 'paragraph' && type !== 'essay') throw new Error('This writing practice has an invalid activity type.')
+        const prompt = store.anyValue(subject, quizVocabulary('prompt'), undefined, document) ?? ''
+        await renderEnglishPractice(me, type, type === 'paragraph' ? 'custom-paragraph' : 'custom',
+          prompt, new URL('.', document.uri).href, undefined, false, document)
+        if (app.currentViewKey !== 'english-practice') throw new Error('Unable to open the writing activity.')
+        trackCompletion(document)
+        return
+      }
+      if (isPublishedQuestionnaire(store, subject) ||
+        store.holds(subject, ns.rdf('type'), questionnaireClass, document)) {
+        const published = await publishedQuestionnaireForTake(store, subject)
+        showQuestionnaire(published)
+        trackCompletion(published, true)
+        return
+      }
+    }
+  }
+
+  if (!store.fetcher) throw new Error('No Solid fetcher is available.')
+  const dialog = showDialog<StudyModuleReadingDialog>(StudyModuleReadingDialog, {
+    props: {
+      heading: step.title,
+      source: resource.uri,
+      loading: true,
+      onOpenSource: () => { window.open(resource.uri, '_blank', 'noopener,noreferrer') },
+      markedRead: isComplete(step),
+      onMarkRead: step.completionRule === 'opened' ? () => onComplete(step) : undefined,
+      onNextTask: nextStep
+        ? () => openStudyModuleResource(me, { ...detail, step: nextStep })
+        : undefined
+    }
+  })
+  let reading: StudyModuleReadingDialog['reading']
+  let previewError = ''
+  try {
+    const response = await store.fetcher.webOperation('GET', resource.doc().uri, {
+      headers: { Accept: 'text/markdown, text/plain, */*;q=0.5' }
+    })
+    if (!response.ok) throw new Error(`Unable to preview this resource (HTTP ${response.status}).`)
+    const contentType = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase()
+    const markdown = contentType === 'text/markdown' || /\.(md|markdown)$/i.test(url.pathname)
+    if ((markdown || contentType === 'text/plain') && typeof response.responseText === 'string') {
+      reading = { text: response.responseText, markdown }
+    }
+  } catch (error) {
+    previewError = userFacingError(error, 'Unable to preview this resource.', 'Unable to preview this resource.')
+  }
+  dialog.reading = reading
+  dialog.previewError = previewError
+  dialog.loading = false
 }
 
 async function createQuestionnaire (
@@ -1453,7 +1558,6 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       }
       home.workspaceReady = Boolean(workspaceUrl)
       home.workspaceUrl = workspaceUrl
-      activeStudyModuleWorkspace = workspaceUrl
       await renderContainerPicker(me, workspaceUrl, format)
     })().catch((error: unknown) => {
       message(error instanceof Error ? error.message : 'Unable to browse your Pod.', 'error')
@@ -1612,22 +1716,19 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       [progress.moduleUri]: progress
     }
   })
+  home.addEventListener('questionaire-home-open-study-module-step', (event) => {
+    const detail = (event as CustomEvent<OpenStudyModuleStep>).detail
+    void openStudyModuleResource(me, detail).catch(error => {
+      home.status = userFacingError(error, 'Unable to open the Study Module step.', 'Unable to open the Study Module step.')
+      home.statusKind = 'error'
+    })
+  })
   home.addEventListener('questionaire-home-open', (event) => {
-    const detail = (event as CustomEvent<NamedNode | {
-      resource?: NamedNode, label?: string, studyModule?: NamedNode,
-      stepId?: string, completionRule?: 'submitted' | 'opened'
-    }>).detail
+    const detail = (event as CustomEvent<NamedNode | { resource?: NamedNode, label?: string }>).detail
     const subject: NamedNode | undefined = detail && 'resource' in detail
       ? detail.resource
       : detail as NamedNode | undefined
     if (subject?.uri) {
-      if (detail && 'studyModule' in detail && detail.studyModule && detail.stepId && detail.completionRule) {
-        activeStudyModuleStep = {
-          moduleUri: detail.studyModule.uri,
-          stepId: detail.stepId,
-          completionRule: detail.completionRule
-        }
-      }
       const englishPractice = parseEnglishPracticeResource(subject.uri)
       if (englishPractice) {
         const promptText = detail && 'resource' in detail ? detail.label ?? '' : ''
@@ -1855,7 +1956,6 @@ async function renderLibrary (me: NamedNode): Promise<void> {
     }
     home.workspaceReady = Boolean(workspaceUrl)
     home.workspaceUrl = workspaceUrl
-    activeStudyModuleWorkspace = workspaceUrl
   } catch (error) {
     if (!workspaceUrl) {
       home.workspaceReady = false

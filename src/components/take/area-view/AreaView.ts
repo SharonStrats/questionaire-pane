@@ -201,6 +201,7 @@ export default class QuestionairePaneTakeQuestionAreaView extends WebComponent {
         questionnaireTitle: readQuestionValue(store, subject, 'title') || 'Quiz',
         answers: this.answersByQuestionUri,
         questionUris: this.questions.map((question) => question.question.uri),
+        answerEvaluations: this.answerEvaluations,
         drawingQuestionUris: this.questions
           .filter((question) => question.typeUri === questionairePredicates.question.questionType.diagramDrawing.value)
           .map((question) => question.question.uri),

@@ -11,8 +11,13 @@ export interface StudyModuleProgress {
   completedSteps: string[]
 }
 
-function progressDocument (workspaceUrl: string, moduleUri: string): NamedNode {
-  const key = encodeURIComponent(moduleUri).replace(/%/g, '_')
+async function progressDocument (workspaceUrl: string, moduleUri: string): Promise<NamedNode> {
+  let key = encodeURIComponent(moduleUri).replace(/%/g, '_')
+  // Keep existing progress URLs when they fit. Hash longer module URLs to get a stable filename within the Pod's limit.
+  if (`${key}.ttl`.length > 255) {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(moduleUri))
+    key = `sha256-${Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')}`
+  }
   return sym(`${ensureTrailingSlash(workspaceUrl)}study-module-progress/${key}.ttl`)
 }
 
@@ -20,7 +25,7 @@ export async function loadStudyModuleProgress (
   store: LiveStore, user: NamedNode, workspaceUrl: string, moduleUri: string
 ): Promise<StudyModuleProgress> {
   if (!store.fetcher) throw new Error('Missing fetcher on Study Module progress store.')
-  const document = progressDocument(workspaceUrl, moduleUri)
+  const document = await progressDocument(workspaceUrl, moduleUri)
   let response
   try {
     response = await store.fetcher.webOperation('GET', document.uri, {
@@ -33,6 +38,7 @@ export async function loadStudyModuleProgress (
     throw new Error(`Unable to load Study Module progress: ${error instanceof Error ? error.message : String(error)}`)
   }
   if (response.status === 404) return { moduleUri, progressDocument: document, completedSteps: [] }
+  if (!response.ok) throw new Error(`Unable to load Study Module progress: HTTP ${response.status}`)
   if (response.responseText === undefined) throw new Error('The Pod did not return Study Module progress text.')
   const data = graph()
   parse(response.responseText, data, document.uri, 'text/turtle')

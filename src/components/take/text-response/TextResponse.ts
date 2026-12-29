@@ -279,7 +279,8 @@ export default class QuestionairePaneTakeQuestionTextResponse extends WebCompone
     if (readQuestionAllowsAnyAnswer(store, this.question)) return
 
     const expectedAnswers = readQuestionValues(store, this.question, 'answer')
-    if (expectedAnswers.length === 0) {
+    const gradingCriteria = readQuestionGradingCriteria(store, this.question)
+    if (expectedAnswers.length === 0 && gradingCriteria.length === 0) {
       return
     }
 
@@ -288,7 +289,7 @@ export default class QuestionairePaneTakeQuestionTextResponse extends WebCompone
       const evaluation = await service.evaluateShortAnswer(this.draftAnswer, expectedAnswers, {
         question: this.getTitle(),
         passage: this.getLearningPassage(),
-        gradingCriteria: readQuestionGradingCriteria(store, this.question)
+        gradingCriteria
       })
       this.dispatchEvent(new CustomEvent('questionaire-answer-evaluated', {
         bubbles: true,

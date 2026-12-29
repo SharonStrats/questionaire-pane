@@ -5,6 +5,7 @@ import type { QuestionaireAcl } from '../context'
 import { createContainerIfMissing, createDocumentIfMissing, ensureTrailingSlash } from './types'
 import { updatePokemonProgress, type PokemonProgress } from './pokemonProgress'
 import { recordWorkspaceCatalogChange } from './workspaceCatalog'
+import type { ShortAnswerEvaluation } from './quizAiService'
 
 const HTTP_SCHEMES = new Set(['http:', 'https:'])
 const dct = Namespace('http://purl.org/dc/terms/')
@@ -20,6 +21,7 @@ export interface ShareQuestionnaireResultsOptions {
   answers: Record<string, string | string[] | null>
   questionUris: string[]
   drawingQuestionUris?: string[]
+  answerEvaluations?: Record<string, ShortAnswerEvaluation>
   user?: NamedNode | null
   storage?: NamedNode | null
   shareWithCreator?: boolean
@@ -81,6 +83,15 @@ function resultDocuments (container: NamedNode, user: NamedNode, questionnaire: 
     store.add(response, quiz('selectedAnswer'), selectedAnswer, response.doc())
     store.add(selectedAnswer, rdf('type'), schema('Answer'), response.doc())
     const answer = options.answers[questionUri] ?? null
+    const evaluation = options.answerEvaluations?.[questionUri]
+    if (evaluation) {
+      store.add(response, quiz('aiScore'), literal(String(evaluation.score)), response.doc())
+      store.add(response, quiz('aiMaxScore'), literal(String(evaluation.maxScore)), response.doc())
+      store.add(response, quiz('aiConfidence'), literal(String(evaluation.confidence)), response.doc())
+      store.add(response, quiz('aiFeedback'), literal(evaluation.feedback), response.doc())
+      store.add(response, quiz('aiMethod'), literal(evaluation.method), response.doc())
+      store.add(response, quiz('aiNeedsReview'), literal(String(evaluation.needsReview)), response.doc())
+    }
     if (options.drawingQuestionUris?.includes(questionUri)) {
       if (typeof answer === 'string' && answer.trim()) {
         store.add(response, quiz('drawingData'), literal(answer), response.doc())

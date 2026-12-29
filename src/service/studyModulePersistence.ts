@@ -279,7 +279,9 @@ export async function loadStudyModule (
     folderUrl: new URL('.', document.uri).href,
     title: store.anyValue(subject, dct('title'), undefined, document) ?? 'Untitled Study Module',
     description: store.anyValue(subject, dct('description'), undefined, document) ?? '',
-    status: store.anyValue(subject, quiz('status'), undefined, document) ?? 'Draft',
+    status: publishedResource?.termType === 'NamedNode'
+      ? 'Published'
+      : store.anyValue(subject, quiz('status'), undefined, document) ?? 'Draft',
     requireOrder: store.anyValue(subject, quiz('requireOrder'), undefined, document) !== 'false',
     source: source?.termType === 'NamedNode' ? sym(source.value) : undefined,
     publishedResource: publishedResource?.termType === 'NamedNode' ? sym(publishedResource.value) : undefined,
@@ -335,7 +337,7 @@ export async function publishStudyModule (
   if (!draftResponse.ok) throw new Error(`Published the Study Module, but could not update its draft link: HTTP ${draftResponse.status}`)
   store.removeDocument(existing.resource)
   for (const statement of draft.statements) store.add(statement.subject, statement.predicate, statement.object, existing.resource)
-  return { ...existing, publishedResource: resource }
+  return { ...existing, status: 'Published', publishedResource: resource }
 }
 
 export async function loadStudyModules (

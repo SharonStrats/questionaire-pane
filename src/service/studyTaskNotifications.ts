@@ -39,9 +39,8 @@ async function grantAssignmentResources (
     all.findIndex(candidate => candidate.doc().uri === resource.doc().uri) === index
   )
   for (const resource of uniqueResources) {
-    const containerUri = resource.doc().uri.replace(/[^/]+$/, '')
-    const plan = containerUri !== resource.doc().uri
-      ? await aclLogic.planGrantContainerAndContents(containerUri, { type: 'agent', iri: recipient.uri }, readOnly)
+    const plan = resource.uri.endsWith('/')
+      ? await aclLogic.planGrantContainerAndContents(resource.uri, { type: 'agent', iri: recipient.uri }, readOnly)
       : await aclLogic.planGrant(resource.doc(), { type: 'agent', iri: recipient.uri }, readOnly)
     await aclLogic.applyPlan(plan)
   }

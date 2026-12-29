@@ -4,6 +4,7 @@ import { questionairePredicates } from './predicates'
 import { readQuestionCorrectAnswers, readQuestionTypeUri, readQuestionValue } from './questionAccessors'
 import { evaluateQuestionAnswer } from './questionScoring'
 import { ensureTrailingSlash } from './types'
+import type { ShortAnswerEvaluation } from './quizAiService'
 
 const dct = Namespace('http://purl.org/dc/terms/')
 const ldp = Namespace('http://www.w3.org/ns/ldp#')
@@ -33,6 +34,7 @@ interface SavedQuestionReview {
   answerReview: AnswerReviewItem[]
   explanation: string
   drawing?: string
+  aiEvaluation?: ShortAnswerEvaluation
 }
 
 export interface AnswerReviewItem {
@@ -255,7 +257,8 @@ async function loadSavedQuestionReview (store: LiveStore, response: NamedNode): 
     const isMultipart = [types.selection, types.ordering, types.match, types.fillInBlank].some(type => type.value === typeUri)
     const answer = text === 'No answer' ? null : isMultipart ? text?.split(' → ') ?? null : text ?? null
     const score = evaluateQuestionAnswer(store, question, drawing || answer)
-    if (score.correct) return null
+    const aiEvaluation = readSavedEvaluation(store, response, document)
+    if (score.correct && !aiEvaluation?.feedback) return null
 
     return {
       title,
@@ -268,10 +271,37 @@ async function loadSavedQuestionReview (store: LiveStore, response: NamedNode): 
         readQuestionCorrectAnswers(store, question, typeUri)
       ),
       explanation: readQuestionValue(store, question, 'explanation').trim(),
-      drawing: drawing?.startsWith('data:image/png;base64,') ? drawing : undefined
+      drawing: drawing?.startsWith('data:image/png;base64,') ? drawing : undefined,
+      ...(aiEvaluation ? { aiEvaluation } : {})
     }
   } catch (error) {
     if (isUnavailableError(error)) return undefined
     throw error
+  }
+
+  function readSavedEvaluation (
+    store: LiveStore,
+    response: NamedNode,
+    document: NamedNode
+  ): ShortAnswerEvaluation | undefined {
+    const feedback = store.anyValue(response, quiz('aiFeedback'), undefined, document)
+    const method = store.anyValue(response, quiz('aiMethod'), undefined, document)
+    const score = numberValue(store, response, quiz('aiScore'), document)
+    const maxScore = numberValue(store, response, quiz('aiMaxScore'), document)
+    const confidence = numberValue(store, response, quiz('aiConfidence'), document)
+    const needsReview = store.anyValue(response, quiz('aiNeedsReview'), undefined, document)
+    if (feedback === undefined || method === undefined || score === undefined || maxScore === undefined || confidence === undefined) {
+      return undefined
+    }
+    if (method !== 'exact' && method !== 'semantic' && method !== 'sidecar') return undefined
+    return {
+      correct: score >= maxScore && needsReview !== 'true',
+      score,
+      maxScore,
+      feedback,
+      confidence,
+      needsReview: needsReview === 'true',
+      method
+    }
   }
 }

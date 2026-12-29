@@ -45,6 +45,12 @@ describe('loadQuestionnaireResults', () => {
     const answer = sym(`${response.doc().uri}#answer`)
     store.add(response, quiz('selectedAnswer'), answer, response.doc())
     store.add(answer, schema('text'), literal('Their saved answer'), response.doc())
+    store.add(response, quiz('aiScore'), literal('1'), response.doc())
+    store.add(response, quiz('aiMaxScore'), literal('2'), response.doc())
+    store.add(response, quiz('aiConfidence'), literal('0.88'), response.doc())
+    store.add(response, quiz('aiFeedback'), literal('Add evidence from the passage.'), response.doc())
+    store.add(response, quiz('aiMethod'), literal('sidecar'), response.doc())
+    store.add(response, quiz('aiNeedsReview'), literal('true'), response.doc())
     const correctAnswer = sym(`${correctQuestion.doc().uri}#answer`)
     store.add(correctResponse, quiz('questionRef'), correctQuestion, correctResponse.doc())
     store.add(correctResponse, quiz('selectedAnswer'), correctAnswer, correctResponse.doc())
@@ -81,7 +87,13 @@ describe('loadQuestionnaireResults', () => {
       questionsToReview: [{
         title: 'Review this question',
         answers: ['Their saved answer'],
-        correctAnswers: ['Correct']
+        correctAnswers: ['Correct'],
+        aiEvaluation: {
+          score: 1,
+          maxScore: 2,
+          feedback: 'Add evidence from the passage.',
+          method: 'sidecar'
+        }
       }]
     })
     expect(new Set(load.mock.calls.map(([document]) => document.toString()))).toEqual(new Set([

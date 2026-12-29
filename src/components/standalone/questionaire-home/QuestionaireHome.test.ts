@@ -5,6 +5,8 @@ import { resolve } from 'node:path'
 import { Fetcher, graph, sym, UpdateManager } from 'rdflib'
 import QuestionaireHome from './QuestionaireHome'
 import QuestionaireResultsPage from './QuestionaireResultsPage'
+import QuestionaireStudyModules, { type OpenStudyModuleStep } from './study-module/QuestionaireStudyModules'
+import StudyModuleReadingDialog from './study-module/StudyModuleReadingDialog'
 
 const styleText = readFileSync(resolve(process.cwd(), 'src/components/standalone/questionaire-home/QuestionaireHome.styles.css'), 'utf8')
 
@@ -52,6 +54,96 @@ async function renderedInbox (element: QuestionaireHome): Promise<LitTestElement
   ))
   return inbox
 }
+
+it('opens the exact reading resource through the learner-step event, not the questionnaire editor event', async () => {
+  const modules = new QuestionaireStudyModules()
+  const resource = sym('https://pod.example/notes/Animal%20Farm.md')
+  modules.modules = [{
+    resource: sym('https://pod.example/modules/animal-farm/index.ttl'),
+    folderUrl: 'https://pod.example/modules/animal-farm/',
+    title: 'Animal Farm',
+    description: '',
+    status: 'Published',
+    requireOrder: true,
+    steps: [{ resource, id: 'reading', title: 'Read the notes', position: 1, completionRule: 'opened' }]
+  }]
+  document.body.append(modules)
+  await modules.updateComplete
+  const open = vi.fn<(event: Event) => void>()
+  const edit = vi.fn()
+  document.body.addEventListener('questionaire-home-open-study-module-step', open, { once: true })
+  modules.addEventListener('questionaire-home-open', edit)
+  modules.shadowRoot!.querySelector<HTMLButtonElement>('.questionaire-study-module-card-actions button:last-child')!.click()
+  await modules.updateComplete
+  const next = modules.shadowRoot!.querySelector<HTMLButtonElement>('.questionaire-study-module-step-action')!
+  expect(next.textContent).toContain('Up next')
+  next.click()
+  const event = open.mock.calls[0]?.[0] as CustomEvent<OpenStudyModuleStep> | undefined
+  expect(event?.detail.step.resource.uri).toBe(resource.uri)
+  expect(edit).not.toHaveBeenCalled()
+})
+
+it('shows Retake for completed quizzes and locks every later incomplete step', async () => {
+  const modules = new QuestionaireStudyModules()
+  const quiz = sym('https://pod.example/questionnaires/quiz-1.ttl')
+  const reading = sym('https://pod.example/notes/reading.md')
+  const laterQuiz = sym('https://pod.example/questionnaires/quiz-2.ttl')
+  modules.entries = [
+    { subject: quiz, title: 'Completed quiz', description: '', kind: 'quiz', questionCount: 2, indexes: { public: false, private: false } },
+    { subject: laterQuiz, title: 'Later quiz', description: '', kind: 'quiz', questionCount: 2, indexes: { public: false, private: false } }
+  ]
+  modules.documents = [{ resource: reading, title: 'Next reading', folder: 'https://pod.example/notes/', mediaType: 'text/markdown' }]
+  const moduleResource = sym('https://pod.example/modules/ordered/index.ttl')
+  modules.modules = [{
+    resource: moduleResource,
+    folderUrl: 'https://pod.example/modules/ordered/',
+    title: 'Ordered module',
+    description: '',
+    status: 'Published',
+    requireOrder: true,
+    steps: [
+      { resource: quiz, id: 'quiz-1', title: 'Completed quiz', position: 1, completionRule: 'submitted' },
+      { resource: reading, id: 'reading', title: 'Next reading', position: 2, completionRule: 'opened' },
+      { resource: laterQuiz, id: 'quiz-2', title: 'Later quiz', position: 3, completionRule: 'submitted' }
+    ]
+  }]
+  modules.progress = { [moduleResource.uri]: {
+    moduleUri: moduleResource.uri,
+    progressDocument: sym('https://pod.example/progress.ttl'),
+    completedSteps: ['quiz-1']
+  } }
+  document.body.append(modules)
+  await modules.updateComplete
+  modules.shadowRoot!.querySelector<HTMLButtonElement>('.questionaire-study-module-card-actions button:last-child')!.click()
+  await modules.updateComplete
+
+  const actions = Array.from(modules.shadowRoot!.querySelectorAll<HTMLElement>('.questionaire-study-module-step-action'))
+  expect(actions[0].textContent).toContain('Retake')
+  expect(actions[1].textContent).toContain('Up next')
+  expect(modules.shadowRoot!.querySelectorAll('.questionaire-study-module-step-status--locked')).toHaveLength(1)
+  expect(modules.shadowRoot!.querySelector('.questionaire-study-module-step-status--locked')?.textContent).toContain('Locked')
+})
+
+it('keeps Next task disabled after a failed save and allows navigation after retrying', async () => {
+  const dialog = new StudyModuleReadingDialog()
+  dialog.onMarkRead = vi.fn<() => Promise<void>>()
+    .mockRejectedValueOnce(new Error('The Pod refused the save.'))
+    .mockResolvedValueOnce(undefined)
+  dialog.onNextTask = vi.fn<() => Promise<void>>().mockRejectedValue(new Error('The quiz is unavailable.'))
+  document.body.append(dialog)
+  await dialog.updateComplete
+  const [, mark, next] = Array.from(dialog.shadowRoot!.querySelectorAll<HTMLElement>('solid-ui-dialog-footer solid-ui-button'))
+
+  mark.click()
+  await vi.waitFor(() => expect(dialog.shadowRoot!.querySelector('[role=alert]')?.textContent).toBe('The Pod refused the save.'))
+  expect(next.hasAttribute('disabled')).toBe(true)
+  mark.click()
+  await vi.waitFor(() => expect(next.hasAttribute('disabled')).toBe(false))
+  next.click()
+  await vi.waitFor(() => expect(dialog.shadowRoot!.querySelector('[role=alert]')?.textContent).toBe('The quiz is unavailable.'))
+  expect(dialog.isConnected).toBe(true)
+  expect(next.hasAttribute('disabled')).toBe(false)
+})
 
 describe('questionnaire results loading', () => {
   it('shows a spinner and status until the saved attempt list is ready', async () => {

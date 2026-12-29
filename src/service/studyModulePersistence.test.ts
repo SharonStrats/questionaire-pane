@@ -69,6 +69,7 @@ describe('Study Module discovery', () => {
     const published = await publishStudyModule(store, user, module)
 
     expect(published.publishedResource?.uri).toMatch(/\/published\/v\d+\/index\.ttl$/)
+    expect(published.status).toBe('Published')
     expect(webOperation).toHaveBeenCalledWith(
       'PUT',
       published.publishedResource?.uri,
