@@ -401,9 +401,9 @@ export default class QuestionaireStudyModules extends WebComponent {
         ${this.showHero ? html`<h2>Module library</h2>` : nothing}
         <div class="questionaire-study-module-list">
           ${this.loading ? html`
-            <p class="questionaire-study-module-loading" role="status">
-              <solid-ui-spinner></solid-ui-spinner>
-              Loading your Study Modules…
+            <p role="status" class="questionaire-home-status questionaire-home-loading">
+              <solid-ui-spinner label="Preparing your Questionnaires workspace"></solid-ui-spinner>
+              <span>Preparing your Questionnaires workspace…</span>
             </p>
           ` : this.modules.length ? this.modules.map(module => this.renderCard(module)) : html`
             <p>${this.creator ? 'Create your first Study Module.' : 'Assigned Study Modules will appear here.'}</p>

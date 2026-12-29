@@ -1829,6 +1829,19 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       home.writingPracticeEntries = entries
       home.writingPracticeAttempts = attempts
       home.studyModules = modules
+      for (const module of modules) {
+        const alreadyCatalogued = workspaceCatalog?.lists?.studyModules?.some(entry =>
+          entry.resource.uri === module.resource.uri
+        )
+        if (alreadyCatalogued) continue
+        const catalogError = await recordWorkspaceCatalogChange(store, me, {
+          studyModule: { resource: module.resource, title: module.title }
+        }, workspaceUrl)
+        if (catalogError) {
+          home.status = catalogError
+          home.statusKind = 'error'
+        }
+      }
       const knownResources = new Set(catalogEntries.map(entry => entry.resource.uri))
       const missingCatalogEntries = entries.filter(entry => !knownResources.has(entry.resource.uri))
       for (const entry of missingCatalogEntries) {
