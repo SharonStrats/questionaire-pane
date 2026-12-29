@@ -222,9 +222,11 @@ describe('questionnaire Pod crawling', () => {
     const store = graph() as any
     const workspace = sym('https://pod.example/Questionnaires/')
     const nestedFolder = sym('https://pod.example/Questionnaires/Personal/')
+    const nestedIndex = sym('https://pod.example/Questionnaires/Personal/index.ttl')
     const questionnaire = sym('https://pod.example/Questionnaires/Personal/index.ttl#this')
 
     store.add(st(workspace, ldp('contains'), nestedFolder, workspace.doc()))
+    store.add(st(nestedFolder, ldp('contains'), nestedIndex, nestedFolder.doc()))
     store.add(st(questionnaire, rdf('type'), disco('Questionnaire'), questionnaire.doc()))
     store.fetcher = { load: vi.fn().mockResolvedValue(undefined) }
 
@@ -344,9 +346,12 @@ describe('questionnaire Pod crawling', () => {
     const rootQuestionnaire = sym('https://pod.example/Questionnaires/index.ttl#this')
     const nestedFolder = sym('https://pod.example/Questionnaires/Personal/')
     const nestedQuestionnaire = sym('https://pod.example/Questionnaires/Personal/index.ttl#this')
+    const themesFolder = sym('https://pod.example/Questionnaires/Themes/')
 
     store.add(st(workspace, ldp('contains'), nestedFolder, workspace.doc()))
+    store.add(st(workspace, ldp('contains'), themesFolder, workspace.doc()))
     store.add(st(workspace, ldp('contains'), sym('https://pod.example/Questionnaires/index.ttl'), workspace.doc()))
+    store.add(st(nestedFolder, ldp('contains'), sym('https://pod.example/Questionnaires/Personal/index.ttl'), nestedFolder.doc()))
     store.add(st(rootQuestionnaire, rdf('type'), disco('Questionnaire'), rootQuestionnaire.doc()))
     store.add(st(nestedQuestionnaire, rdf('type'), disco('Questionnaire'), nestedQuestionnaire.doc()))
     const internalFolders = ['draft/', 'images/', 'published/'].map(path => sym(workspace.uri + path))
@@ -360,6 +365,7 @@ describe('questionnaire Pod crawling', () => {
     for (const folder of internalFolders) {
       expect(store.fetcher.load).not.toHaveBeenCalledWith(folder)
     }
+    expect(store.fetcher.load).not.toHaveBeenCalledWith(sym(`${themesFolder.uri}index.ttl#this`))
   })
 
   describe('saved questionnaire registry', () => {

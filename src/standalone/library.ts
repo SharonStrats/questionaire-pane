@@ -929,14 +929,11 @@ export async function questionnairesInWorkspace (store: LiveStore, workspaceUrl:
   const container = sym(trailingSlash(workspaceUrl))
   await load(store, container)
   const children = namedNodes(store.each(container, ldp('contains')))
+  const indexCandidates = children
+    .filter(term => /\/index\.ttl$/.test(term.uri))
+    .map(index => sym(`${index.uri}#this`))
   const candidates = [
-    sym(`${container.uri}index.ttl#this`),
-    ...children
-      .filter(term => term.uri.endsWith('/'))
-      .map(folder => sym(`${folder.uri}index.ttl#this`)),
-    ...children
-      .filter(term => /\/index\.ttl$/.test(term.uri))
-      .map(index => sym(`${index.uri}#this`))
+    ...indexCandidates
   ]
   const candidatesByUri = new Map(candidates.map(candidate => [candidate.uri, candidate]))
   const questionnaires: NamedNode[] = []
@@ -959,7 +956,10 @@ export async function questionnairesInWorkspace (store: LiveStore, workspaceUrl:
       const nestedChildren = namedNodes(store.each(nestedContainer, ldp('contains')))
         .filter(term => term.uri.endsWith('/'))
         .map(term => term.uri)
-      const subject = sym(`${nestedContainer.uri}index.ttl#this`)
+      const index = namedNodes(store.each(nestedContainer, ldp('contains')))
+        .find(term => term.uri === `${nestedContainer.uri}index.ttl`)
+      const subject = index ? sym(`${index.uri}#this`) : undefined
+      if (!subject) return { children: nestedChildren }
       try {
         await load(store, subject)
         const isQuestionnaire = store.holds(subject, rdf('type'), questionnaireClass, subject.doc())
