@@ -4,13 +4,16 @@ import { customElement, WebComponent } from 'solid-ui'
 import type { QuestionnaireEntry } from '../../../../standalone/library'
 import type { StudyModuleEntry } from '../../../../service/studyModulePersistence'
 import type { WritingPracticeEntry } from '../../../../service/englishPracticePersistence'
+import type { WorkspaceDocument } from '../../../../service/workspaceDocuments'
+import { isHttpUrl } from '../../../../standalone/url'
 
 import '~icons/lucide/layers-3'
 import '~icons/lucide/plus'
 import '~icons/lucide/arrow-right'
-import '~icons/lucide/chevron-down'
 import '~icons/lucide/calendar-plus'
 import '~icons/lucide/printer'
+import 'solid-ui/components/combobox'
+import 'solid-ui/components/combobox-option'
 
 interface ResourceOption {
   uri: string
@@ -29,6 +32,9 @@ export default class QuestionaireStudyModules extends WebComponent {
   @property({ attribute: false })
   accessor writingEntries: WritingPracticeEntry[] = []
 
+  @property({ attribute: false })
+  accessor documents: WorkspaceDocument[] = []
+
   @property({ type: Boolean })
   accessor creator = false
 
@@ -42,7 +48,11 @@ export default class QuestionaireStudyModules extends WebComponent {
     this.creating = true
     this.selectedResources = []
     this.pendingResource = undefined
+    this.resourceInput = ''
   }
+
+  @state()
+  private accessor resourceInput = ''
 
   @state()
   private accessor pendingResource: ResourceOption | undefined
@@ -64,8 +74,28 @@ export default class QuestionaireStudyModules extends WebComponent {
         uri: entry.resource.uri,
         title: entry.title,
         kind: `${entry.practiceType} practice`
+      })),
+      ...this.documents.map(document => ({
+        uri: document.resource.uri,
+        title: document.title,
+        kind: 'document'
       }))
     ]
+  }
+
+  private setPendingResource (resource: ResourceOption | undefined): void {
+    this.pendingResource = resource
+  }
+
+  private handleResourceInput (event: Event): void {
+    const value = (event.currentTarget as HTMLElement & { value?: string }).value?.trim() ?? ''
+    this.resourceInput = value
+    if (!isHttpUrl(value)) {
+      this.pendingResource = undefined
+      return
+    }
+    const knownResource = this.resources.find(resource => resource.uri === value)
+    this.pendingResource = knownResource ?? { uri: value, title: value, kind: 'document' }
   }
 
   private addStep (): void {
@@ -73,6 +103,7 @@ export default class QuestionaireStudyModules extends WebComponent {
     if (!resource || this.selectedResources.some(item => item.uri === resource.uri)) return
     this.selectedResources = [...this.selectedResources, resource]
     this.pendingResource = undefined
+    this.resourceInput = ''
   }
 
   private removeStep (uri: string): void {
@@ -102,10 +133,6 @@ export default class QuestionaireStudyModules extends WebComponent {
     const availableResources = this.resources.filter(resource =>
       !this.selectedResources.some(selected => selected.uri === resource.uri)
     )
-    const resourceLabel = this.pendingResource
-      ? `${this.pendingResource.title} · ${this.pendingResource.kind}`
-      : 'Choose a resource…'
-
     return html`
       <section class="questionaire-study-module-builder">
         <header class="questionaire-study-module-builder-header">
@@ -144,24 +171,32 @@ export default class QuestionaireStudyModules extends WebComponent {
           <div class="questionaire-study-module-steps-heading">
             <div>
               <h2>Learning steps <span>${this.selectedResources.length}</span></h2>
-              <p>Select from the demo resource library. Each step links to its source.</p>
+              <p>Select a resource or add a document URL. Each step links to its source.</p>
             </div>
           </div>
-          <span class="questionaire-study-module-resource-label">Existing resource</span>
+          <span class="questionaire-study-module-resource-label">Resource or URL</span>
           <div class="questionaire-study-module-resource-row">
-            <solid-ui-menu placement="bottom-start">
-              <button type="button" slot="trigger" aria-label=${`Existing resource: ${resourceLabel}`}
-                ?disabled=${!availableResources.length}>
-                <span>${resourceLabel}</span>
-                <icon-lucide-chevron-down aria-hidden="true"></icon-lucide-chevron-down>
-              </button>
+            <solid-ui-combobox
+              aria-label="Resource or URL"
+              placeholder="Choose a resource or enter a URL"
+              .value=${this.resourceInput}
+              @input=${this.handleResourceInput}
+              @change=${(event: CustomEvent<{ option: { value: string } }>) => {
+                const resource = availableResources.find(item => item.uri === event.detail.option.value)
+                const selected = resource ?? {
+                  uri: event.detail.option.value,
+                  title: event.detail.option.value,
+                  kind: 'document'
+                }
+                this.setPendingResource(selected)
+                this.resourceInput = selected.uri
+              }}>
               ${availableResources.map(resource => html`
-                <solid-ui-menu-item ?selected=${this.pendingResource?.uri === resource.uri}
-                  @solid-ui-select=${() => { this.pendingResource = resource }}>
+                <solid-ui-combobox-option .value=${resource.uri}>
                   ${resource.title} · ${resource.kind}
-                </solid-ui-menu-item>
+                </solid-ui-combobox-option>
               `)}
-            </solid-ui-menu>
+            </solid-ui-combobox>
             <button type="button" class="questionaire-home-button" ?disabled=${!this.pendingResource} @click=${this.addStep}>
               <icon-lucide-plus aria-hidden="true"></icon-lucide-plus> Add step
             </button>

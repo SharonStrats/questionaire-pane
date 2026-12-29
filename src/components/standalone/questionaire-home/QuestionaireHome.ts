@@ -451,6 +451,7 @@ export default class QuestionaireHome extends WebComponent {
                 .modules=${this.studyModules}
                 .entries=${this.filteredEntries}
                 .writingEntries=${this.writingPracticeEntries}
+                .documents=${this.documents}
                 .creator=${this.area === 'content'}
               ></questionaire-study-modules>
             ` : showingMyQuizzes ? html`
