@@ -1,6 +1,6 @@
 import { graph, literal, Namespace, serialize, sym, type LiveStore, type NamedNode } from 'rdflib'
 import { createNotificationId, isInboxNotificationRead } from './inboxNotifications'
-import { createAclLogic, type AccessMode } from 'solid-logic'
+import { solidLogicSingleton, type AccessMode } from 'solid-logic'
 
 const quiz = Namespace('https://sharonstrats.github.io/solidnext-vocab/vocab/quiz#')
 const dct = Namespace('http://purl.org/dc/terms/')
@@ -34,7 +34,7 @@ async function grantAssignmentResources (
   recipient: NamedNode,
   resources: NamedNode[]
 ): Promise<void> {
-  const aclLogic = createAclLogic(store)
+  const aclLogic = solidLogicSingleton.acl
   const uniqueResources = resources.filter((resource, index, all) =>
     all.findIndex(candidate => candidate.doc().uri === resource.doc().uri) === index
   )
