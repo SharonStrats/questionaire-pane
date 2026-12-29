@@ -28,7 +28,7 @@ h1, h2, p {
 
 .catalog-header h1 {
   margin-top: 6px;
-  font-size: 2rem;
+  font-size: 1.5rem;
 }
 
 .catalog-header p {
@@ -102,7 +102,7 @@ h1, h2, p {
 }
 
 .entry-details h2 {
-  font-size: 1.125rem;
+  font-size: 1rem;
 }
 
 .entry-details a {
@@ -126,21 +126,18 @@ h1, h2, p {
   height: 16px;
 }
 
-.edit-panel {
+.entry-edit {
   display: grid;
   gap: 16px;
-  padding: 20px;
-  border: 1px solid var(--solid-ui-color-gray-200, #eaecf0);
-  border-radius: 12px;
 }
 
-.edit-panel label {
+.entry-edit label {
   display: grid;
   gap: 6px;
   font-weight: 600;
 }
 
-.edit-panel input {
+.entry-edit input {
   box-sizing: border-box;
   width: 100%;
   padding: 10px 12px;

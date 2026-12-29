@@ -163,19 +163,43 @@ export default class QuestionaireCatalogManager extends WebComponent {
                     : html`<icon-lucide-alert-triangle aria-hidden="true"></icon-lucide-alert-triangle>`}
                 </div>
                 <div class="entry-details">
-                  <h2><a href=${entry.resource.uri.split('#', 1)[0]!} target="_blank" rel="noreferrer">${entry.title}</a></h2>
+                  ${this.editingUri === entry.resource.uri
+                    ? html`
+                      <div class="entry-edit">
+                        <label>
+                          Resource URL
+                          <input aria-label="Resource URL" .value=${this.editPath}
+                            @input=${(event: Event) => { this.editPath = (event.target as HTMLInputElement).value }}>
+                        </label>
+                        <label>
+                          Title
+                          <input aria-label="Catalog title" .value=${this.editTitle}
+                            @input=${(event: Event) => { this.editTitle = (event.target as HTMLInputElement).value }}>
+                        </label>
+                      </div>
+                    `
+                    : html`<h2><a href=${entry.resource.uri.split('#', 1)[0]!} target="_blank" rel="noreferrer">${entry.title}</a></h2>`}
                   <span class="collection">${this.collectionLabel(entry.collection)}</span>
                   ${entry.exists ? nothing : html`<p class="missing">This resource could not be found. Edit the path or remove this catalog entry.${entry.error ? ` ${entry.error}` : ''}</p>`}
                 </div>
                 <div class="entry-actions">
-                  <solid-ui-button variant="ghost" aria-label="Edit catalog entry"
-                    ?disabled=${this.saving} @click=${() => this.beginEdit(entry)}>
-                    <icon-lucide-pencil slot="icon" aria-hidden="true"></icon-lucide-pencil>
-                  </solid-ui-button>
-                  <solid-ui-button variant="ghost" aria-label="Remove catalog entry"
-                    ?disabled=${this.saving} @click=${() => { void this.removeEntry(entry) }}>
-                    <icon-lucide-trash-2 slot="icon" aria-hidden="true"></icon-lucide-trash-2>
-                  </solid-ui-button>
+                  ${this.editingUri === entry.resource.uri
+                    ? html`
+                      <solid-ui-button variant="primary" ?disabled=${this.saving}
+                        @click=${() => { void this.saveEdit() }}>Save</solid-ui-button>
+                      <solid-ui-button variant="secondary" ?disabled=${this.saving}
+                        @click=${this.cancelEdit}>Cancel</solid-ui-button>
+                    `
+                    : html`
+                      <solid-ui-button variant="ghost" aria-label="Edit catalog entry"
+                        ?disabled=${this.saving} @click=${() => this.beginEdit(entry)}>
+                        <icon-lucide-pencil slot="icon" aria-hidden="true"></icon-lucide-pencil>
+                      </solid-ui-button>
+                      <solid-ui-button variant="ghost" aria-label="Remove catalog entry"
+                        ?disabled=${this.saving} @click=${() => { void this.removeEntry(entry) }}>
+                        <icon-lucide-trash-2 slot="icon" aria-hidden="true"></icon-lucide-trash-2>
+                      </solid-ui-button>
+                    `}
                 </div>
               </article>
             `)}
@@ -186,17 +210,6 @@ export default class QuestionaireCatalogManager extends WebComponent {
             <p>Resources you create or add to your workspace will appear here.</p>
           </div>
         `}
-        ${this.editingUri ? html`
-          <div class="edit-panel" aria-label="Edit catalog entry">
-            <h2>Edit catalog entry</h2>
-            <label>Title<input .value=${this.editTitle} @input=${(event: Event) => { this.editTitle = (event.target as HTMLInputElement).value }}></label>
-            <label>Resource path<input .value=${this.editPath} @input=${(event: Event) => { this.editPath = (event.target as HTMLInputElement).value }}></label>
-            <div class="edit-actions">
-              <solid-ui-button variant="primary" ?disabled=${this.saving} @click=${() => { void this.saveEdit() }}>Save changes</solid-ui-button>
-              <solid-ui-button variant="secondary" ?disabled=${this.saving} @click=${this.cancelEdit}>Cancel</solid-ui-button>
-            </div>
-          </div>
-        ` : nothing}
       </section>
     `
   }
