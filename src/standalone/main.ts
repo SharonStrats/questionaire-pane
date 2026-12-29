@@ -1854,8 +1854,10 @@ async function renderLibrary (me: NamedNode): Promise<void> {
         ))
         const indexedModules = catalogModules.flat()
         home.studyModules = indexedModules
-        home.loadingStudyModules = false
-        if (!(catalog.lists.studyModules?.length)) {
+        if (catalog.lists.studyModules?.length && indexedModules.length) {
+          home.loadingStudyModules = false
+        } else {
+          home.loadingStudyModules = true
           void loadStudyModules(store, me, workspaceUrl).then(async modules => {
             home.studyModules = modules
             for (const module of modules) {
@@ -1870,6 +1872,8 @@ async function renderLibrary (me: NamedNode): Promise<void> {
           }).catch(error => {
             home.status = userFacingError(error, 'Unable to load Study Modules.', 'Unable to load Study Modules.')
             home.statusKind = 'error'
+          }).finally(() => {
+            home.loadingStudyModules = false
           })
         }
       }
@@ -1877,9 +1881,9 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       home.loadingWritingPractice = false
     } catch (error) {
       setStatus(`Unable to read the workspace catalog: ${error instanceof Error ? error.message : String(error)}`, 'error')
+      home.loadingStudyModules = false
     } finally {
       logPerformance('workspace catalog', catalogStartedAt)
-      home.loadingStudyModules = false
     }
     void (async () => {
       const storageUrl = await findStorageContainer(me)
