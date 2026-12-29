@@ -11,6 +11,7 @@ import {
 import styles from './QuestionaireCatalogManager.styles.css'
 
 import 'solid-ui/components/button'
+import 'solid-ui/components/error-state'
 import 'solid-ui/components/spinner'
 import '~icons/lucide/check-circle-2'
 import '~icons/lucide/alert-triangle'
@@ -187,7 +188,12 @@ export default class QuestionaireCatalogManager extends WebComponent {
                           </div>
                         `
                         : html`<h3><a href=${entry.resource.uri.split('#', 1)[0]!} target="_blank" rel="noreferrer">${entry.title}</a></h3>`}
-                      ${entry.exists ? nothing : html`<p class="missing">This resource could not be found. Edit the path or remove this catalog entry.${entry.error ? ` ${entry.error}` : ''}</p>`}
+                      ${entry.exists ? nothing : html`
+                        <solid-ui-error-state
+                          title="Resource not found"
+                          message="This resource could not be found. Edit the URL or remove this catalog entry.">
+                        </solid-ui-error-state>
+                      `}
                     </div>
                     <div class="entry-actions">
                       ${this.editingUri === entry.resource.uri

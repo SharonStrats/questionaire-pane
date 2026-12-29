@@ -89,13 +89,13 @@ export async function loadCatalogResourceEntries (
     try {
       await store.fetcher!.load(sym(uri), { force: true, clearPreviousData: true })
       return { resource, title, collection, exists: true }
-    } catch (error) {
+    } catch {
       return {
         resource,
         title,
         collection,
         exists: false,
-        error: error instanceof Error ? error.message : 'Resource could not be loaded.'
+        error: 'Resource could not be loaded.'
       }
     }
   }))
