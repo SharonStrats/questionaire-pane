@@ -231,10 +231,7 @@ export default class EnglishPractice extends WebComponent {
   }
 
   private feedbackScore (feedback: EssayFeedback): number | undefined {
-    const weightedScore = this.practiceType === 'essay'
-      ? essayWeightedScore(feedback.criterionFeedback)
-      : undefined
-    if (weightedScore !== undefined) return weightedScore
+    if (this.practiceType === 'essay') return essayWeightedScore(feedback.criterionFeedback)
     const scores = feedback.criterionFeedback
       ?.map(item => item.score)
       .filter((score): score is number => score !== undefined)
