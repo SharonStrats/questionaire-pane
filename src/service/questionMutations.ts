@@ -14,6 +14,7 @@ import {
 import { questionairePredicates } from './predicates'
 import { nextPublishedVersion } from './publishedVersion'
 import { nextQuestionNumber } from './questionNumbering'
+import { error } from '../utils/debug'
 import type { GradingCriterion } from './shortAnswerSidecarClient'
 import type { ResponsePartDetails } from './questionAccessors'
 import {
@@ -122,6 +123,13 @@ const quizRightItem = quiz('rightItem')
 const quizMatchPair = questionairePredicates.question.matchPair
 const multipleChoiceQuestionTypeUri = quiz('MultipleChoiceQuestion').value
 const documentUpdateQueues = new Map<string, Promise<unknown>>()
+
+function isNotFoundError (value: unknown): boolean {
+  const failure = value as { status?: number, response?: { status?: number }, message?: string } | null
+  return failure?.status === 404 ||
+    failure?.response?.status === 404 ||
+    /\b404\b/.test(failure?.message ?? '')
+}
 
 function answerResource (question: NamedNode, kind: 'option' | 'answer', index: number) {
   return sym(`${question.doc().uri}#${kind}-${index + 1}`)
@@ -436,12 +444,28 @@ export function createQuestionaireMutations (store: LiveStore): QuestionaireMuta
         question,
         draftDoc
       )
-      await updater.update(questionLinks, [])
-      await fetcher.webOperation('DELETE', questionDoc.uri, {})
+      const sectionQuestionLinks = store.statementsMatching(
+        section,
+        quizQuestion,
+        question,
+        sectionDoc
+      )
+      await updater.update([...questionLinks, ...sectionQuestionLinks], [])
+      try {
+        await fetcher.webOperation('DELETE', questionDoc.uri, {})
+      } catch (deleteError) {
+        if (!isNotFoundError(deleteError)) throw deleteError
+        error('Question resource was already missing while deleting its passage', deleteError)
+      }
       store.removeDocument(questionDoc)
     }
 
-    await fetcher.webOperation('DELETE', sectionDoc.uri, {})
+    try {
+      await fetcher.webOperation('DELETE', sectionDoc.uri, {})
+    } catch (deleteError) {
+      if (!isNotFoundError(deleteError)) throw deleteError
+      error('Passage resource was already missing while deleting the passage', deleteError)
+    }
     store.removeDocument(sectionDoc)
   }
 
