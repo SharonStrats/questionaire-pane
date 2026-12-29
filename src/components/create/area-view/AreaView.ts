@@ -176,6 +176,9 @@ export default class QuestionairePaneCreateQuestionAreaView extends WebComponent
       return
     }
     const format = getQuestionnaireFormat(store, subject)
+    if (format === 'learning-module' && !this.selectedSectionUri && this.sections.length > 0) {
+      this.selectedSectionUri = this.sections[0].value
+    }
     if (format === 'learning-module' && !this.selectedSectionUri) {
       const section = await questionaireLogic.addLearningSection({ baseUrl })
       this.selectedSectionUri = section.section.value
@@ -292,6 +295,23 @@ export default class QuestionairePaneCreateQuestionAreaView extends WebComponent
     await this.refreshQuestions()
   }
 
+  private async deletePassage (sectionUri: string) {
+    const store = this.questionaire?.store
+    const baseUrl = this.getBaseUrl()
+    const section = this.sections.find(candidate => candidate.value === sectionUri)
+    if (!store || !baseUrl || !section) return
+    await createQuestionaireLogic(store).deleteLearningSection({ baseUrl, section })
+    if (this.selectedSectionUri === sectionUri) {
+      this.selectedSectionUri = null
+      this.activeQuestionUri = null
+      this.activeQuestionTypeUri = null
+      this.editorDismissed = false
+    }
+    this.editingPassageUri = null
+    this.addingPassage = false
+    await this.refreshQuestions()
+  }
+
   render() {
     const questions = this.questions
     const activeQuestion = this.editorDismissed
@@ -321,6 +341,9 @@ export default class QuestionairePaneCreateQuestionAreaView extends WebComponent
         @questionaire-question-selected=${this.handleSidebarSelection}
         @questionaire-add-question=${(event: CustomEvent<{ questionTypeUri?: string }>) => { void this.handleSidebarAddQuestion(event) }}
         @questionaire-learning-passage-add=${this.startAddingPassage}
+        @questionaire-learning-passage-delete=${(event: CustomEvent<{ sectionUri: string }>) => {
+          void this.deletePassage(event.detail.sectionUri)
+        }}
         @questionaire-learning-passage-selected=${(event: CustomEvent<{ sectionUri: string }>) => {
           this.editPassage(event.detail.sectionUri)
         }}

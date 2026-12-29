@@ -160,6 +160,7 @@ export interface QuestionaireMutationService {
   updateQuestionnaireFormat(options: { baseUrl: string, format: 'quiz' | 'survey' | 'learning-module' }): Promise<void>
   addLearningSection(options: { baseUrl: string, title?: string, information?: string }): Promise<{ section: NamedNode }>
   updateLearningSection(options: { section: NamedNode, title: string, information: string }): Promise<void>
+  deleteLearningSection(options: { baseUrl: string, section: NamedNode }): Promise<void>
   updateLearningSectionInformation(options: { section: NamedNode, information: string }): Promise<void>
   addQuestionToQuestionnaire(options: QuestionaireQuestionOptions): Promise<QuestionaireQuestionResult>
   createQuestionnaireStructure(options: QuestionaireStructureOptions): Promise<QuestionaireStructureResult>
@@ -399,6 +400,48 @@ export function createQuestionaireMutations (store: LiveStore): QuestionaireMuta
       ins.push(st(options.section, questionairePredicates.questionnaire.information, literal(options.information), doc))
     }
     await updater.update(del, ins)
+  }
+
+  async function deleteLearningSection (options: { baseUrl: string, section: NamedNode }) {
+    const fetcher = store.fetcher
+    const updater = store.updater
+    if (!fetcher || !updater) {
+      throw new Error('Missing fetcher or updater on questionnaire store')
+    }
+
+    const baseUrl = ensureTrailingSlash(options.baseUrl)
+    const draft = sym(`${baseUrl}draft.ttl`)
+    const draftDoc = draft.doc()
+    const section = options.section
+    const sectionDoc = section.doc()
+    await fetcher.load(draftDoc)
+    await fetcher.load(sectionDoc)
+
+    const questions = store.each(section, questionairePredicates.questionnaire.question, undefined, sectionDoc)
+      .filter((question): question is NamedNode => question.termType === 'NamedNode')
+    const draftSectionLinks = store.statementsMatching(
+      draft,
+      questionairePredicates.questionnaire.section,
+      section,
+      draftDoc
+    )
+    await updater.update(draftSectionLinks, [])
+
+    for (const question of questions) {
+      const questionDoc = question.doc()
+      const questionLinks = store.statementsMatching(
+        draft,
+        quizQuestion,
+        question,
+        draftDoc
+      )
+      await updater.update(questionLinks, [])
+      await fetcher.webOperation('DELETE', questionDoc.uri, {})
+      store.removeDocument(questionDoc)
+    }
+
+    await fetcher.webOperation('DELETE', sectionDoc.uri, {})
+    store.removeDocument(sectionDoc)
   }
 
   async function addQuestionToQuestionnaire (
@@ -1246,6 +1289,7 @@ export function createQuestionaireMutations (store: LiveStore): QuestionaireMuta
     deleteQuestionFromQuestionnaire,
     addLearningSection,
     updateLearningSection,
+    deleteLearningSection,
     updateLearningSectionInformation
   }
 }

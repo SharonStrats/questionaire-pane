@@ -109,6 +109,16 @@ export default class QuestionairePaneCreateLearningModuleSidebar extends WebComp
     }))
   }
 
+  private deleteSection (section: LearningModuleSectionSummary, event: Event) {
+    event.stopPropagation()
+    if (!window.confirm(`Delete "${section.title || 'this passage'}" and its questions?`)) return
+    this.dispatchEvent(new CustomEvent('questionaire-learning-passage-delete', {
+      bubbles: true,
+      composed: true,
+      detail: { sectionUri: section.uri }
+    }))
+  }
+
   private addQuestion (questionTypeUri: string) {
     this.dispatchEvent(new CustomEvent('questionaire-add-question', {
       bubbles: true,
@@ -143,6 +153,11 @@ export default class QuestionairePaneCreateLearningModuleSidebar extends WebComp
                       <span>${sectionIndex + 1}</span>
                       <span class="questionaire-pane-create-sidebar-passage">
                         <strong class="questionaire-pane-create-sidebar-passage-title">${section.title || `Question set ${sectionIndex + 1}`}</strong>
+                        <button
+                          type="button"
+                          aria-label=${`Delete ${section.title || `passage ${sectionIndex + 1}`}`}
+                          @click=${(event: Event) => this.deleteSection(section, event)}
+                        >Delete</button>
                         <span
                           class="questionaire-pane-create-sidebar-passage-text ${this.expandedSectionUris.has(section.uri) ? 'questionaire-pane-create-sidebar-passage-text--expanded' : ''} ${this.overflowingSectionUris.has(section.uri) ? 'questionaire-pane-create-sidebar-passage-text--overflowing' : ''}"
                           data-passage-uri=${section.uri}
