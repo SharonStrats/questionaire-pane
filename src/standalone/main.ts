@@ -980,7 +980,8 @@ async function renderLibrary (me: NamedNode): Promise<void> {
        await loadResource(store, resource)
      }
      const resourcePrompt = resource
-       ? store.any(sym(`${resource.uri}#this`), quizVocabulary('prompt'), undefined, resource)?.value ?? ''
+       ? (store.any(sym(`${resource.uri}#this`), quizVocabulary('prompt'), undefined, resource) ??
+           store.any(sym(`${resource.uri}#this`), quizVocabulary('prompt')))?.value ?? ''
        : ''
      const promptId = attempt?.promptId ??
        (resource ? practiceType === 'paragraph' ? 'custom-paragraph' : 'custom' : '')
@@ -1445,7 +1446,8 @@ async function renderLibrary (me: NamedNode): Promise<void> {
     void (async () => {
       await loadResource(store, resource)
       const prompt = detail.prompt ??
-        store.any(sym(`${resource.uri}#this`), quizVocabulary('prompt'), undefined, resource)?.value ?? ''
+        (store.any(sym(`${resource.uri}#this`), quizVocabulary('prompt'), undefined, resource) ??
+          store.any(sym(`${resource.uri}#this`), quizVocabulary('prompt')))?.value ?? ''
       await renderEnglishPractice(
         me,
         detail.practiceType!,

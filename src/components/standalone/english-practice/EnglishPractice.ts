@@ -216,8 +216,11 @@ export default class EnglishPractice extends WebComponent {
       sym('http://purl.org/dc/terms/creator'),
       undefined,
       this.practiceResource
+    ) ?? this.store.any(
+      subject,
+      sym('http://purl.org/dc/terms/creator')
     )
-    return creator?.value === this.user.uri
+    return creator?.equals(this.user) ?? false
   }
 
   disconnectedCallback (): void {
