@@ -1502,13 +1502,15 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       const detail = (event as CustomEvent<{
         title?: string
         description?: string
-          folderUrl?: string
+        folderUrl?: string
+        onComplete?: (error?: unknown) => void
         steps?: Array<{ title: string, resource: string, completionRule: 'submitted' | 'opened' }>
       }>).detail
         void (async () => {
           if (!detail?.title || !detail.folderUrl || !detail.steps?.length) {
             home.status = 'A Study Module needs a location, title, and at least one step.'
             home.statusKind = 'error'
+            detail?.onComplete?.(new Error('A Study Module needs a location, title, and at least one step.'))
             return
           }
           const folderUrl = `${detail.folderUrl.replace(/\/?$/, '/')}${encodeURIComponent(detail.title)}/`
@@ -1520,7 +1522,9 @@ async function renderLibrary (me: NamedNode): Promise<void> {
           if (workspaceUrl) home.studyModules = await loadStudyModules(store, me, workspaceUrl)
           home.status = 'Study Module draft saved.'
           home.statusKind = 'info'
+          detail.onComplete?.()
         })().catch(error => {
+          detail?.onComplete?.(error)
         home.status = userFacingError(error, 'Unable to create the Study Module.', 'Unable to create the Study Module.')
         home.statusKind = 'error'
       })

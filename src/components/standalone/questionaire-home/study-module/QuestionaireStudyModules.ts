@@ -81,6 +81,9 @@ export default class QuestionaireStudyModules extends WebComponent {
   @state()
   private accessor selectedModule: StudyModuleEntry | undefined
 
+  @state()
+  private accessor saveStatus: 'idle' | 'saving' | 'saved' | 'error' = 'idle'
+
   protected createRenderRoot (): HTMLElement {
     return this
   }
@@ -122,6 +125,7 @@ export default class QuestionaireStudyModules extends WebComponent {
     this.selectedResources = [...this.selectedResources, resource]
     this.pendingResource = undefined
     this.resourceInput = ''
+    this.saveStatus = 'idle'
   }
 
   private removeStep (uri: string): void {
@@ -131,7 +135,11 @@ export default class QuestionaireStudyModules extends WebComponent {
   private submitCreation (): void {
     const title = this.querySelector<HTMLInputElement>('input[data-module-title]')?.value.trim() ?? ''
     const description = this.querySelector<HTMLTextAreaElement>('textarea[data-module-description]')?.value.trim() ?? ''
-    if (!title || !this.selectedResources.length) return
+    if (!title || !this.selectedResources.length || this.saveStatus !== 'idle') {
+      if (!title || !this.selectedResources.length) this.saveStatus = 'error'
+      return
+    }
+    this.saveStatus = 'saving'
     this.dispatchEvent(new CustomEvent('questionaire-home-create-study-module', {
       bubbles: true,
       composed: true,
@@ -139,6 +147,9 @@ export default class QuestionaireStudyModules extends WebComponent {
         title,
         description,
         folderUrl: this.creationFolderUrl,
+        onComplete: (error?: unknown) => {
+          this.saveStatus = error ? 'error' : 'saved'
+        },
         steps: this.selectedResources.map(resource => ({
           title: resource.title,
           resource: resource.uri,
@@ -161,9 +172,9 @@ export default class QuestionaireStudyModules extends WebComponent {
             <p>Set the goal, then put your resources in the order you want.</p>
           </div>
           <button type="button" class="questionaire-home-button"
-            ?disabled=${!this.selectedResources.length}
+            ?disabled=${!this.selectedResources.length || this.saveStatus !== 'idle'}
             @click=${this.submitCreation}>
-            Save draft
+            ${this.saveStatus === 'saving' ? 'Saving to your Pod…' : this.saveStatus === 'saved' ? 'Saved to your Pod' : 'Save draft'}
           </button>
         </header>
         <section class="questionaire-study-module-details">
@@ -235,11 +246,20 @@ export default class QuestionaireStudyModules extends WebComponent {
           ` : nothing}
         </section>
         <footer class="questionaire-study-module-builder-footer">
-          <p>Add a module title and at least one fully named step to publish.</p>
+          <p role="status" class=${`questionaire-study-module-save-status questionaire-study-module-save-status--${this.saveStatus}`}>
+            ${this.saveStatus === 'saving'
+              ? 'Saving this Study Module to your Pod…'
+              : this.saveStatus === 'saved'
+                ? 'Study Module saved to your Pod.'
+                : this.saveStatus === 'error'
+                  ? 'Study Module was not saved. Check the details and try again.'
+                  : 'Add a module title and at least one fully named step to save it to your Pod.'}
+          </p>
           <button type="button" class="questionaire-home-button questionaire-home-button--primary"
-            ?disabled=${!this.selectedResources.length}
+            ?disabled=${!this.selectedResources.length || this.saveStatus !== 'idle'}
             @click=${this.submitCreation}>
-            Publish and take module <icon-lucide-arrow-right aria-hidden="true"></icon-lucide-arrow-right>
+            ${this.saveStatus === 'saving' ? 'Saving…' : this.saveStatus === 'saved' ? 'Saved' : 'Save and take module'}
+            ${this.saveStatus === 'idle' ? html`<icon-lucide-arrow-right aria-hidden="true"></icon-lucide-arrow-right>` : nothing}
           </button>
         </footer>
       </section>

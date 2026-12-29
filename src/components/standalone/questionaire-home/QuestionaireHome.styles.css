@@ -348,6 +348,15 @@ button {
   color: #675a7b;
   font-size: 1rem;
 }
+.questionaire-study-module-save-status--saving {
+  color: var(--solid-ui-color-primary, #633bd5);
+}
+.questionaire-study-module-save-status--saved {
+  color: var(--solid-ui-color-success, #16804b);
+}
+.questionaire-study-module-save-status--error {
+  color: var(--solid-ui-color-danger, #b42318);
+}
 .questionaire-study-module-builder-footer .questionaire-home-button {
   min-height: 48px;
   border: 0;
