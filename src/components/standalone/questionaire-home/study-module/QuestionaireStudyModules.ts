@@ -47,6 +47,9 @@ export default class QuestionaireStudyModules extends WebComponent {
   @state()
   private accessor creationFolderUrl = ''
 
+  @state()
+  private accessor editingResourceUri = ''
+
   openCreate (): void {
     this.dispatchEvent(new CustomEvent('questionaire-home-select-study-module-location', {
       bubbles: true,
@@ -59,11 +62,29 @@ export default class QuestionaireStudyModules extends WebComponent {
 
   beginCreate (folderUrl: string, title = ''): void {
     this.creating = true
+    this.editingResourceUri = ''
     this.creationFolderUrl = folderUrl
     this.initialTitle = title
+    this.initialDescription = ''
     this.selectedResources = []
     this.pendingResource = undefined
     this.resourceInput = ''
+  }
+
+  beginEdit (module: StudyModuleEntry): void {
+    this.creating = true
+    this.editingResourceUri = module.resource.uri
+    this.creationFolderUrl = module.folderUrl
+    this.initialTitle = module.title
+    this.selectedResources = module.steps.map(step => ({
+      uri: step.resource.uri,
+      title: step.title,
+      kind: step.completionRule === 'submitted' ? 'practice' : 'document'
+    }))
+    this.pendingResource = undefined
+    this.resourceInput = ''
+    this.initialDescription = module.description
+    this.saveStatus = 'idle'
   }
 
   @state()
@@ -71,6 +92,9 @@ export default class QuestionaireStudyModules extends WebComponent {
 
   @state()
   private accessor initialTitle = ''
+
+  @state()
+  private accessor initialDescription = ''
 
   @state()
   private accessor pendingResource: ResourceOption | undefined
@@ -147,6 +171,7 @@ export default class QuestionaireStudyModules extends WebComponent {
         title,
         description,
         folderUrl: this.creationFolderUrl,
+        resourceUri: this.editingResourceUri || undefined,
         onComplete: (error?: unknown) => {
           if (error) {
             this.saveStatus = 'error'
@@ -155,6 +180,8 @@ export default class QuestionaireStudyModules extends WebComponent {
           this.creating = false
           this.creationFolderUrl = ''
           this.initialTitle = ''
+          this.initialDescription = ''
+          this.editingResourceUri = ''
           this.saveStatus = 'idle'
         },
         steps: this.selectedResources.map(resource => ({
@@ -190,7 +217,7 @@ export default class QuestionaireStudyModules extends WebComponent {
             <input data-module-title .value=${this.initialTitle} placeholder="e.g. From sunlight to a strong essay">
           </label>
           <label>Description
-            <textarea data-module-description placeholder="What will learners do?"></textarea>
+            <textarea data-module-description .value=${this.initialDescription} placeholder="What will learners do?"></textarea>
           </label>
           <label>Learning goal
             <textarea data-module-learning-goal placeholder="By the end, learners can..."></textarea>
@@ -305,7 +332,7 @@ export default class QuestionaireStudyModules extends WebComponent {
             <icon-lucide-printer aria-hidden="true"></icon-lucide-printer>
           </button>
           <button type="button" class="questionaire-home-button questionaire-home-button--primary"
-            @click=${() => { this.selectedModule = module }}>
+            @click=${() => { this.creator ? this.beginEdit(module) : this.selectedModule = module }}>
             ${this.creator ? 'Edit module' : 'Start module'} <icon-lucide-arrow-right aria-hidden="true"></icon-lucide-arrow-right>
           </button>
         </div>

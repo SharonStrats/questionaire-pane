@@ -18,7 +18,7 @@ import {
   loadWritingPracticeResources
 } from '../service/englishPracticePersistence'
 import type { EnglishPracticeAttempt, EnglishPracticeType } from '../service/englishPracticePersistence'
-import { createStudyModule, loadStudyModules, storeAssignedStudyModule } from '../service/studyModulePersistence'
+import { createStudyModule, loadStudyModules, storeAssignedStudyModule, updateStudyModule } from '../service/studyModulePersistence'
 import { loadInboxSharedDocuments, loadStoredSharedDocuments, loadWorkspaceDocuments, storeSharedDocument } from '../service/workspaceDocuments'
 import { loadStudyLearningProgress, studyDeckMetrics } from '../service/studyLearningProgress'
 import { showPokemonLevelUp } from '../components/standalone/pokemon-level-up/PokemonLevelUpDialog'
@@ -1504,6 +1504,7 @@ async function renderLibrary (me: NamedNode): Promise<void> {
         description?: string
         folderUrl?: string
         onComplete?: (error?: unknown) => void
+        resourceUri?: string
         steps?: Array<{ title: string, resource: string, completionRule: 'submitted' | 'opened' }>
       }>).detail
         void (async () => {
@@ -1513,13 +1514,28 @@ async function renderLibrary (me: NamedNode): Promise<void> {
             detail?.onComplete?.(new Error('A Study Module needs a location, title, and at least one step.'))
             return
           }
-          const folderUrl = `${detail.folderUrl.replace(/\/?$/, '/')}${encodeURIComponent(detail.title)}/`
-          await createStudyModule(store, me, folderUrl, detail.title, detail.description ?? '', detail.steps.map(step => ({
+          const steps = detail.steps.map(step => ({
             title: step.title,
             resource: sym(step.resource),
             completionRule: step.completionRule
-          })))
-          if (workspaceUrl) home.studyModules = await loadStudyModules(store, me, workspaceUrl)
+          }))
+          const existing = detail.resourceUri
+            ? home.studyModules.find(module => module.resource.uri === detail.resourceUri)
+            : undefined
+          const saved = existing
+            ? await updateStudyModule(store, me, existing, detail.title, detail.description ?? '', steps)
+            : await createStudyModule(
+              store,
+              me,
+              `${detail.folderUrl.replace(/\/?$/, '/')}${encodeURIComponent(detail.title)}/`,
+              detail.title,
+              detail.description ?? '',
+              steps
+            )
+          home.studyModules = [
+            saved,
+            ...home.studyModules.filter(module => module.resource.uri !== saved.resource.uri)
+          ]
           home.status = 'Study Module draft saved.'
           home.statusKind = 'info'
           detail.onComplete?.()

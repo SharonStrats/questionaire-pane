@@ -102,6 +102,50 @@ export async function createStudyModule (
   }
 }
 
+export async function updateStudyModule (
+  store: LiveStore,
+  user: NamedNode,
+  existing: StudyModuleEntry,
+  title: string,
+  description: string,
+  steps: Array<Pick<StudyModuleStep, 'title' | 'resource' | 'completionRule'>>
+): Promise<StudyModuleEntry> {
+  const resource = existing.resource
+  const base = ensureTrailingSlash(existing.folderUrl)
+  const target = graph()
+  const subject = documentRoot(resource)
+  target.add(subject, rdf('type'), quiz('StudyModule'), resource)
+  target.add(subject, dct('creator'), user, resource)
+  target.add(subject, dct('title'), literal(title.trim()), resource)
+  if (description.trim()) target.add(subject, dct('description'), literal(description.trim()), resource)
+  target.add(subject, quiz('status'), literal('Draft'), resource)
+  steps.forEach((step, index) => {
+    const stepNode = sym(`${resource.uri}#step-${index + 1}`)
+    target.add(subject, quiz('step'), stepNode, resource)
+    target.add(stepNode, rdf('type'), quiz('StudyModuleStep'), resource)
+    target.add(stepNode, dct('title'), literal(step.title.trim()), resource)
+    target.add(stepNode, dct('references'), step.resource, resource)
+    target.add(stepNode, schema('position'), literal(String(index + 1)), resource)
+    target.add(stepNode, quiz('completionRule'), literal(step.completionRule), resource)
+  })
+  if (!store.fetcher) throw new Error('Missing fetcher on Study Module store.')
+  const response = await store.fetcher.webOperation('PUT', resource.uri, {
+    data: serialize(resource, target, resource.uri, 'text/turtle') as string,
+    contentType: 'text/turtle'
+  })
+  if (!response.ok) throw new Error(`Unable to update Study Module: HTTP ${response.status}`)
+  store.removeDocument(resource)
+  for (const statement of target.statements) store.add(statement.subject, statement.predicate, statement.object, resource)
+  return {
+    resource,
+    folderUrl: base,
+    title: title.trim(),
+    description: description.trim(),
+    status: 'Draft',
+    steps: steps.map((step, index) => ({ ...step, id: `${resource.uri}#step-${index + 1}`, position: index + 1 }))
+  }
+}
+
 export async function storeAssignedStudyModule (
   store: LiveStore,
   user: NamedNode,
