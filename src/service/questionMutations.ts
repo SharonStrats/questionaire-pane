@@ -434,7 +434,16 @@ export function createQuestionaireMutations (store: LiveStore): QuestionaireMuta
       section,
       draftDoc
     )
-    await updater.update(draftSectionLinks, [])
+    const draftSectionLinksByDocument = new Map<string, Statement[]>()
+    for (const statement of draftSectionLinks) {
+      const documentUri = statement.graph.value
+      const statements = draftSectionLinksByDocument.get(documentUri) ?? []
+      statements.push(statement)
+      draftSectionLinksByDocument.set(documentUri, statements)
+    }
+    for (const statements of draftSectionLinksByDocument.values()) {
+      await updater.update(statements, [])
+    }
 
     for (const question of questions) {
       const questionDoc = question.doc()

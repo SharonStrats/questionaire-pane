@@ -112,11 +112,10 @@ export default class QuestionairePaneCreateLearningModuleSidebar extends WebComp
 
   private deleteSection (section: LearningModuleSectionSummary, event: Event) {
     event.stopPropagation()
-    if (!window.confirm(`Delete "${section.title || 'this passage'}" and its questions?`)) return
     this.dispatchEvent(new CustomEvent('questionaire-learning-passage-delete', {
       bubbles: true,
       composed: true,
-      detail: { sectionUri: section.uri }
+      detail: { sectionUri: section.uri, sectionTitle: section.title }
     }))
   }
 

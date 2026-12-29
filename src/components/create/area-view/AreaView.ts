@@ -1,7 +1,7 @@
 import { html } from 'lit'
 import { consume } from '@lit/context'
 import { property, state } from 'lit/decorators.js'
-import { customElement, WebComponent } from 'solid-ui'
+import { customElement, showDialog, WebComponent } from 'solid-ui'
 import styles from './AreaView.styles.css'
 import { questionaireContext, type QuestionaireContext } from '../../../context'
 import { createQuestionaireLogic } from '../../../service/questionaireLogic'
@@ -11,6 +11,7 @@ import { sym, type NamedNode } from 'rdflib'
 import '../sidebar/Sidebar'
 import '../learning-module-sidebar/LearningModuleSidebar'
 import type { LearningModuleSectionSummary } from '../learning-module-sidebar/LearningModuleSidebar'
+import LearningModuleDeleteDialog from '../learning-module-sidebar/LearningModuleDeleteDialog'
 import '../learning-module-passage-setup/LearningModulePassageSetup'
 import '../question-cards/dispatcher/Dispatcher'
 import { scrollQuestionEditorToTop } from './questionEditorNavigation'
@@ -344,6 +345,17 @@ export default class QuestionairePaneCreateQuestionAreaView extends WebComponent
     await this.refreshQuestions()
   }
 
+  private confirmDeletePassage (event: CustomEvent<{ sectionUri: string, sectionTitle?: string }>) {
+    const section = this.sections.find(candidate => candidate.value === event.detail.sectionUri)
+    if (!section) return
+    showDialog<LearningModuleDeleteDialog>(LearningModuleDeleteDialog, {
+      props: {
+        sectionTitle: event.detail.sectionTitle ?? '',
+        onConfirm: () => this.deletePassage(event.detail.sectionUri)
+      }
+    })
+  }
+
   render() {
     const questions = this.questions
     const activeQuestion = this.editorDismissed
@@ -373,8 +385,8 @@ export default class QuestionairePaneCreateQuestionAreaView extends WebComponent
         @questionaire-question-selected=${this.handleSidebarSelection}
         @questionaire-add-question=${(event: CustomEvent<{ questionTypeUri?: string }>) => { void this.handleSidebarAddQuestion(event) }}
         @questionaire-learning-passage-add=${this.startAddingPassage}
-        @questionaire-learning-passage-delete=${(event: CustomEvent<{ sectionUri: string }>) => {
-          void this.deletePassage(event.detail.sectionUri)
+        @questionaire-learning-passage-delete=${(event: CustomEvent<{ sectionUri: string, sectionTitle?: string }>) => {
+          this.confirmDeletePassage(event)
         }}
         @questionaire-learning-passage-selected=${(event: CustomEvent<{ sectionUri: string }>) => {
           this.editPassage(event.detail.sectionUri)
