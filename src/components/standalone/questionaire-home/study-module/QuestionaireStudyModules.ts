@@ -175,12 +175,19 @@ export default class QuestionaireStudyModules extends WebComponent {
       if (knownEntry) {
         title = knownEntry.title
       } else if (this.store?.fetcher && title === resource.uri) {
+        const pathParts = new URL(resource.uri).pathname.split('/').filter(Boolean)
+        const pathTitle = decodeURIComponent(pathParts[pathParts.length - 1] ?? '').trim()
+        if (pathTitle) title = pathTitle
         const document = sym(resource.uri.endsWith('/') ? `${resource.uri}index.ttl` : resource.uri)
-        await loadResource(this.store, document)
-        const subject = sym(`${document.uri}#this`)
-        title = [dct('title'), schema('name'), rdfs('label'), quiz('name')]
-          .map(predicate => this.store?.anyValue(subject, predicate, undefined, document))
-          .find(value => value?.trim()) ?? title
+        try {
+          await loadResource(this.store, document)
+          const subject = sym(`${document.uri}#this`)
+          title = [dct('title'), schema('name'), rdfs('label'), quiz('name')]
+            .map(predicate => this.store?.anyValue(subject, predicate, undefined, document))
+            .find(value => value?.trim()) ?? title
+        } catch {
+          // A folder URL may not have its own index.ttl; its decoded name is still a useful step title.
+        }
       }
       this.selectedResources = [...this.selectedResources, { ...resource, title }]
       this.pendingResource = undefined
