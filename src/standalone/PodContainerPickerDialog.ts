@@ -16,7 +16,7 @@ import { userFacingError } from '../utils/errorHandling'
 
 const ldp = Namespace('http://www.w3.org/ns/ldp#')
 
-export type CreationFormat = 'quiz' | 'survey' | 'learning-module' | 'writing-practice'
+export type CreationFormat = 'quiz' | 'survey' | 'learning-module' | 'writing-practice' | 'study-module'
 
 type PodContainer = {
   url: string
@@ -50,6 +50,7 @@ export default class PodContainerPickerDialog extends DialogComponent<void> {
   storageUrl = ''
   format: CreationFormat = 'quiz'
   onCreate: ((baseUrl: string, name: string, format: CreationFormat) => Promise<void>) | undefined
+  onSelectLocation: ((baseUrl: string) => Promise<void>) | undefined
   onClose: (() => void) | undefined
 
   private currentUrl = ''
@@ -95,7 +96,7 @@ export default class PodContainerPickerDialog extends DialogComponent<void> {
     if (this.loading) return
     const input = this.renderRoot.querySelector<HTMLInputElement>('input')
     const name = input?.value.trim() ?? ''
-    if (!name || name === '.' || name === '..') {
+    if (this.format !== 'study-module' && (!name || name === '.' || name === '..')) {
       this.error = `Enter a ${this.nameMode === 'folder' ? 'folder' : 'name'}.`
       this.requestUpdate()
       return
@@ -112,6 +113,13 @@ export default class PodContainerPickerDialog extends DialogComponent<void> {
         this.nameMode = 'questionnaire'
         await this.loadCurrentFolder()
       } else {
+        if (this.format === 'study-module') {
+          const onSelectLocation = this.onSelectLocation
+          if (!onSelectLocation) throw new Error('Location selection is not configured.')
+          await onSelectLocation(this.currentUrl)
+          this.finish()
+          return
+        }
         const onCreate = this.onCreate
         if (!onCreate) throw new Error('Creation is not configured.')
         await onCreate(this.currentUrl, name, this.format)
@@ -155,7 +163,13 @@ export default class PodContainerPickerDialog extends DialogComponent<void> {
               </solid-ui-button>
             ` : nothing}
           </div>
-          ${html`
+          ${this.format === 'study-module' ? html`
+            <div class="name-actions">
+              <solid-ui-button variant="primary" ?disabled=${this.loading} @click=${() => { void this.create() }}>
+                Use this folder
+              </solid-ui-button>
+            </div>
+          ` : html`
             <div class="name-actions">
               <label>${this.nameMode === 'folder' ? 'Folder name' : 'Name'}
                 ${keyed(this.nameMode, html`<input autofocus @keydown=${(event: KeyboardEvent) => {

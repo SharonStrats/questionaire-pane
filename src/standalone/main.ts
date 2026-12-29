@@ -433,7 +433,38 @@ async function renderContainerPicker (
   dialog.onCreate = (baseUrl: string, name: string, selectedFormat: CreationFormat) =>
     selectedFormat === 'writing-practice'
       ? createWritingPractice(baseUrl, me, name, writingPracticeType, storageUrl)
-      : createQuestionnaire(baseUrl, me, name, selectedFormat)
+      : selectedFormat === 'study-module'
+        ? Promise.reject(new Error('Study Modules use location selection instead of direct creation.'))
+        : createQuestionnaire(baseUrl, me, name, selectedFormat)
+  dialog.onClose = () => dialog.remove()
+  document.body.appendChild(dialog)
+}
+
+async function renderStudyModuleContainerPicker (
+  me: NamedNode,
+  detail: {
+    title: string
+    description?: string
+    steps: Array<{ title: string, resource: string, completionRule: 'submitted' | 'opened' }>
+  },
+  onSaved: () => Promise<void>
+): Promise<void> {
+  const storageUrl = await findStorageContainer(me)
+  if (!storageUrl) throw new Error('Your Pod profile does not advertise a storage container.')
+
+  const dialog = new PodContainerPickerDialog()
+  dialog.store = store
+  dialog.storageUrl = storageUrl
+  dialog.format = 'study-module'
+  dialog.onSelectLocation = async (baseUrl: string) => {
+    const folderUrl = `${baseUrl.replace(/\/?$/, '/')}${encodeURIComponent(detail.title)}/`
+    await createStudyModule(store, me, folderUrl, detail.title, detail.description ?? '', detail.steps.map(step => ({
+      title: step.title,
+      resource: sym(step.resource),
+      completionRule: step.completionRule
+    })))
+    await onSaved()
+  }
   dialog.onClose = () => dialog.remove()
   document.body.appendChild(dialog)
 }
@@ -1465,23 +1496,23 @@ async function renderLibrary (me: NamedNode): Promise<void> {
         description?: string
         steps?: Array<{ title: string, resource: string, completionRule: 'submitted' | 'opened' }>
       }>).detail
-      void (async () => {
-        if (!workspaceUrl) workspaceUrl = await ensureQuestionnaireWorkspaceWithConsent(me) ?? ''
-        if (!workspaceUrl || !detail?.title || !detail.steps?.length) {
-          home.status = 'A Study Module needs a workspace, title, and at least one step.'
-          home.statusKind = 'error'
-          return
-        }
-        const folderUrl = `${workspaceUrl.replace(/\/?$/, '/')}${encodeURIComponent(detail.title)}/`
-        await createStudyModule(store, me, folderUrl, detail.title, detail.description ?? '', detail.steps.map(step => ({
-          title: step.title,
-          resource: sym(step.resource),
-          completionRule: step.completionRule
-        })))
-        home.studyModules = await loadStudyModules(store, me, workspaceUrl)
-        home.status = 'Study Module draft saved.'
-        home.statusKind = 'info'
-      })().catch(error => {
+        void (async () => {
+          if (!detail?.title || !detail.steps?.length) {
+            home.status = 'A Study Module needs a title and at least one step.'
+            home.statusKind = 'error'
+            return
+          }
+          const studyModule = {
+            title: detail.title,
+            description: detail.description,
+            steps: detail.steps
+          }
+          await renderStudyModuleContainerPicker(me, studyModule, async () => {
+            if (workspaceUrl) home.studyModules = await loadStudyModules(store, me, workspaceUrl)
+            home.status = 'Study Module draft saved.'
+            home.statusKind = 'info'
+          })
+        })().catch(error => {
         home.status = userFacingError(error, 'Unable to create the Study Module.', 'Unable to create the Study Module.')
         home.statusKind = 'error'
       })

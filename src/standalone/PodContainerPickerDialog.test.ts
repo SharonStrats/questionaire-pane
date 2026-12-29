@@ -37,4 +37,22 @@ describe('PodContainerPickerDialog', () => {
     finishCreation()
     await creation
   })
+
+  it('allows Study Modules to use the current folder without entering a second name', async () => {
+    const onSelectLocation = vi.fn().mockResolvedValue(undefined)
+    const dialog = new PodContainerPickerDialog()
+    dialog.store = { fetcher: { load: vi.fn().mockResolvedValue(undefined) }, each: () => [] } as never
+    dialog.storageUrl = 'https://pod.example/Questionnaires/'
+    dialog.format = 'study-module'
+    dialog.onSelectLocation = onSelectLocation
+    document.body.append(dialog)
+    await vi.waitFor(() => {
+      expect(dialog.shadowRoot?.querySelector('.status')?.textContent).toContain('No folders')
+    })
+
+    await (dialog as unknown as { create: () => Promise<void> }).create()
+
+    expect(onSelectLocation).toHaveBeenCalledOnce()
+    expect(onSelectLocation).toHaveBeenCalledWith('https://pod.example/Questionnaires/')
+  })
 })
