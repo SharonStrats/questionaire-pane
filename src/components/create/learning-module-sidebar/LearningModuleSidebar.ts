@@ -5,6 +5,7 @@ import { type NamedNode } from 'rdflib'
 import 'solid-ui/components/button'
 import 'solid-ui/components/menu'
 import 'solid-ui/components/menu-item'
+import '~icons/lucide/trash-2'
 import styles from '../sidebar/Sidebar.styles.css'
 import learningStyles from './LearningModuleSidebar.styles.css'
 import {
@@ -150,14 +151,17 @@ export default class QuestionairePaneCreateLearningModuleSidebar extends WebComp
                       class="questionaire-pane-create-sidebar-section-title"
                       @click=${() => this.selectSection(section.uri)}
                     >
-                      <span>${sectionIndex + 1}</span>
+                      <span class="questionaire-pane-create-sidebar-passage-number">${sectionIndex + 1}</span>
+                      <button
+                        class="questionaire-pane-create-sidebar-passage-delete"
+                        type="button"
+                        aria-label=${`Delete ${section.title || `passage ${sectionIndex + 1}`}`}
+                        @click=${(event: Event) => this.deleteSection(section, event)}
+                      >
+                        <icon-lucide-trash-2 aria-hidden="true"></icon-lucide-trash-2>
+                      </button>
                       <span class="questionaire-pane-create-sidebar-passage">
                         <strong class="questionaire-pane-create-sidebar-passage-title">${section.title || `Question set ${sectionIndex + 1}`}</strong>
-                        <button
-                          type="button"
-                          aria-label=${`Delete ${section.title || `passage ${sectionIndex + 1}`}`}
-                          @click=${(event: Event) => this.deleteSection(section, event)}
-                        >Delete</button>
                         <span
                           class="questionaire-pane-create-sidebar-passage-text ${this.expandedSectionUris.has(section.uri) ? 'questionaire-pane-create-sidebar-passage-text--expanded' : ''} ${this.overflowingSectionUris.has(section.uri) ? 'questionaire-pane-create-sidebar-passage-text--overflowing' : ''}"
                           data-passage-uri=${section.uri}

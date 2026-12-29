@@ -3,9 +3,45 @@
 }
 
 .questionaire-pane-create-sidebar-passage {
+  flex: 1;
   display: block;
   min-width: 0;
   position: relative;
+}
+
+.questionaire-pane-create-sidebar-section-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.questionaire-pane-create-sidebar-passage-number {
+  flex: 0 0 16px;
+}
+
+.questionaire-pane-create-sidebar-passage-delete {
+  display: inline-flex;
+  flex: 0 0 24px;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--solid-ui-color-slate-400, #94a3b8);
+  cursor: pointer;
+}
+
+.questionaire-pane-create-sidebar-passage-delete:hover {
+  background: var(--solid-ui-color-slate-100, #f1f5f9);
+  color: var(--solid-ui-color-slate-700, #334155);
+}
+
+.questionaire-pane-create-sidebar-passage-delete icon-lucide-trash-2 {
+  width: 16px;
+  height: 16px;
 }
 
 .questionaire-pane-create-sidebar-passage-title {
