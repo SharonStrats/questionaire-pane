@@ -2,6 +2,26 @@ import type { EnglishPracticeType } from '../../../service/englishPracticePersis
 
 export type WritingRubricCriterion = { criterion: string, points: number }
 
+export const essayWeightedCriteria = [
+  { criterion: 'Understanding of the theme and question', weight: 20 },
+  { criterion: 'Selection and relevance of examples', weight: 15 },
+  { criterion: 'Use and integration of textual evidence', weight: 20 },
+  { criterion: 'Explanation and literary analysis', weight: 25 },
+  { criterion: 'Argument, structure and expression', weight: 20 }
+] as const
+
+export function essayWeightedScore (
+  criterionFeedback: Array<{ criterion: string, score?: number }> | undefined
+): number | undefined {
+  if (!criterionFeedback) return undefined
+  const scores = new Map(criterionFeedback.map(item => [item.criterion, item.score]))
+  if (!essayWeightedCriteria.every(item => scores.get(item.criterion) !== undefined)) return undefined
+  return Math.round(essayWeightedCriteria.reduce((total, item) => {
+    const score = scores.get(item.criterion) ?? 0
+    return total + score / 5 * item.weight
+  }, 0))
+}
+
 export function writingPracticeRubric (
   practiceType: EnglishPracticeType,
   isAnimalFarmParagraph: boolean,
@@ -9,6 +29,7 @@ export function writingPracticeRubric (
 ): WritingRubricCriterion[] {
   if (practiceType === 'essay') {
     return [
+      ...essayWeightedCriteria.map(({ criterion }) => ({ criterion, points: 5 })),
       { criterion: 'Ideas and content: a clear, thoughtful contention that responds directly to the task', points: 5 },
       { criterion: 'Structure: a logical introduction, developed body paragraphs and effective conclusion', points: 5 },
       { criterion: 'Evidence and examples: relevant evidence is integrated, explained and connected to the argument', points: 5 },

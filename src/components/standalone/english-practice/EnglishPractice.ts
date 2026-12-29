@@ -29,7 +29,7 @@ import {
 } from '../../../service/englishPracticePersistence'
 import StudyPlannerAddDialog from '../study-planner/StudyPlannerAddDialog'
 import './EnglishPracticeHistory'
-import { writingPracticeRubric } from './writingPracticeRubrics'
+import { essayWeightedScore, writingPracticeRubric } from './writingPracticeRubrics'
 import type { EnglishSourceFocus, PracticePrompt } from './writingPracticeTypes'
 import '../../shared/FormattedTextEditor'
 import '../../shared/FormattingToolbar'
@@ -231,6 +231,10 @@ export default class EnglishPractice extends WebComponent {
   }
 
   private feedbackScore (feedback: EssayFeedback): number | undefined {
+    const weightedScore = this.practiceType === 'essay'
+      ? essayWeightedScore(feedback.criterionFeedback)
+      : undefined
+    if (weightedScore !== undefined) return weightedScore
     const scores = feedback.criterionFeedback
       ?.map(item => item.score)
       .filter((score): score is number => score !== undefined)
