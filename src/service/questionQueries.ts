@@ -45,6 +45,7 @@ export async function loadQuestionaireQuestionSummaries (
     undefined,
     usePublished ? subject.doc() : draftDoc
   )
+  const isLearningModule = getQuestionnaireFormat(store, subject) === 'learning-module'
   if (sectionStatements.length) {
     await Promise.all(sectionStatements
       .filter(statement => statement.object.termType === 'NamedNode')
@@ -64,6 +65,9 @@ export async function loadQuestionaireQuestionSummaries (
         try {
           await fetcher.load(question.doc())
         } catch (loadError) {
+          if (!isLearningModule) {
+            throw loadError
+          }
           error('Unable to load questionnaire question resource', loadError)
           return null
         }
