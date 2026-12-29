@@ -65,6 +65,16 @@ h1, h2, p {
   gap: 12px;
 }
 
+.entry-group {
+  display: grid;
+  gap: 12px;
+}
+
+.entry-group-title {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
 .entry {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -101,7 +111,8 @@ h1, h2, p {
   gap: 6px;
 }
 
-.entry-details h2 {
+.entry-details h3 {
+  margin: 0;
   font-size: 1rem;
 }
 

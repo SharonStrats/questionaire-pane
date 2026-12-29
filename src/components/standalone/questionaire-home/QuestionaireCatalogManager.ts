@@ -49,9 +49,6 @@ export default class QuestionaireCatalogManager extends WebComponent {
   private accessor editingUri = ''
 
   @state()
-  private accessor editTitle = ''
-
-  @state()
   private accessor editPath = ''
 
   protected firstUpdated (): void {
@@ -79,7 +76,6 @@ export default class QuestionaireCatalogManager extends WebComponent {
 
   private beginEdit (entry: CatalogResourceEntry): void {
     this.editingUri = entry.resource.uri
-    this.editTitle = entry.title
     this.editPath = entry.resource.uri.split('#', 1)[0]!
     this.error = ''
     this.status = ''
@@ -87,18 +83,22 @@ export default class QuestionaireCatalogManager extends WebComponent {
 
   private cancelEdit (): void {
     this.editingUri = ''
-    this.editTitle = ''
     this.editPath = ''
   }
 
   private async saveEdit (): Promise<void> {
     if (!this.store || !this.user || !this.workspaceUrl || !this.editingUri) return
+    const entry = this.entries.find(candidate => candidate.resource.uri === this.editingUri)
+    if (!entry) {
+      this.error = 'The catalog entry is no longer available.'
+      return
+    }
     this.saving = true
     this.error = ''
     try {
       await updateCatalogResource(
         this.store, this.user, this.workspaceUrl,
-        this.editingUri, this.editPath, this.editTitle
+        this.editingUri, this.editPath, entry.title
       )
       this.cancelEdit()
       this.status = 'Catalog entry updated.'
@@ -136,6 +136,14 @@ export default class QuestionaireCatalogManager extends WebComponent {
     }[collection] ?? collection
   }
 
+  private groupedEntries (): Array<{ collection: string, entries: CatalogResourceEntry[] }> {
+    const collections = Array.from(new Set(this.entries.map(entry => entry.collection)))
+    return collections.map(collection => ({
+      collection,
+      entries: this.entries.filter(entry => entry.collection === collection)
+    }))
+  }
+
   render () {
     return html`
       <section class="catalog-manager" aria-labelledby="catalog-manager-title">
@@ -154,56 +162,55 @@ export default class QuestionaireCatalogManager extends WebComponent {
             Checking catalog resources…
           </div>
         ` : this.entries.length ? html`
-          <div class="entries">
-            ${this.entries.map(entry => html`
-              <article class="entry ${entry.exists ? '' : 'entry--missing'}">
-                <div class="entry-status" aria-label=${entry.exists ? 'Resource found' : 'Resource not found'}>
-                  ${entry.exists
-                    ? html`<icon-lucide-check-circle-2 aria-hidden="true"></icon-lucide-check-circle-2>`
-                    : html`<icon-lucide-alert-triangle aria-hidden="true"></icon-lucide-alert-triangle>`}
-                </div>
-                <div class="entry-details">
-                  ${this.editingUri === entry.resource.uri
-                    ? html`
-                      <div class="entry-edit">
-                        <label>
-                          Resource URL
-                          <input aria-label="Resource URL" .value=${this.editPath}
-                            @input=${(event: Event) => { this.editPath = (event.target as HTMLInputElement).value }}>
-                        </label>
-                        <label>
-                          Title
-                          <input aria-label="Catalog title" .value=${this.editTitle}
-                            @input=${(event: Event) => { this.editTitle = (event.target as HTMLInputElement).value }}>
-                        </label>
-                      </div>
-                    `
-                    : html`<h2><a href=${entry.resource.uri.split('#', 1)[0]!} target="_blank" rel="noreferrer">${entry.title}</a></h2>`}
-                  <span class="collection">${this.collectionLabel(entry.collection)}</span>
-                  ${entry.exists ? nothing : html`<p class="missing">This resource could not be found. Edit the path or remove this catalog entry.${entry.error ? ` ${entry.error}` : ''}</p>`}
-                </div>
-                <div class="entry-actions">
-                  ${this.editingUri === entry.resource.uri
-                    ? html`
-                      <solid-ui-button variant="primary" ?disabled=${this.saving}
-                        @click=${() => { void this.saveEdit() }}>Save</solid-ui-button>
-                      <solid-ui-button variant="secondary" ?disabled=${this.saving}
-                        @click=${this.cancelEdit}>Cancel</solid-ui-button>
-                    `
-                    : html`
-                      <solid-ui-button variant="ghost" aria-label="Edit catalog entry"
-                        ?disabled=${this.saving} @click=${() => this.beginEdit(entry)}>
-                        <icon-lucide-pencil slot="icon" aria-hidden="true"></icon-lucide-pencil>
-                      </solid-ui-button>
-                      <solid-ui-button variant="ghost" aria-label="Remove catalog entry"
-                        ?disabled=${this.saving} @click=${() => { void this.removeEntry(entry) }}>
-                        <icon-lucide-trash-2 slot="icon" aria-hidden="true"></icon-lucide-trash-2>
-                      </solid-ui-button>
-                    `}
-                </div>
-              </article>
-            `)}
-          </div>
+          ${this.groupedEntries().map(group => html`
+            <section class="entry-group" aria-labelledby=${`catalog-group-${group.collection}`}>
+              <h2 class="entry-group-title" id=${`catalog-group-${group.collection}`}>${this.collectionLabel(group.collection)}</h2>
+              <div class="entries">
+                ${group.entries.map(entry => html`
+                  <article class="entry ${entry.exists ? '' : 'entry--missing'}">
+                    <div class="entry-status" aria-label=${entry.exists ? 'Resource found' : 'Resource not found'}>
+                      ${entry.exists
+                        ? html`<icon-lucide-check-circle-2 aria-hidden="true"></icon-lucide-check-circle-2>`
+                        : html`<icon-lucide-alert-triangle aria-hidden="true"></icon-lucide-alert-triangle>`}
+                    </div>
+                    <div class="entry-details">
+                      ${this.editingUri === entry.resource.uri
+                        ? html`
+                          <div class="entry-edit">
+                            <label>
+                              Resource URL
+                              <input aria-label="Resource URL" .value=${this.editPath}
+                                @input=${(event: Event) => { this.editPath = (event.target as HTMLInputElement).value }}>
+                            </label>
+                          </div>
+                        `
+                        : html`<h3><a href=${entry.resource.uri.split('#', 1)[0]!} target="_blank" rel="noreferrer">${entry.title}</a></h3>`}
+                      ${entry.exists ? nothing : html`<p class="missing">This resource could not be found. Edit the path or remove this catalog entry.${entry.error ? ` ${entry.error}` : ''}</p>`}
+                    </div>
+                    <div class="entry-actions">
+                      ${this.editingUri === entry.resource.uri
+                        ? html`
+                          <solid-ui-button variant="primary" ?disabled=${this.saving}
+                            @click=${() => { void this.saveEdit() }}>Save</solid-ui-button>
+                          <solid-ui-button variant="secondary" ?disabled=${this.saving}
+                            @click=${this.cancelEdit}>Cancel</solid-ui-button>
+                        `
+                        : html`
+                          <solid-ui-button variant="ghost" aria-label="Edit catalog entry"
+                            ?disabled=${this.saving} @click=${() => this.beginEdit(entry)}>
+                            <icon-lucide-pencil slot="icon" aria-hidden="true"></icon-lucide-pencil>
+                          </solid-ui-button>
+                          <solid-ui-button variant="ghost" aria-label="Remove catalog entry"
+                            ?disabled=${this.saving} @click=${() => { void this.removeEntry(entry) }}>
+                            <icon-lucide-trash-2 slot="icon" aria-hidden="true"></icon-lucide-trash-2>
+                          </solid-ui-button>
+                        `}
+                    </div>
+                  </article>
+                `)}
+              </div>
+            </section>
+          `)}
         ` : html`
           <div class="empty">
             <h2>Your catalog is empty</h2>
