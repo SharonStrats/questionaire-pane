@@ -1442,16 +1442,21 @@ async function renderLibrary (me: NamedNode): Promise<void> {
     const folderUrl = resource.uri.endsWith('/index.ttl')
       ? resource.uri.replace(/index\.ttl$/, '')
       : resource.uri.slice(0, resource.uri.lastIndexOf('/') + 1)
-    void renderEnglishPractice(
-      me,
-      detail.practiceType,
-      detail.practiceType === 'paragraph' ? 'custom-paragraph' : 'custom',
-      detail.prompt ?? '',
-      folderUrl,
-      undefined,
-      false,
-      resource
-    ).catch(error => {
+    void (async () => {
+      await loadResource(store, resource)
+      const prompt = detail.prompt ??
+        store.any(sym(`${resource.uri}#this`), quizVocabulary('prompt'), undefined, resource)?.value ?? ''
+      await renderEnglishPractice(
+        me,
+        detail.practiceType!,
+        detail.practiceType === 'paragraph' ? 'custom-paragraph' : 'custom',
+        prompt,
+        folderUrl,
+        undefined,
+        false,
+        resource
+      )
+    })().catch(error => {
       message(`Unable to open writing question: ${error instanceof Error ? error.message : String(error)}`, 'error')
     })
   })
