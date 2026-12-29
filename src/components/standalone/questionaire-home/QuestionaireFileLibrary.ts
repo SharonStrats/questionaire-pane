@@ -52,7 +52,8 @@ export default class QuestionaireFileLibrary extends WebComponent {
   }
 
   private renderCard (entry: QuestionnaireEntry) {
-    const kind = entry.kind === 'quiz' ? 'quiz' : 'survey'
+    const kind = entry.kind
+    const kindLabel = kind === 'learning-module' ? 'learning module' : kind
     const discoveryButton = (scope: 'public' | 'private', indexed: boolean) => {
       const icon = scope === 'public'
         ? (indexed ? discoverPublicActiveIcon : discoverPublicIcon)
@@ -75,7 +76,7 @@ export default class QuestionaireFileLibrary extends WebComponent {
           </div>
           <div class="questionaire-home-card-copy">
             <button class="questionaire-home-card-title" type="button" @click=${() => this.dispatchAction('questionaire-home-open', entry.subject)}>${entry.title}</button>
-            <span class="questionaire-home-kind questionaire-home-kind--${kind}">${kind}</span>
+            <span class="questionaire-home-kind questionaire-home-kind--${kind}">${kindLabel}</span>
             <p class="questionaire-home-card-description">${entry.description || 'A questionnaire ready to share and respond to.'}</p>
           </div>
           <solid-ui-button class="questionaire-home-edit" variant="ghost" aria-label="Edit questionnaire"

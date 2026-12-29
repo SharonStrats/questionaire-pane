@@ -762,7 +762,8 @@ h1 {
   letter-spacing: 0.2px;
   text-transform: uppercase;
 }
-.questionaire-home-kind--survey {
+.questionaire-home-kind--survey,
+.questionaire-home-kind--learning-module {
   color: #087c67;
   background: #e8f7f2;
 }
