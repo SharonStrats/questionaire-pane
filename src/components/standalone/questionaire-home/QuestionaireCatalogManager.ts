@@ -163,11 +163,8 @@ export default class QuestionaireCatalogManager extends WebComponent {
                     : html`<icon-lucide-alert-triangle aria-hidden="true"></icon-lucide-alert-triangle>`}
                 </div>
                 <div class="entry-details">
-                  <h2>${entry.title}</h2>
+                  <h2><a href=${entry.resource.uri.split('#', 1)[0]!} target="_blank" rel="noreferrer">${entry.title}</a></h2>
                   <span class="collection">${this.collectionLabel(entry.collection)}</span>
-                  <a href=${entry.resource.uri.split('#', 1)[0]!} target="_blank" rel="noreferrer">
-                    ${entry.resource.uri.split('#', 1)[0]!}
-                  </a>
                   ${entry.exists ? nothing : html`<p class="missing">This resource could not be found. Edit the path or remove this catalog entry.${entry.error ? ` ${entry.error}` : ''}</p>`}
                 </div>
                 <div class="entry-actions">
