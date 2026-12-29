@@ -563,6 +563,17 @@ async function createWritingPractice (
     { writingPractice: { resource: created.resource, title: created.title, practiceType: created.practiceType } },
     catalogWorkspaceUrl
   )
+  const home = app.querySelector<QuestionaireHome>('questionaire-home')
+  if (home) {
+    home.writingPracticeEntries = [
+      ...home.writingPracticeEntries.filter(entry => entry.resource.uri !== created.resource.uri),
+      {
+        resource: created.resource,
+        title: created.title,
+        practiceType: created.practiceType
+      }
+    ].sort((left, right) => left.title.localeCompare(right.title))
+  }
   await renderEnglishPractice(
     me,
     created.practiceType,
@@ -1407,19 +1418,26 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       practiceType?: EnglishPracticeType
       title?: string
       prompt?: string
-      folderUrl?: string
+      resource?: NamedNode
     }>).detail
-    if (!detail?.title || !detail.folderUrl ||
+    if (!detail?.title || !detail.resource ||
         (detail.practiceType !== 'paragraph' && detail.practiceType !== 'essay')) {
       message('Unable to open the selected writing question.', 'error')
       return
     }
+    const resource = detail.resource
+    const folderUrl = resource.uri.endsWith('/index.ttl')
+      ? resource.uri.replace(/index\.ttl$/, '')
+      : resource.uri.slice(0, resource.uri.lastIndexOf('/') + 1)
     void renderEnglishPractice(
       me,
       detail.practiceType,
       detail.practiceType === 'paragraph' ? 'custom-paragraph' : 'custom',
-      detail.prompt ?? detail.title,
-      detail.folderUrl
+      detail.prompt ?? '',
+      folderUrl,
+      undefined,
+      false,
+      resource
     ).catch(error => {
       message(`Unable to open writing question: ${error instanceof Error ? error.message : String(error)}`, 'error')
     })

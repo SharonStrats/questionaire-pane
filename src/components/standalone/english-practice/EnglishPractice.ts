@@ -202,11 +202,12 @@ export default class EnglishPractice extends WebComponent {
   }
 
   private get promptLocked (): boolean {
-    return Boolean(this.initialPromptId) || !this.canEditPrompt
+    if (this.initialPromptId && !this.practiceResource) return true
+    return !this.canEditPrompt
   }
 
   private get canEditPrompt (): boolean {
-    if (this.initialPromptId) return false
+    if (this.initialPromptId && !this.practiceResource) return false
     if (!this.practiceResource) return true
     if (!this.store || !this.user) return false
     const subject = sym(`${this.practiceResource.uri}#this`)

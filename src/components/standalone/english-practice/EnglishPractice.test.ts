@@ -83,6 +83,30 @@ describe('English practice submission', () => {
     expect(element.shadowRoot?.querySelector<HTMLTextAreaElement>('.english-paragraph-response-field textarea')?.disabled).toBe(false)
   })
 
+  it('lets the owner edit a custom paragraph resource', async () => {
+    const user = sym('https://pod.example/profile#me')
+    const resource = sym('https://pod.example/workspace/my-paragraph.ttl')
+    const store = { any: vi.fn().mockReturnValue(user) } as unknown as LiveStore
+    mocks.loadDraft.mockResolvedValue({
+      practiceType: 'paragraph',
+      promptId: 'custom-paragraph',
+      prompt: 'Explain how the setting shapes the story.',
+      response: '',
+      updatedAt: '2026-11-18T10:00:00.000Z'
+    })
+    const element = document.createElement('questionaire-english-practice') as EnglishPractice
+    element.initialPromptId = 'custom-paragraph'
+    element.practiceResource = resource
+    element.store = store
+    element.user = user
+    element.workspaceUrl = 'https://pod.example/workspace/'
+    document.body.append(element)
+
+    await vi.waitFor(() => expect(element.shadowRoot?.querySelector('.english-custom-prompt')).not.toBeNull())
+    expect(element.shadowRoot?.querySelector<HTMLElement & { disabled: boolean }>('.english-custom-prompt questionaire-pane-formatted-text-editor')?.disabled).toBe(false)
+    expect(element.shadowRoot?.querySelector<HTMLSelectElement>('[aria-label="Grade"]')?.disabled).toBe(false)
+  })
+
   it('supports a custom paragraph question and persists its draft', async () => {
     let savedDraft: EnglishPracticeDraft | undefined
     mocks.saveDraft.mockImplementation(async (_store, _user, _workspace, draft) => { savedDraft = draft })

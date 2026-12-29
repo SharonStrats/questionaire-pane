@@ -90,7 +90,7 @@ export default class QuestionaireEnglishAssignments extends WebComponent {
         practiceType: entry.practiceType,
         title: entry.title,
         prompt: entry.prompt,
-        folderUrl: entry.resource.uri.replace(/index\.ttl$/, '')
+        resource: entry.resource
       }
     }))
   }
