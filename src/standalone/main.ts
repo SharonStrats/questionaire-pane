@@ -1822,26 +1822,11 @@ async function renderLibrary (me: NamedNode): Promise<void> {
     })
     void Promise.all([
       loadWritingPracticeResources(store, me, workspaceUrl),
-      loadEnglishPracticeAttempts(store, me, workspaceUrl),
-      loadStudyModules(store, me, workspaceUrl)
-    ]).then(async ([entries, attempts, modules]) => {
+      loadEnglishPracticeAttempts(store, me, workspaceUrl)
+    ]).then(async ([entries, attempts]) => {
       const catalogEntries = workspaceCatalog?.lists?.writingPractice ?? []
       home.writingPracticeEntries = entries
       home.writingPracticeAttempts = attempts
-      home.studyModules = modules
-      for (const module of modules) {
-        const alreadyCatalogued = workspaceCatalog?.lists?.studyModules?.some(entry =>
-          entry.resource.uri === module.resource.uri
-        )
-        if (alreadyCatalogued) continue
-        const catalogError = await recordWorkspaceCatalogChange(store, me, {
-          studyModule: { resource: module.resource, title: module.title }
-        }, workspaceUrl)
-        if (catalogError) {
-          home.status = catalogError
-          home.statusKind = 'error'
-        }
-      }
       const knownResources = new Set(catalogEntries.map(entry => entry.resource.uri))
       const missingCatalogEntries = entries.filter(entry => !knownResources.has(entry.resource.uri))
       for (const entry of missingCatalogEntries) {
@@ -1856,7 +1841,6 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       home.statusKind = 'error'
     }).finally(() => {
       home.loadingWritingPractice = false
-      home.loadingStudyModules = false
     })
     const catalogStartedAt = performance.now()
     try {
@@ -1869,11 +1853,24 @@ async function renderLibrary (me: NamedNode): Promise<void> {
           loadStudyModules(store, me, module.resource.uri.replace(/index\.ttl$/, ''))
         ))
         const indexedModules = catalogModules.flat()
-        if (indexedModules.length) {
-          home.studyModules = [
-            ...indexedModules,
-            ...home.studyModules.filter(module => !indexedModules.some(indexed => indexed.resource.uri === module.resource.uri))
-          ]
+        home.studyModules = indexedModules
+        home.loadingStudyModules = false
+        if (!(catalog.lists.studyModules?.length)) {
+          void loadStudyModules(store, me, workspaceUrl).then(async modules => {
+            home.studyModules = modules
+            for (const module of modules) {
+              const catalogError = await recordWorkspaceCatalogChange(store, me, {
+                studyModule: { resource: module.resource, title: module.title }
+              }, workspaceUrl)
+              if (catalogError) {
+                home.status = catalogError
+                home.statusKind = 'error'
+              }
+            }
+          }).catch(error => {
+            home.status = userFacingError(error, 'Unable to load Study Modules.', 'Unable to load Study Modules.')
+            home.statusKind = 'error'
+          })
         }
       }
       workspaceCatalog = catalog
@@ -1882,6 +1879,7 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       setStatus(`Unable to read the workspace catalog: ${error instanceof Error ? error.message : String(error)}`, 'error')
     } finally {
       logPerformance('workspace catalog', catalogStartedAt)
+      home.loadingStudyModules = false
     }
     void (async () => {
       const storageUrl = await findStorageContainer(me)
