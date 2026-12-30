@@ -42,6 +42,9 @@ export const questionairePredicates = {
     originalText: quiz('originalText'),
     revision: quiz('revision'),
     sentenceAssessment: quiz('sentenceAssessment'),
+    linkReview: quiz('linkReview'),
+    linkPositions: quiz('linkPositions'),
+    linkAssessment: quiz('linkAssessment'),
     assistanceLevel: quiz('assistanceLevel'),
     reviewed: quiz('reviewed')
   },

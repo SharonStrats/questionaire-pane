@@ -21,6 +21,10 @@ describe('app services authenticated transport', () => {
     expect(json.redirect).toBe('error')
     expect(json.headers.get('Content-Type')).toBe('application/json')
     expect(await json.text()).toBe('{"answer":"test"}')
+    expect(session.authFetch.mock.calls[0][2]).toEqual({
+      htu: `${endpoint}/api/grade/short-answer`,
+      htm: 'POST'
+    })
     const body = new FormData()
     body.append('file', new Blob(['hello']), 'test.txt')
     await fetch(`${endpoint}/api/import/document`, { method: 'POST', body })

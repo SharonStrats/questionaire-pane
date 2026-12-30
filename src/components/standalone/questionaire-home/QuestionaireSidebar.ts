@@ -18,7 +18,7 @@ import '~icons/lucide/flame'
 import '~icons/lucide/pen-line'
 import '~icons/lucide/layers-3'
 
-export type QuestionaireSidebarNav = 'home' | 'friends' | 'contacts' | 'writing-assignments' | 'writing-practice' | 'study-modules' | 'documents' | 'inbox' | 'quizzes' | 'study-cards' | 'questionnaires' | 'surveys' | 'results' | 'tracker'
+export type QuestionaireSidebarNav = 'home' | 'friends' | 'contacts' | 'writing-assignments' | 'writing-practice' | 'sentence-workshop' | 'study-modules' | 'documents' | 'inbox' | 'quizzes' | 'study-cards' | 'questionnaires' | 'surveys' | 'results' | 'tracker'
 export type QuestionaireSidebarArea = 'learning' | 'content'
 export type QuestionaireSidebarSelection = QuestionaireSidebarItemSelection
 
@@ -110,7 +110,12 @@ export default class QuestionaireSidebar extends WebComponent {
       ${render('results', 'Review results', html`<icon-lucide-list-checks aria-hidden="true"></icon-lucide-list-checks>`)}
       ${render('tracker', 'Study Planner', html`<icon-lucide-list-checks aria-hidden="true"></icon-lucide-list-checks>`)}
       ${render('documents', 'My Documents', html`<icon-lucide-file-text aria-hidden="true"></icon-lucide-file-text>`)}
-      ${render('writing-practice', 'My Writing Practice', html`<icon-lucide-square-pen aria-hidden="true"></icon-lucide-square-pen>`)}
+      <div class="questionaire-home-sidebar-group">
+        <span class="questionaire-home-sidebar-group-title">English</span>
+        ${render('writing-practice', 'Paragraph Practice', html`<icon-lucide-square-pen aria-hidden="true"></icon-lucide-square-pen>`, { activity: 'paragraph', subitem: true })}
+        ${render('writing-practice', 'Essay Practice', html`<icon-lucide-file-text aria-hidden="true"></icon-lucide-file-text>`, { activity: 'essay', subitem: true })}
+        ${render('sentence-workshop', 'Sentence Workshop', html`<icon-lucide-pen-line aria-hidden="true"></icon-lucide-pen-line>`, { subitem: true })}
+      </div>
       ${render('study-modules', 'My Study Modules', html`<icon-lucide-layers-3 aria-hidden="true"></icon-lucide-layers-3>`)}
     `
   }

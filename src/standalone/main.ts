@@ -34,6 +34,7 @@ import StudyModuleReadingDialog from '../components/standalone/questionaire-home
 import '../components/standalone/live-quiz/LiveQuiz'
 import '../components/standalone/live-quiz/LiveStudyCards'
 import '../components/standalone/english-practice/EnglishPractice'
+import '../components/standalone/sentence-workshop/SentenceWorkshopPractice'
 import '../questionairePane.css'
 import './standalone.css'
 import { isHttpUrl, loginReturnPath, parseStandaloneUrl } from './url'
@@ -844,6 +845,7 @@ async function renderEnglishPractice (
     message('A Questionnaires workspace is required for English practice.')
     return
   }
+
   setPageHeaderHidden(true)
   app.classList.add('app-home')
   app.showView(
@@ -865,6 +867,26 @@ async function renderEnglishPractice (
         .initialAttempt=${initialAttempt}
         .initialShowHistory=${initialShowHistory}
       ></questionaire-standalone-english-practice>
+    `,
+    app.currentViewKey === 'library'
+  )
+}
+
+function renderSentenceWorkshop (): void {
+  const endpoint = getAppServicesEndpoint({
+    dev: import.meta.env.DEV,
+    appServicesEndpoint: import.meta.env.VITE_SOLID_APP_SERVICES_ENDPOINT,
+    legacySidecarEndpoint: import.meta.env.VITE_QUIZ_SIDECAR_ENDPOINT
+  }) ?? ''
+  setPageHeaderHidden(true)
+  app.classList.add('app-home')
+  app.showView(
+    'sentence-workshop',
+    html`
+      <questionaire-standalone-sentence-workshop
+        .endpoint=${endpoint}
+        .grade=${10}
+      ></questionaire-standalone-sentence-workshop>
     `,
     app.currentViewKey === 'library'
   )
@@ -1169,6 +1191,9 @@ async function renderLibrary (me: NamedNode): Promise<void> {
      )
     })().catch(error => {
      message(`Unable to open English practice: ${error instanceof Error ? error.message : String(error)}`, 'error')
+    })
+    home.addEventListener('questionaire-home-open-sentence-workshop', () => {
+      renderSentenceWorkshop()
     })
     home.addEventListener('questionaire-home-open-english-attempts', () => {
       void renderEnglishPractice(me, 'paragraph', '', '', undefined, undefined, true).catch(error => {

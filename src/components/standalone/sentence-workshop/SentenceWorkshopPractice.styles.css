@@ -1,0 +1,290 @@
+:host {
+  display: block;
+  min-height: 100%;
+  color: var(--solid-ui-color-gray-800, #29213d);
+  font-family: var(--font-family-ui, "Atkinson Hyperlegible Next", "Inter", sans-serif);
+}
+
+:host .sentence-workshop-practice {
+  display: grid;
+  gap: 24px;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+:host .sentence-workshop-practice-back {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border: 1px solid var(--solid-ui-color-violet-100, #ddd6fe);
+  border-radius: 12px;
+  background: var(--solid-ui-color-white, #fff);
+  color: var(--solid-ui-color-primary, #6246d9);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+}
+
+:host .sentence-workshop-practice-back icon-lucide-arrow-left,
+:host .sentence-workshop-practice-kicker icon-lucide-pen-line,
+:host .sentence-workshop-practice-actions icon-lucide-list-checks,
+:host .sentence-workshop-practice-complete-icon icon-lucide-check,
+:host .sentence-workshop-practice-card li icon-lucide-check {
+  width: 16px;
+  height: 16px;
+}
+
+:host .sentence-workshop-practice-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 148px;
+  padding: 28px 32px;
+  border: 1px solid var(--solid-ui-color-violet-100, #ddd6fe);
+  border-radius: 24px;
+  background: linear-gradient(120deg, var(--solid-ui-color-violet-50, #f5f3ff), var(--solid-ui-color-teal-50, #f0fdfa));
+}
+
+:host .sentence-workshop-practice-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: var(--solid-ui-color-white, #fff);
+  color: var(--solid-ui-color-primary, #6246d9);
+  font-size: var(--solid-ui-font-size-sm, 0.875rem);
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+:host h1,
+:host h2,
+:host p {
+  margin-top: 0;
+}
+
+:host .sentence-workshop-practice-header h1 {
+  margin-bottom: 4px;
+  color: var(--solid-ui-color-gray-900, #241b3d);
+  font-size: var(--solid-ui-font-size-2xl, 1.5rem);
+}
+
+:host .sentence-workshop-practice-header p,
+:host .sentence-workshop-practice-card > p,
+:host .sentence-workshop-practice-complete p {
+  margin-bottom: 0;
+  color: var(--solid-ui-color-gray-600, #625875);
+  line-height: 1.5;
+}
+
+:host .sentence-workshop-practice-illustration {
+  display: grid;
+  width: 112px;
+  height: 112px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--solid-ui-color-violet-100, #ede9fe);
+  color: var(--solid-ui-color-primary, #6246d9);
+}
+
+:host .sentence-workshop-practice-illustration icon-lucide-pen-line {
+  width: 52px;
+  height: 52px;
+}
+
+:host .sentence-workshop-practice-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(280px, 0.8fr);
+  gap: 24px;
+}
+
+:host .sentence-workshop-practice-card {
+  padding: 24px;
+  border: 1px solid var(--solid-ui-color-gray-200, #e5e0ee);
+  border-radius: 20px;
+  background: var(--solid-ui-color-white, #fff);
+}
+
+:host .sentence-workshop-practice-card h2 {
+  margin-bottom: 8px;
+  color: var(--solid-ui-color-gray-900, #241b3d);
+  font-size: var(--solid-ui-font-size-xl, 1.25rem);
+}
+
+:host .sentence-workshop-practice-card label {
+  display: block;
+  margin-top: 24px;
+  margin-bottom: 8px;
+  font-size: var(--solid-ui-font-size-sm, 0.875rem);
+  font-weight: 600;
+}
+
+:host textarea {
+  width: 100%;
+  min-height: 220px;
+  box-sizing: border-box;
+  padding: 16px;
+  border: 1px solid var(--solid-ui-color-violet-100, #ddd6fe);
+  border-radius: 16px;
+  background: var(--solid-ui-color-violet-50, #fdfaff);
+  color: inherit;
+  font: inherit;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+:host textarea:focus {
+  outline: 3px solid var(--solid-ui-color-violet-200, #c4b5fd);
+  outline-offset: 2px;
+}
+
+:host .sentence-workshop-practice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+:host .sentence-workshop-practice-actions button,
+:host .sentence-workshop-practice-complete button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+}
+
+:host .sentence-workshop-practice-primary {
+  border: 1px solid var(--solid-ui-color-primary, #6246d9);
+  background: var(--solid-ui-color-primary, #6246d9);
+  color: var(--solid-ui-color-white, #fff);
+}
+
+:host .sentence-workshop-practice-primary:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+:host .sentence-workshop-practice-secondary {
+  border: 1px solid var(--solid-ui-color-violet-200, #c4b5fd);
+  background: var(--solid-ui-color-white, #fff);
+  color: var(--solid-ui-color-primary, #6246d9);
+}
+
+:host .sentence-workshop-practice-card--guide ul {
+  display: grid;
+  gap: 18px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+:host .sentence-workshop-practice-card--guide li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  color: var(--solid-ui-color-gray-600, #625875);
+  line-height: 1.4;
+}
+
+:host .sentence-workshop-practice-card--guide li icon-lucide-check {
+  flex: 0 0 16px;
+  color: var(--solid-ui-color-primary, #6246d9);
+}
+
+:host .sentence-workshop-practice-complete {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  padding: 24px;
+  border: 1px solid var(--solid-ui-color-teal-200, #99f6e4);
+  border-radius: 20px;
+  background: var(--solid-ui-color-teal-50, #f0fdfa);
+}
+
+:host .sentence-workshop-practice-complete-icon {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--solid-ui-color-teal-100, #ccfbf1);
+  color: var(--solid-ui-color-teal-700, #0f766e);
+}
+
+:host .sentence-workshop-practice-complete h2 {
+  margin-bottom: 8px;
+}
+
+:host .sentence-workshop-practice-complete button {
+  grid-column: 2;
+  justify-self: start;
+}
+
+@media (max-width: 768px) {
+  :host .sentence-workshop-practice-grid {
+    grid-template-columns: 1fr;
+  }
+
+  :host .sentence-workshop-practice {
+    padding: 16px;
+  }
+
+  :host .sentence-workshop-practice-header {
+    align-items: flex-start;
+    gap: 16px;
+    padding: 24px;
+  }
+
+  :host .sentence-workshop-practice-header h1 {
+    font-size: var(--solid-ui-font-size-xl, 1.25rem);
+  }
+
+  :host .sentence-workshop-practice-illustration {
+    width: 72px;
+    height: 72px;
+    flex: 0 0 72px;
+  }
+
+  :host .sentence-workshop-practice-illustration icon-lucide-pen-line {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+:host([layout='mobile']) .sentence-workshop-practice-grid {
+  grid-template-columns: 1fr;
+}
+
+:host([layout='mobile']) .sentence-workshop-practice {
+  padding: 16px;
+}
+
+:host([layout='mobile']) .sentence-workshop-practice-header {
+  align-items: flex-start;
+  gap: 16px;
+  padding: 24px;
+}
+
+:host([layout='mobile']) .sentence-workshop-practice-header h1 {
+  font-size: 2rem;
+}
+
+:host([layout='mobile']) .sentence-workshop-practice-illustration {
+  width: 72px;
+  height: 72px;
+  flex: 0 0 72px;
+}
+
+:host([layout='mobile']) .sentence-workshop-practice-illustration icon-lucide-pen-line {
+  width: 36px;
+  height: 36px;
+}

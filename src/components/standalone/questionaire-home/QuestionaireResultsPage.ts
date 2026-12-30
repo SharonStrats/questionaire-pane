@@ -28,6 +28,9 @@ export default class QuestionaireResultsPage extends WebComponent {
   @property({ attribute: false })
   accessor writingAttempts: EnglishPracticeAttempt[] = []
 
+  @property({ type: Boolean })
+  accessor loadingWritingPractice = false
+
   @state()
   private accessor entries: QuestionnaireResultSummary[] | undefined
 
@@ -112,9 +115,11 @@ export default class QuestionaireResultsPage extends WebComponent {
             <p class="kicker">${label}</p>
             <h2 id="${practiceType}-results-heading">${label} and feedback</h2>
           </div>
-          <span class="writing-results-count">${attempts.length} saved</span>
+          <span class="writing-results-count">${this.loadingWritingPractice ? 'Loading…' : `${attempts.length} saved`}</span>
         </div>
-        ${attempts.length ? html`
+        ${this.loadingWritingPractice
+          ? html`<div aria-busy="true">${this.renderLoading(`Loading saved ${practiceType} feedback…`)}</div>`
+          : attempts.length ? html`
           <div class="writing-results-list">
             ${attempts.map(attempt => html`
               <article class="writing-result-card">

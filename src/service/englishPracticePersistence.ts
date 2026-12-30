@@ -1,6 +1,7 @@
-import { blankNode, graph, literal, Namespace, serialize, sym, type LiveStore, type NamedNode } from 'rdflib'
+import { blankNode, graph, literal, Namespace, serialize, sym, type BlankNode, type LiveStore, type NamedNode } from 'rdflib'
 import { isEssayFeedback, type EssayFeedback } from './essayFeedbackClient'
 import type { SentenceWorkshopResponse } from './sentenceWorkshopClient'
+import type { SentenceLinkWorkshopResponse } from './sentenceLinkWorkshopClient'
 import { createContainerIfMissing, ensureTrailingSlash } from './types'
 import { error as debugError } from '../utils/debug'
 
@@ -44,12 +45,21 @@ export interface SentenceWorkshopSentence {
   assessment?: SentenceWorkshopResponse
 }
 
+export interface SentenceWorkshopLinkReview {
+  positions: number[]
+  originalText: string
+  revision: string
+  reviewed: boolean
+  assessment?: SentenceLinkWorkshopResponse
+}
+
 export interface SentenceWorkshopAttempt {
   id: string
   sourceAttemptId: string
   originalParagraph: string
   revisedParagraph: string
   sentences: SentenceWorkshopSentence[]
+  linkReview?: SentenceWorkshopLinkReview
   createdAt: string
 }
 
@@ -99,7 +109,7 @@ function statusOf (error: unknown): number | undefined {
   return failure.response?.status ?? failure.status
 }
 
-function requiredLiteral (store: LiveStore, subject: NamedNode, name: string, document: NamedNode): string {
+function requiredLiteral (store: LiveStore, subject: NamedNode | BlankNode, name: string, document: NamedNode): string {
   const values = store.each(subject, quiz(name), undefined, document)
   if (values.length !== 1 || values[0].termType !== 'Literal') {
     throw new Error(`Invalid English practice data: expected one ${name}.`)
@@ -525,8 +535,94 @@ export async function saveSentenceWorkshopAttempt (
           target.add(resource, quiz('sentenceAssessment'), literal(JSON.stringify(sentence.assessment)), document)
         }
       })
+      if (attempt.linkReview) {
+        const resource = blankNode()
+        target.add(subject, quiz('linkReview'), resource, document)
+        target.add(resource, quiz('linkPositions'), literal(JSON.stringify(attempt.linkReview.positions)), document)
+        target.add(resource, quiz('originalText'), literal(attempt.linkReview.originalText), document)
+        target.add(resource, quiz('revision'), literal(attempt.linkReview.revision), document)
+        target.add(resource, quiz('reviewed'), literal(String(attempt.linkReview.reviewed)), document)
+        if (attempt.linkReview.assessment) {
+          target.add(resource, quiz('linkAssessment'), literal(JSON.stringify(attempt.linkReview.assessment)), document)
+        }
+      }
     }, true)
   })
+}
+
+export async function loadSentenceWorkshopAttempts (
+  store: LiveStore,
+  user: NamedNode,
+  workspaceUrl: string,
+  sourceAttempt: EnglishPracticeAttempt
+): Promise<SentenceWorkshopAttempt[]> {
+  const root = `${ensureTrailingSlash(validHttpUri(workspaceUrl))}english-practice/`
+  const container = sym(`${root}workshops/`)
+  const loaded = await loadDocument(store, container)
+  if (!loaded.exists) return []
+  const sourceUri = englishPracticeAttemptResource(workspaceUrl, sourceAttempt).uri
+  const documents = store.each(container, ldp('contains'), undefined, container)
+    .filter((term): term is NamedNode => term.termType === 'NamedNode')
+  const results = (await Promise.all(documents.map(async document => {
+    const attemptLoaded = await loadDocument(store, document)
+    if (!attemptLoaded.exists) return undefined
+    assertOwner(store, document, user)
+    const subject = rootFor(document)
+    const source = store.any(subject, quiz('sourceParagraph'), undefined, document)
+    if (!source || source.termType !== 'NamedNode' || (source as NamedNode).uri !== sourceUri) return undefined
+    const originalParagraph = requiredLiteral(store, subject, 'originalText', document)
+    const revisedParagraph = requiredLiteral(store, subject, 'revision', document)
+    const createdAt = requiredLiteral(store, subject, 'createdAt', document)
+    const id = document.uri.split('/').pop()?.replace(/\.ttl$/, '') ?? ''
+    const sentences = store.each(subject, quiz('sentence'), undefined, document).map(resource => {
+      const position = Number(requiredLiteral(store, resource as NamedNode | BlankNode, 'sentencePosition', document))
+      const originalText = requiredLiteral(store, resource as NamedNode | BlankNode, 'originalText', document)
+      const revision = requiredLiteral(store, resource as NamedNode | BlankNode, 'revision', document)
+      const reviewed = requiredLiteral(store, resource as NamedNode | BlankNode, 'reviewed', document) === 'true'
+      const sentenceResource = resource as NamedNode | BlankNode
+      const serializedAssessment = store.anyValue(sentenceResource, quiz('sentenceAssessment'), undefined, document)
+      let assessment: SentenceWorkshopResponse | undefined
+      if (serializedAssessment) assessment = JSON.parse(serializedAssessment) as SentenceWorkshopResponse
+      return {
+        position,
+        originalText,
+        revision,
+        reviewed,
+        ...(assessment ? { assessment } : {})
+      }
+    }).sort((left, right) => left.position - right.position)
+    const linkResource = store.any(subject, quiz('linkReview'), undefined, document)
+    let linkReview: SentenceWorkshopLinkReview | undefined
+    if (linkResource) {
+      const linkSubject = linkResource as NamedNode | BlankNode
+      const positionsValue = store.anyValue(linkSubject, quiz('linkPositions'), undefined, document)
+      const serializedAssessment = store.anyValue(linkSubject, quiz('linkAssessment'), undefined, document)
+      const positions = positionsValue ? JSON.parse(positionsValue) as number[] : []
+      const assessment = serializedAssessment
+        ? JSON.parse(serializedAssessment) as SentenceLinkWorkshopResponse
+        : undefined
+      linkReview = {
+        positions,
+        originalText: requiredLiteral(store, linkResource as NamedNode | BlankNode, 'originalText', document),
+        revision: requiredLiteral(store, linkResource as NamedNode | BlankNode, 'revision', document),
+        reviewed: requiredLiteral(store, linkResource as NamedNode | BlankNode, 'reviewed', document) === 'true',
+        ...(assessment ? { assessment } : {})
+      }
+    }
+    if (!/^[a-zA-Z0-9-]+$/.test(id) || !Number.isFinite(Date.parse(createdAt))) {
+      throw new Error('Invalid Sentence Workshop attempt metadata.')
+    }
+    return {
+      id,
+      sourceAttemptId: sourceAttempt.id,
+      originalParagraph,
+      revisedParagraph,
+      sentences,
+      ...(linkReview ? { linkReview } : {}),
+      createdAt
+    }
+  }))).filter((attempt): attempt is SentenceWorkshopAttempt => attempt !== undefined)
+  return results.sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt))
 }
 
 export async function loadEnglishPracticeAttempts (

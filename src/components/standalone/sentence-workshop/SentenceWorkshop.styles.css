@@ -170,6 +170,63 @@
   color: var(--solid-ui-color-red-700, #b42318);
 }
 
+:host .sentence-workshop-link-card {
+  display: grid;
+  gap: 16px;
+  margin-top: 24px;
+  padding: 20px;
+  border: 1px solid var(--solid-ui-color-teal-200, #99f6e4);
+  border-radius: 16px;
+  background: var(--solid-ui-color-teal-50, #f0fdfa);
+}
+
+:host .sentence-workshop-link-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+:host .sentence-workshop-link-header h2 {
+  margin: 0;
+}
+
+:host .sentence-workshop-link-header p {
+  margin: 0 0 6px;
+  color: var(--solid-ui-color-teal-700, #0f766e);
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+:host .sentence-workshop-reviewed-sequence {
+  display: grid;
+  gap: 10px;
+}
+
+:host .sentence-workshop-reviewed-sequence article {
+  padding: 12px;
+  border-left: 4px solid var(--solid-ui-color-teal-400, #2dd4bf);
+  border-radius: 8px;
+  background: var(--solid-ui-color-white, #fff);
+}
+
+:host .sentence-workshop-reviewed-sequence span {
+  color: var(--solid-ui-color-gray-600, #625875);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+:host .sentence-workshop-reviewed-sequence p {
+  margin: 4px 0 0;
+}
+
+:host .sentence-workshop-link-feedback {
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--solid-ui-color-white, #fff);
+}
+
 @media (max-width: 768px) {
   :host .sentence-workshop-layout {
     grid-template-columns: 1fr;

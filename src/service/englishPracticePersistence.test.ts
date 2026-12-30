@@ -279,7 +279,21 @@ describe('English practice Pod persistence', () => {
         originalText: 'Attempt source.',
         revision: 'Attempt source was revised.',
         reviewed: true
-      }]
+      }],
+      linkReview: {
+        positions: [0],
+        originalText: 'Attempt source was revised.',
+        revision: 'As a result, the revised sentence follows naturally.',
+        reviewed: true,
+        assessment: {
+          overallFeedback: 'The ideas connect clearly.',
+          focus: 'Keep the cause-and-effect relationship explicit.',
+          hint: 'Show why the second idea follows.',
+          exampleRevision: 'Therefore, the revised sentence follows naturally.',
+          revisionFeedback: 'The link is clear.',
+          revisionReady: true
+        }
+      }
     }
 
     await saveSentenceWorkshopAttempt(store, user, workspace, source, workshop)
@@ -288,5 +302,7 @@ describe('English practice Pod persistence', () => {
     expect(resource?.data).toContain('SentenceWorkshopAttempt')
     expect(resource?.data).toContain('sourceParagraph')
     expect(resource?.data).toContain('Attempt source was revised.')
+    expect(resource?.data).toContain('linkReview')
+    expect(resource?.data).toContain('The ideas connect clearly.')
   })
 })

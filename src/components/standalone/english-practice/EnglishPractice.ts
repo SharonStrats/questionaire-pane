@@ -20,12 +20,14 @@ import {
   englishPracticeDraftResource,
   loadEnglishPracticeAttempts,
   loadEnglishPracticeDraft,
+  loadSentenceWorkshopAttempts,
   deleteEnglishPracticeDraft,
   saveEnglishPracticeAttempt,
   saveSentenceWorkshopAttempt,
   saveEnglishPracticeDraft,
   type EnglishPracticeAttempt,
   type EnglishPracticeDraft,
+  type SentenceWorkshopAttempt,
   type EnglishPracticeType
 } from '../../../service/englishPracticePersistence'
 import StudyPlannerAddDialog from '../study-planner/StudyPlannerAddDialog'
@@ -148,6 +150,9 @@ export default class EnglishPractice extends WebComponent {
   private accessor showSentenceWorkshop = false
 
   @state()
+  private accessor sentenceWorkshopAttempt: SentenceWorkshopAttempt | undefined
+
+  @state()
   private accessor historyFilter: 'all' | EnglishPracticeType = 'all'
 
   @state()
@@ -206,6 +211,7 @@ export default class EnglishPractice extends WebComponent {
       this.feedbackAttempt = this.initialAttempt
       this.feedback = this.initialAttempt.feedback
       this.showHistory = false
+      await this.loadSentenceWorkshopForAttempt(this.initialAttempt)
     }
     if (this.initialShowHistory && !this.initialAttempt) await this.showAttempts()
   }
@@ -582,6 +588,7 @@ export default class EnglishPractice extends WebComponent {
       this.error = 'Your Pod is not ready to load English attempts.'
       return
     }
+
     this.loadingAttempts = true
     this.error = ''
     try {
@@ -591,6 +598,17 @@ export default class EnglishPractice extends WebComponent {
       this.error = `Unable to load your English attempts from your Pod: ${error instanceof Error ? error.message : String(error)}`
     } finally {
       this.loadingAttempts = false
+    }
+  }
+
+  private async loadSentenceWorkshopForAttempt (attempt: EnglishPracticeAttempt): Promise<void> {
+    this.sentenceWorkshopAttempt = undefined
+    if (!this.store || !this.user || !this.workspaceUrl) return
+    try {
+      const attempts = await loadSentenceWorkshopAttempts(this.store, this.user, this.workspaceUrl, attempt)
+      this.sentenceWorkshopAttempt = attempts[0]
+    } catch (error) {
+      this.error = `Unable to load Sentence Workshop feedback: ${error instanceof Error ? error.message : String(error)}`
     }
   }
 
@@ -660,6 +678,7 @@ export default class EnglishPractice extends WebComponent {
     this.feedbackAttempt = attempt
     this.feedback = attempt.feedback
     this.showHistory = false
+    void this.loadSentenceWorkshopForAttempt(attempt)
     if (attempt.practiceType === 'essay') this.scheduleDraftSave()
   }
 
@@ -724,6 +743,7 @@ export default class EnglishPractice extends WebComponent {
           originalParagraph: this.feedbackAttempt.response,
           revisedParagraph: event.detail.paragraph,
           sentences: event.detail.sentences,
+          ...(event.detail.linkReview ? { linkReview: event.detail.linkReview } : {}),
           createdAt: new Date().toISOString()
         })
       }
@@ -732,11 +752,12 @@ export default class EnglishPractice extends WebComponent {
       return
     }
     this.showSentenceWorkshop = false
+    this.sentenceWorkshopAttempt = undefined
     this.responseText = event.detail.paragraph
     this.feedback = undefined
     this.feedbackAttempt = undefined
     this.error = ''
-    this.scheduleDraftSave()
+    await this.assess()
   }
 
   private async assess (): Promise<void> {
@@ -1078,7 +1099,9 @@ export default class EnglishPractice extends WebComponent {
           </button>
           ${this.feedbackAttempt ? html`
             <button type="button" class="english-practice-history-button" ?disabled=${this.loading}
-              @click=${this.openSentenceWorkshop}>Analyze sentences</button>
+              @click=${this.openSentenceWorkshop}>
+              ${this.sentenceWorkshopAttempt ? 'Review sentence workshop' : 'Analyze sentences'}
+            </button>
           ` : nothing}
         </section>
         ${this.feedbackAttempt ? html`
@@ -1326,6 +1349,7 @@ export default class EnglishPractice extends WebComponent {
                     .assignment=${feedbackAttempt.prompt}
                     .grade=${this.grade}
                     .paragraphFeedback=${this.feedback}
+                    .initialAttempt=${this.sentenceWorkshopAttempt}
                     @questionaire-sentence-workshop-completed=${(event: CustomEvent<SentenceWorkshopCompletedDetail>) =>
                       { void this.finishSentenceWorkshop(event) }}
                   ></questionaire-sentence-workshop>`

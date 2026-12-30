@@ -3,12 +3,19 @@ import { customElement, WebComponent } from 'solid-ui'
 import { property, state } from 'lit/decorators.js'
 import styles from './SentenceWorkshop.styles.css'
 import { SentenceWorkshopClient, type SentenceWorkshopResponse } from '../../../service/sentenceWorkshopClient'
+import {
+  SentenceLinkWorkshopClient,
+  type SentenceLinkWorkshopAssistanceLevel,
+  type SentenceLinkWorkshopResponse
+} from '../../../service/sentenceLinkWorkshopClient'
 import type { EssayFeedback } from '../../../service/essayFeedbackClient'
+import type { SentenceWorkshopAttempt } from '../../../service/englishPracticePersistence'
 
 interface SentenceEntry {
   original: string
   revision: string
   assessment?: SentenceWorkshopResponse
+  assistanceLevel?: 'identify' | 'hint' | 'example'
   reviewed: boolean
 }
 
@@ -21,6 +28,13 @@ export interface SentenceWorkshopCompletedDetail {
     reviewed: boolean
     assessment?: SentenceWorkshopResponse
   }>
+  linkReview?: {
+    positions: number[]
+    originalText: string
+    revision: string
+    reviewed: boolean
+    assessment?: SentenceLinkWorkshopResponse
+  }
 }
 
 interface SentenceSegment {
@@ -61,6 +75,9 @@ export default class SentenceWorkshop extends WebComponent {
   @property({ attribute: false })
   accessor paragraphFeedback: EssayFeedback | undefined
 
+  @property({ attribute: false })
+  accessor initialAttempt: SentenceWorkshopAttempt | undefined
+
   @state()
   private accessor sentences: SentenceEntry[] = []
 
@@ -73,10 +90,59 @@ export default class SentenceWorkshop extends WebComponent {
   @state()
   private accessor error = ''
 
+  @state()
+  private accessor showLinkWorkshop = false
+
+  @state()
+  private accessor linkAssessment: SentenceLinkWorkshopResponse | undefined
+
+  @state()
+  private accessor linkRevision = ''
+
+  @state()
+  private accessor linkAssistanceLevel: SentenceLinkWorkshopAssistanceLevel | undefined
+
+  @state()
+  private accessor linkReviewed = false
+
+  @state()
+  private accessor linkRevisionEvaluated = false
+
+  @state()
+  private accessor linkSentencePositions: number[] = []
+
   protected willUpdate (changed: Map<PropertyKey, unknown>): void {
     if (changed.has('paragraph')) {
       this.sentences = segmentSentences(this.paragraph).map(original => ({ original, revision: '', reviewed: false }))
       this.selectedIndex = 0
+      this.showLinkWorkshop = false
+      this.linkAssessment = undefined
+      this.linkRevision = ''
+      this.linkAssistanceLevel = undefined
+      this.linkReviewed = false
+      this.linkRevisionEvaluated = false
+      this.linkSentencePositions = []
+    }
+    if (changed.has('initialAttempt') && this.initialAttempt &&
+        this.initialAttempt.originalParagraph === this.paragraph) {
+      this.sentences = segmentSentences(this.paragraph).map((original, position) => {
+        const saved = this.initialAttempt?.sentences.find(sentence => sentence.position === position)
+        return {
+          original,
+          revision: saved?.revision ?? '',
+          ...(saved?.assessment ? { assessment: saved.assessment } : {}),
+          ...(saved?.assessment ? { assistanceLevel: 'identify' as const } : {}),
+          reviewed: saved?.reviewed ?? false
+        }
+      })
+      this.linkSentencePositions = this.initialAttempt.linkReview?.positions ?? []
+      if (this.initialAttempt.linkReview) {
+        this.linkAssessment = this.initialAttempt.linkReview.assessment
+        this.linkRevision = this.initialAttempt.linkReview.revision
+        this.linkReviewed = this.initialAttempt.linkReview.reviewed
+        this.linkRevisionEvaluated = Boolean(this.initialAttempt.linkReview.assessment)
+        this.showLinkWorkshop = false
+      }
     }
   }
 
@@ -113,7 +179,13 @@ export default class SentenceWorkshop extends WebComponent {
         ...(revision !== undefined ? { revision } : {})
       })
       this.sentences = this.sentences.map((entry, index) => index === this.selectedIndex
-        ? { ...entry, assessment, revision: revision ?? entry.revision, reviewed: Boolean(assessment.revisionReady || entry.reviewed) }
+        ? {
+            ...entry,
+            assessment,
+            assistanceLevel,
+            revision: revision ?? entry.revision,
+            reviewed: Boolean(assessment.revisionReady || entry.reviewed)
+          }
         : entry)
     } catch (error) {
       this.error = error instanceof Error ? error.message : 'Unable to analyse this sentence.'
@@ -127,25 +199,192 @@ export default class SentenceWorkshop extends WebComponent {
       index === this.selectedIndex ? { ...entry, revision: value } : entry)
   }
 
+  private get reviewedSentences (): SentenceEntry[] {
+    return this.sentences.filter(sentence => sentence.reviewed)
+  }
+
+  private get linkSentences (): SentenceEntry[] {
+    return this.sentences.filter((_sentence, position) => this.linkSentencePositions.includes(position))
+  }
+
+  private paragraphAssessment (): { score?: number, feedback?: string } | undefined {
+    if (!this.paragraphFeedback) return undefined
+    const scored = this.paragraphFeedback.criterionFeedback?.filter(item => item.score !== undefined) ?? []
+    const score = scored.reduce((total, item) => total + (item.score ?? 0), 0)
+    const max = scored.reduce((total, item) => total + (item.maxScore ?? 5), 0)
+    return {
+      ...(score !== undefined && max ? { score: Math.round(score / max * 100) } : {}),
+      feedback: this.paragraphFeedback.overallFeedback
+    }
+  }
+
+  private openLinkWorkshop (): void {
+    if (this.reviewedSentences.length < 2) {
+      this.error = 'Review at least two sentences before checking how they link together.'
+      return
+    }
+    this.showLinkWorkshop = true
+    this.linkSentencePositions = this.sentences
+      .map((_sentence, position) => position)
+      .filter(position => this.sentences[position]?.reviewed)
+    this.linkRevision = this.linkSentences
+      .map(sentence => sentence.revision.trim() || sentence.original)
+      .join(' ')
+    this.linkReviewed = false
+    this.linkRevisionEvaluated = false
+    void this.requestLinkAnalysis('identify')
+  }
+
+  private async requestLinkAnalysis (
+    assistanceLevel: SentenceLinkWorkshopAssistanceLevel,
+    revision?: string
+  ): Promise<void> {
+    if (this.linkSentences.length < 2 || !this.endpoint) return
+    this.loading = true
+    this.error = ''
+    try {
+      const response = await new SentenceLinkWorkshopClient({ endpoint: this.endpoint }).assess({
+        paragraph: this.paragraph,
+        assignment: this.assignment,
+        grade: this.grade,
+        paragraphAssessment: this.paragraphAssessment(),
+        reviewedSentences: this.linkSentences.map((sentence, index) => ({
+          position: this.linkSentencePositions[index],
+          text: sentence.revision.trim() || sentence.original
+        })),
+        assistanceLevel,
+        ...(revision !== undefined ? { revision } : {})
+      })
+      this.linkAssessment = response
+      this.linkAssistanceLevel = assistanceLevel
+      if (revision !== undefined) this.linkRevision = revision
+      this.linkRevisionEvaluated = revision !== undefined
+      this.linkReviewed = Boolean(response.revisionReady || this.linkReviewed)
+    } catch (error) {
+      this.error = error instanceof Error ? error.message : 'Unable to analyse the sentence links.'
+    } finally {
+      this.loading = false
+    }
+  }
+
+  private updateLinkRevision (value: string): void {
+    this.linkRevision = value
+    this.linkReviewed = false
+    this.linkRevisionEvaluated = false
+  }
+
+  private get hasCompletedLinkReview (): boolean {
+    return this.linkReviewed || this.linkRevisionEvaluated || Boolean(this.linkAssessment?.revisionReady)
+  }
+
+  private assembledParagraph (): string {
+    if (!this.hasCompletedLinkReview || !this.linkRevision.trim()) {
+      return this.sentences.map(sentence => sentence.revision.trim() || sentence.original).join(' ')
+    }
+    const reviewed = new Set(this.linkSentences)
+    let inserted = false
+    return this.sentences
+      .map(sentence => {
+        if (!reviewed.has(sentence)) return sentence.revision.trim() || sentence.original
+        if (inserted) return ''
+        inserted = true
+        return this.linkRevision.trim()
+      })
+      .filter(Boolean)
+      .join(' ')
+  }
+
   private finishWorkshop (): void {
     if (!this.sentences.length || this.sentences.some(sentence => !sentence.reviewed)) {
       this.error = 'Review and revise each sentence before putting your paragraph back together.'
+      return
+    }
+    if (this.showLinkWorkshop && !this.hasCompletedLinkReview) {
+      this.error = 'Finish reviewing the sentence links before putting your paragraph back together.'
       return
     }
     this.dispatchEvent(new CustomEvent('questionaire-sentence-workshop-completed', {
       bubbles: true,
       composed: true,
       detail: {
-        paragraph: this.sentences.map(sentence => sentence.revision.trim() || sentence.original).join(' '),
+        paragraph: this.assembledParagraph(),
         sentences: this.sentences.map((sentence, position) => ({
           originalText: sentence.original,
           revision: sentence.revision.trim() || sentence.original,
           position,
           reviewed: sentence.reviewed,
           ...(sentence.assessment ? { assessment: sentence.assessment } : {})
-        }))
+        })),
+        ...(this.showLinkWorkshop && this.linkAssessment
+          ? {
+              linkReview: {
+                positions: [...this.linkSentencePositions],
+                originalText: this.linkSentences
+                  .map(sentence => sentence.revision.trim() || sentence.original)
+                  .join(' '),
+                revision: this.linkRevision.trim(),
+                reviewed: this.hasCompletedLinkReview,
+                assessment: this.linkAssessment
+              }
+            }
+          : {})
       } satisfies SentenceWorkshopCompletedDetail
     }))
+  }
+
+  private renderLinkWorkshop () {
+    return html`
+      <section class="sentence-workshop-link-card" aria-labelledby="sentence-link-heading">
+        <div class="sentence-workshop-link-header">
+          <div>
+            <p>LINK THE SENTENCES</p>
+            <h2 id="sentence-link-heading">How do these sentences work together?</h2>
+          </div>
+          <button type="button" @click=${() => { this.showLinkWorkshop = false }}>Close</button>
+        </div>
+        <div class="sentence-workshop-reviewed-sequence">
+          ${this.linkSentences.map((sentence, index) => html`
+            <article>
+              <span>Sentence ${index + 1}</span>
+              <p>${sentence.revision.trim() || sentence.original}</p>
+            </article>
+          `)}
+        </div>
+        ${this.linkAssessment ? html`
+          <p class="sentence-workshop-link-feedback">${this.linkAssessment.overallFeedback}</p>
+          <p><strong>Focus:</strong> ${this.linkAssessment.focus}</p>
+          <div class="sentence-workshop-actions">
+            <button type="button" @click=${() => { void this.requestLinkAnalysis('hint') }} ?disabled=${this.loading}>Give me a linking hint</button>
+            <button type="button" @click=${() => { void this.requestLinkAnalysis('example') }} ?disabled=${this.loading}>Show a linking example</button>
+          </div>
+          <label>
+            <strong>Rewrite the sequence so the ideas flow together</strong>
+            <textarea .value=${this.linkRevision}
+              placeholder="Rewrite the reviewed sentences so the connection between ideas is clear…"
+              @input=${(event: Event) => this.updateLinkRevision((event.target as HTMLTextAreaElement).value)}></textarea>
+          </label>
+          ${this.linkAssistanceLevel === 'hint'
+            ? html`<p class="sentence-workshop-guidance"><strong>Hint:</strong> ${this.linkAssessment.hint}</p>`
+            : nothing}
+          ${this.linkAssistanceLevel === 'example'
+            ? html`<p class="sentence-workshop-guidance"><strong>Example revision:</strong> ${this.linkAssessment.exampleRevision}</p>`
+            : nothing}
+          ${this.linkAssistanceLevel === 'identify' && this.linkRevision.trim() && this.linkAssessment.revisionFeedback
+            ? html`<p class="sentence-workshop-guidance">${this.linkAssessment.revisionFeedback}</p>`
+            : nothing}
+          <div class="sentence-workshop-footer">
+            <button class="primary" type="button" ?disabled=${this.loading || !this.linkRevision.trim()}
+              @click=${() => { void this.requestLinkAnalysis('identify', this.linkRevision) }}>
+              ${this.loading ? 'Evaluating…' : 'Evaluate the links'}
+            </button>
+            <button type="button" ?disabled=${this.loading || !this.linkRevision.trim()}
+              @click=${() => { this.linkReviewed = true }}>
+              Mark links as reviewed
+            </button>
+          </div>
+        ` : html`<p>Loading the link review…</p>`}
+      </section>
+    `
   }
 
   render () {
@@ -173,6 +412,10 @@ export default class SentenceWorkshop extends WebComponent {
                 </li>
               `)}
             </ol>
+            <button type="button" ?disabled=${this.reviewedSentences.length < 2 || this.loading}
+              @click=${this.openLinkWorkshop}>
+              ${this.showLinkWorkshop ? 'Reviewing sentence links' : 'Review sentence links'}
+            </button>
             <button type="button" @click=${this.finishWorkshop}>Put paragraph together</button>
           </aside>
           <section class="sentence-workshop-card" aria-labelledby="sentence-heading">
@@ -203,7 +446,15 @@ export default class SentenceWorkshop extends WebComponent {
                 <textarea .value=${sentence.revision} placeholder="Rewrite the sentence in your own words…"
                   @input=${(event: Event) => this.updateRevision((event.target as HTMLTextAreaElement).value)}></textarea>
               </label>
-              ${assessment.revisionFeedback ? html`<p>${assessment.revisionFeedback}</p>` : nothing}
+              ${sentence.assistanceLevel === 'hint'
+                ? html`<p class="sentence-workshop-guidance"><strong>Hint:</strong> ${assessment.hint}</p>`
+                : nothing}
+              ${sentence.assistanceLevel === 'example'
+                ? html`<p class="sentence-workshop-guidance"><strong>Example revision:</strong> ${assessment.exampleRevision}</p>`
+                : nothing}
+              ${sentence.assistanceLevel === 'identify' && sentence.revision.trim() && assessment.revisionFeedback
+                ? html`<p class="sentence-workshop-guidance">${assessment.revisionFeedback}</p>`
+                : nothing}
               <div class="sentence-workshop-footer">
                 <button class="primary" type="button" ?disabled=${this.loading || !sentence.revision.trim()}
                   @click=${() => { void this.requestAnalysis('identify', sentence.revision) }}>
@@ -222,6 +473,7 @@ export default class SentenceWorkshop extends WebComponent {
               </div>
             `}
             ${this.error ? html`<p class="sentence-workshop-error" role="alert">${this.error}</p>` : nothing}
+            ${this.showLinkWorkshop ? this.renderLinkWorkshop() : nothing}
           </section>
         </div>
       </main>

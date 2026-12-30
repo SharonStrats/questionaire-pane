@@ -182,7 +182,7 @@ export default class QuestionaireHome extends WebComponent {
   private contactsDialog: QuestionaireContacts | undefined
 
   @state()
-  private accessor activeNav: 'home' | 'friends' | 'contacts' | 'writing-assignments' | 'writing-practice' | 'study-modules' | 'documents' | 'inbox' | 'quizzes' | 'study-cards' | 'questionnaires' | 'surveys' | 'results' | 'tracker' = 'home'
+  private accessor activeNav: 'home' | 'friends' | 'contacts' | 'writing-assignments' | 'writing-practice' | 'sentence-workshop' | 'study-modules' | 'documents' | 'inbox' | 'quizzes' | 'study-cards' | 'questionnaires' | 'surveys' | 'results' | 'tracker' = 'home'
 
   @state()
   private accessor area: QuestionaireSidebarArea = 'learning'
@@ -284,8 +284,15 @@ export default class QuestionaireHome extends WebComponent {
     } else if (nav === 'writing-assignments') {
       this.activeNav = 'writing-assignments'
     } else if (nav === 'writing-practice') {
-      this.activeNav = 'writing-practice'
-      this.section = 'mine'
+      if (activity) {
+        this.dispatchAction('questionaire-home-open-english', activity)
+      } else {
+        this.activeNav = 'writing-practice'
+        this.section = 'mine'
+      }
+    } else if (nav === 'sentence-workshop') {
+      this.activeNav = 'sentence-workshop'
+      this.dispatchAction('questionaire-home-open-sentence-workshop')
     } else if (nav === 'study-modules') {
       this.activeNav = 'study-modules'
       this.section = 'mine'
@@ -457,7 +464,7 @@ export default class QuestionaireHome extends WebComponent {
               .workspaceUrl=${this.workspaceUrl}
               .studyModuleProgress=${this.studyModuleProgress}
               @questionaire-home-open-study-module-creator=${this.openStudyModuleCreator}
-            ></questionaire-content-studio-home>                                                                        ` : showingCatalog ? html`<questionaire-catalog-manager .store=${this.store} .user=${this.resultsUser} .workspaceUrl=${this.workspaceUrl}></questionaire-catalog-manager>` : showingMyDocuments ? html`<questionaire-documents .documents=${this.documents} .loading=${this.loadingDocuments}></questionaire-documents>            ` : showingResults ? html`<questionaire-results-page .user=${this.resultsUser} .store=${this.store} .writingAttempts=${this.writingPracticeAttempts}></questionaire-results-page>` : showingTracker ? html`<study-planner .user=${this.resultsUser} .store=${this.store}></study-planner>` : showingStudyModules ? html`
+            ></questionaire-content-studio-home>                                                                        ` : showingCatalog ? html`<questionaire-catalog-manager .store=${this.store} .user=${this.resultsUser} .workspaceUrl=${this.workspaceUrl}></questionaire-catalog-manager>` : showingMyDocuments ? html`<questionaire-documents .documents=${this.documents} .loading=${this.loadingDocuments}></questionaire-documents>                        ` : showingResults ? html`<questionaire-results-page .user=${this.resultsUser} .store=${this.store} .writingAttempts=${this.writingPracticeAttempts} .loadingWritingPractice=${this.loadingWritingPractice}></questionaire-results-page>` : showingTracker ? html`<study-planner .user=${this.resultsUser} .store=${this.store}></study-planner>` : showingStudyModules ? html`
               <questionaire-study-modules
                 .modules=${this.studyModules}
                 .loading=${this.loadingStudyModules}

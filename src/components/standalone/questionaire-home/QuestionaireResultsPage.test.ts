@@ -39,4 +39,20 @@ describe('Questionnaire results writing feedback', () => {
 
     expect(detail).toEqual(attempt)
   })
+
+  it('shows loading states for paragraphs and essays while writing attempts load', async () => {
+    const element = document.createElement('questionaire-results-page') as HTMLElement & {
+      loadingWritingPractice: boolean
+    }
+    element.loadingWritingPractice = true
+    document.body.append(element)
+    await (element as unknown as { updateComplete: Promise<boolean> }).updateComplete
+
+    const sections = element.shadowRoot?.querySelectorAll('.writing-results-section')
+    expect(sections).toHaveLength(2)
+    expect(element.shadowRoot?.textContent).toContain('Loading saved paragraph feedback')
+    expect(element.shadowRoot?.textContent).toContain('Loading saved essay feedback')
+    expect(element.shadowRoot?.textContent).not.toContain('No saved paragraph attempts yet.')
+    expect(element.shadowRoot?.textContent).not.toContain('No saved essay attempts yet.')
+  })
 })

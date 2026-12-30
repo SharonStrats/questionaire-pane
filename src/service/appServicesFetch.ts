@@ -15,6 +15,12 @@ export function appServicesFetch (endpoint: string, allowedPath = '/api/'): type
     if (!authSession.isActive || !authSession.authFetch) {
       throw new Error('Please log in with your Pivot WebID to use AI features.')
     }
-    return authSession.authFetch(request)
+    const dpopUrl = new URL(request.url)
+    dpopUrl.search = ''
+    dpopUrl.hash = ''
+    return authSession.authFetch(request, undefined, {
+      htu: dpopUrl.href,
+      htm: request.method
+    })
   }
 }
