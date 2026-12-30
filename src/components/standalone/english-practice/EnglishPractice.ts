@@ -22,6 +22,7 @@ import {
   loadEnglishPracticeDraft,
   deleteEnglishPracticeDraft,
   saveEnglishPracticeAttempt,
+  saveSentenceWorkshopAttempt,
   saveEnglishPracticeDraft,
   type EnglishPracticeAttempt,
   type EnglishPracticeDraft,
@@ -32,6 +33,7 @@ import './EnglishPracticeHistory'
 import { essayWeightedScore, writingPracticeRubric } from './writingPracticeRubrics'
 import type { EnglishSourceFocus, PracticePrompt } from './writingPracticeTypes'
 import '../sentence-workshop/SentenceWorkshop'
+import type { SentenceWorkshopCompletedDetail } from '../sentence-workshop/SentenceWorkshop'
 import '../../shared/FormattedTextEditor'
 import '../../shared/FormattingToolbar'
 
@@ -713,7 +715,22 @@ export default class EnglishPractice extends WebComponent {
     this.showSentenceWorkshop = true
   }
 
-  private finishSentenceWorkshop (event: CustomEvent<{ paragraph: string }>): void {
+  private async finishSentenceWorkshop (event: CustomEvent<SentenceWorkshopCompletedDetail>): Promise<void> {
+    try {
+      if (this.store && this.user && this.workspaceUrl && this.feedbackAttempt) {
+        await saveSentenceWorkshopAttempt(this.store, this.user, this.workspaceUrl, this.feedbackAttempt, {
+          id: `${Date.now()}`,
+          sourceAttemptId: this.feedbackAttempt.id,
+          originalParagraph: this.feedbackAttempt.response,
+          revisedParagraph: event.detail.paragraph,
+          sentences: event.detail.sentences,
+          createdAt: new Date().toISOString()
+        })
+      }
+    } catch (error) {
+      this.error = error instanceof Error ? error.message : 'Unable to save the Sentence Workshop attempt.'
+      return
+    }
     this.showSentenceWorkshop = false
     this.responseText = event.detail.paragraph
     this.feedback = undefined
@@ -1059,9 +1076,9 @@ export default class EnglishPractice extends WebComponent {
           <button type="button" class="english-practice-history-button" ?disabled=${this.loading} @click=${this.retryParagraph}>
             Try again
           </button>
-          ${this.practiceType === 'paragraph' && this.feedbackAttempt ? html`
+          ${this.feedbackAttempt ? html`
             <button type="button" class="english-practice-history-button" ?disabled=${this.loading}
-              @click=${this.openSentenceWorkshop}>Open Sentence Workshop</button>
+              @click=${this.openSentenceWorkshop}>Analyze sentences</button>
           ` : nothing}
         </section>
         ${this.feedbackAttempt ? html`
@@ -1309,8 +1326,8 @@ export default class EnglishPractice extends WebComponent {
                     .assignment=${feedbackAttempt.prompt}
                     .grade=${this.grade}
                     .paragraphFeedback=${this.feedback}
-                    @questionaire-sentence-workshop-completed=${(event: CustomEvent<{ paragraph: string }>) =>
-                      this.finishSentenceWorkshop(event)}
+                    @questionaire-sentence-workshop-completed=${(event: CustomEvent<SentenceWorkshopCompletedDetail>) =>
+                      { void this.finishSentenceWorkshop(event) }}
                   ></questionaire-sentence-workshop>`
                 : this.feedback ? this.renderParagraphFeedback(this.feedback) : this.renderParagraphPractice())
             : (this.feedback ? this.renderParagraphFeedback(this.feedback) : this.renderEssayPractice())}

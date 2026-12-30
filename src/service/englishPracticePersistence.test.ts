@@ -7,8 +7,10 @@ import {
   loadEnglishPracticeDrafts,
   deleteEnglishPracticeDraft,
   saveEnglishPracticeAttempt,
+  saveSentenceWorkshopAttempt,
   saveEnglishPracticeDraft,
-  type EnglishPracticeAttempt
+  type EnglishPracticeAttempt,
+  type SentenceWorkshopAttempt
 } from './englishPracticePersistence'
 
 vi.mock('./types', () => ({
@@ -51,7 +53,8 @@ function fixture () {
     }
     const etag = `"${Number(saved?.etag.replace(/"/g, '') ?? 0) + 1}"`
     documents.set(uri, { data: options.data, etag })
-    if (uri.includes('/english-practice/attempts/') && uri.endsWith('.ttl')) {
+    if (uri.includes('/english-practice/attempts/') || uri.includes('/english-practice/workshops/')) {
+      if (!uri.endsWith('.ttl')) return new Response('', { status: 201, headers: { etag } })
       const container = uri.slice(0, uri.lastIndexOf('/') + 1)
       const members = [...documents.keys()]
         .filter(member => member.startsWith(container) && member.endsWith('.ttl'))
@@ -260,5 +263,30 @@ describe('English practice Pod persistence', () => {
     await expect(loadEnglishPracticeDraft(
       store, sym('https://another.example/profile/card#me'), workspace, 'paragraph', 'persuasive-1'
     )).rejects.toThrow(/different user/)
+  })
+
+  it('stores a Sentence Workshop attempt linked to the source paragraph attempt', async () => {
+    const { store, documents } = fixture()
+    const source = attempt('source', '2026-11-18T10:00:00.000Z')
+    const workshop: SentenceWorkshopAttempt = {
+      id: 'workshop',
+      sourceAttemptId: source.id,
+      originalParagraph: source.response,
+      revisedParagraph: 'A revised paragraph.',
+      createdAt: '2026-11-18T10:05:00.000Z',
+      sentences: [{
+        position: 0,
+        originalText: 'Attempt source.',
+        revision: 'Attempt source was revised.',
+        reviewed: true
+      }]
+    }
+
+    await saveSentenceWorkshopAttempt(store, user, workspace, source, workshop)
+
+    const resource = documents.get(`${workspace}english-practice/workshops/source-workshop.ttl`)
+    expect(resource?.data).toContain('SentenceWorkshopAttempt')
+    expect(resource?.data).toContain('sourceParagraph')
+    expect(resource?.data).toContain('Attempt source was revised.')
   })
 })

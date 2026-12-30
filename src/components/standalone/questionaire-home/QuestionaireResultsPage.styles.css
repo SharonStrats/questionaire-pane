@@ -98,6 +98,25 @@
     white-space: pre-wrap;
   }
 
+  .writing-result-detail-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 16px;
+    padding: 8px 12px;
+    border: 1px solid var(--results-accent);
+    border-radius: 8px;
+    color: var(--results-accent);
+    background: transparent;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .writing-result-detail-button:hover {
+    background: var(--results-accent-surface);
+  }
+
   .results-content {
     display: grid;
     isolation: isolate;

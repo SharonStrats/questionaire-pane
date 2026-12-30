@@ -12,6 +12,17 @@ interface SentenceEntry {
   reviewed: boolean
 }
 
+export interface SentenceWorkshopCompletedDetail {
+  paragraph: string
+  sentences: Array<{
+    originalText: string
+    revision: string
+    position: number
+    reviewed: boolean
+    assessment?: SentenceWorkshopResponse
+  }>
+}
+
 interface SentenceSegment {
   segment: string
 }
@@ -124,7 +135,16 @@ export default class SentenceWorkshop extends WebComponent {
     this.dispatchEvent(new CustomEvent('questionaire-sentence-workshop-completed', {
       bubbles: true,
       composed: true,
-      detail: { paragraph: this.sentences.map(sentence => sentence.revision.trim() || sentence.original).join(' ') }
+      detail: {
+        paragraph: this.sentences.map(sentence => sentence.revision.trim() || sentence.original).join(' '),
+        sentences: this.sentences.map((sentence, position) => ({
+          originalText: sentence.original,
+          revision: sentence.revision.trim() || sentence.original,
+          position,
+          reviewed: sentence.reviewed,
+          ...(sentence.assessment ? { assessment: sentence.assessment } : {})
+        }))
+      } satisfies SentenceWorkshopCompletedDetail
     }))
   }
 

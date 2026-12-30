@@ -124,6 +124,14 @@ export default class QuestionaireResultsPage extends WebComponent {
                 </div>
                 <p class="writing-result-response">${attempt.response}</p>
                 <p class="writing-result-feedback">${attempt.feedback.overallFeedback}</p>
+                <button type="button" class="writing-result-detail-button"
+                  @click=${() => this.dispatchEvent(new CustomEvent('questionaire-home-open-english', {
+                    bubbles: true,
+                    composed: true,
+                    detail: attempt
+                  }))}>
+                  Review full feedback <span aria-hidden="true">›</span>
+                </button>
               </article>
             `)}
           </div>

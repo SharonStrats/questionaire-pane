@@ -1,5 +1,6 @@
-import { graph, literal, Namespace, serialize, sym, type LiveStore, type NamedNode } from 'rdflib'
+import { blankNode, graph, literal, Namespace, serialize, sym, type LiveStore, type NamedNode } from 'rdflib'
 import { isEssayFeedback, type EssayFeedback } from './essayFeedbackClient'
+import type { SentenceWorkshopResponse } from './sentenceWorkshopClient'
 import { createContainerIfMissing, ensureTrailingSlash } from './types'
 import { error as debugError } from '../utils/debug'
 
@@ -32,6 +33,23 @@ export interface EnglishPracticeAttempt {
   prompt: string
   response: string
   feedback: EssayFeedback
+  createdAt: string
+}
+
+export interface SentenceWorkshopSentence {
+  originalText: string
+  revision: string
+  position: number
+  reviewed: boolean
+  assessment?: SentenceWorkshopResponse
+}
+
+export interface SentenceWorkshopAttempt {
+  id: string
+  sourceAttemptId: string
+  originalParagraph: string
+  revisedParagraph: string
+  sentences: SentenceWorkshopSentence[]
   createdAt: string
 }
 
@@ -189,6 +207,14 @@ export function englishPracticeAttemptResource (
 ): NamedNode {
   const root = `${ensureTrailingSlash(validHttpUri(workspaceUrl))}english-practice/attempts/`
   return sym(`${root}${attempt.practiceType}-${attempt.id}.ttl`)
+}
+
+export function sentenceWorkshopAttemptResource (
+  workspaceUrl: string,
+  attempt: Pick<SentenceWorkshopAttempt, 'id' | 'sourceAttemptId'>
+): NamedNode {
+  const root = `${ensureTrailingSlash(validHttpUri(workspaceUrl))}english-practice/workshops/`
+  return sym(`${root}${attempt.sourceAttemptId}-${attempt.id}.ttl`)
 }
 
 /** Stable Pod resource used as the tracker relation for a prompt or its draft. */
@@ -440,6 +466,7 @@ export async function saveEnglishPracticeAttempt (
       !isEssayFeedback(attempt.feedback)) {
     throw new Error('English practice attempt metadata or feedback is invalid.')
   }
+
   await createContainerIfMissing(store, paths.root)
   await createContainerIfMissing(store, paths.attempts.uri)
   const document = englishPracticeAttemptResource(workspaceUrl, attempt)
@@ -458,6 +485,47 @@ export async function saveEnglishPracticeAttempt (
       target.add(root, quiz('createdAt'), literal(attempt.createdAt), document)
     })
     return attempt
+  })
+}
+
+export async function saveSentenceWorkshopAttempt (
+  store: LiveStore,
+  user: NamedNode,
+  workspaceUrl: string,
+  sourceAttempt: EnglishPracticeAttempt,
+  attempt: SentenceWorkshopAttempt
+): Promise<void> {
+  if (!/^[a-zA-Z0-9-]+$/.test(attempt.id) ||
+      !/^[a-zA-Z0-9-]+$/.test(attempt.sourceAttemptId) ||
+      !Number.isFinite(Date.parse(attempt.createdAt)) ||
+      !attempt.sentences.length) {
+    throw new Error('Sentence Workshop attempt metadata is invalid.')
+  }
+  const root = `${ensureTrailingSlash(validHttpUri(workspaceUrl))}english-practice/`
+  await createContainerIfMissing(store, root)
+  await createContainerIfMissing(store, `${root}workshops/`)
+  const document = sentenceWorkshopAttemptResource(workspaceUrl, attempt)
+  await serializeWrite(store, document.uri, async () => {
+    await putDocument(store, user, document, false, target => {
+      const subject = rootFor(document)
+      target.add(subject, rdf('type'), quiz('SentenceWorkshopAttempt'), document)
+      target.add(subject, dct('creator'), user, document)
+      target.add(subject, quiz('sourceParagraph'), englishPracticeAttemptResource(workspaceUrl, sourceAttempt), document)
+      target.add(subject, quiz('originalText'), literal(attempt.originalParagraph), document)
+      target.add(subject, quiz('revision'), literal(attempt.revisedParagraph), document)
+      target.add(subject, quiz('createdAt'), literal(attempt.createdAt), document)
+      attempt.sentences.forEach(sentence => {
+        const resource = blankNode()
+        target.add(subject, quiz('sentence'), resource, document)
+        target.add(resource, quiz('sentencePosition'), literal(String(sentence.position)), document)
+        target.add(resource, quiz('originalText'), literal(sentence.originalText), document)
+        target.add(resource, quiz('revision'), literal(sentence.revision), document)
+        target.add(resource, quiz('reviewed'), literal(String(sentence.reviewed)), document)
+        if (sentence.assessment) {
+          target.add(resource, quiz('sentenceAssessment'), literal(JSON.stringify(sentence.assessment)), document)
+        }
+      })
+    }, true)
   })
 }
 
