@@ -31,6 +31,7 @@ import StudyPlannerAddDialog from '../study-planner/StudyPlannerAddDialog'
 import './EnglishPracticeHistory'
 import { essayWeightedScore, writingPracticeRubric } from './writingPracticeRubrics'
 import type { EnglishSourceFocus, PracticePrompt } from './writingPracticeTypes'
+import '../sentence-workshop/SentenceWorkshop'
 import '../../shared/FormattedTextEditor'
 import '../../shared/FormattingToolbar'
 
@@ -140,6 +141,9 @@ export default class EnglishPractice extends WebComponent {
 
   @state()
   private accessor showDrafts = false
+
+  @state()
+  private accessor showSentenceWorkshop = false
 
   @state()
   private accessor historyFilter: 'all' | EnglishPracticeType = 'all'
@@ -704,6 +708,20 @@ export default class EnglishPractice extends WebComponent {
     this.scheduleDraftSave()
   }
 
+  private openSentenceWorkshop (): void {
+    if (!this.feedbackAttempt) return
+    this.showSentenceWorkshop = true
+  }
+
+  private finishSentenceWorkshop (event: CustomEvent<{ paragraph: string }>): void {
+    this.showSentenceWorkshop = false
+    this.responseText = event.detail.paragraph
+    this.feedback = undefined
+    this.feedbackAttempt = undefined
+    this.error = ''
+    this.scheduleDraftSave()
+  }
+
   private async assess (): Promise<void> {
     if (!this.endpoint || !this.responseText.trim() || !this.selectedPrompt.prompt.trim() || this.pendingAttempt || this.loading) return
     this.loading = true
@@ -1041,6 +1059,10 @@ export default class EnglishPractice extends WebComponent {
           <button type="button" class="english-practice-history-button" ?disabled=${this.loading} @click=${this.retryParagraph}>
             Try again
           </button>
+          ${this.practiceType === 'paragraph' && this.feedbackAttempt ? html`
+            <button type="button" class="english-practice-history-button" ?disabled=${this.loading}
+              @click=${this.openSentenceWorkshop}>Open Sentence Workshop</button>
+          ` : nothing}
         </section>
         ${this.feedbackAttempt ? html`
           <details class="english-practice-submitted-writing">
@@ -1261,6 +1283,8 @@ export default class EnglishPractice extends WebComponent {
   }
 
   render () {
+    const feedbackAttempt = this.feedbackAttempt
+    const showWorkshop = this.showSentenceWorkshop && feedbackAttempt !== undefined
     return html`
       <main class="english-practice-shell">
         ${this.practiceType === 'paragraph' && !this.showHistory ? nothing : html`
@@ -1278,7 +1302,17 @@ export default class EnglishPractice extends WebComponent {
           : this.showHistory
             ? this.renderHistoryModule('history')
           : this.practiceType === 'paragraph'
-            ? (this.feedback ? this.renderParagraphFeedback(this.feedback) : this.renderParagraphPractice())
+            ? (showWorkshop
+                ? html`<questionaire-sentence-workshop
+                    .endpoint=${this.endpoint}
+                    .paragraph=${feedbackAttempt.response}
+                    .assignment=${feedbackAttempt.prompt}
+                    .grade=${this.grade}
+                    .paragraphFeedback=${this.feedback}
+                    @questionaire-sentence-workshop-completed=${(event: CustomEvent<{ paragraph: string }>) =>
+                      this.finishSentenceWorkshop(event)}
+                  ></questionaire-sentence-workshop>`
+                : this.feedback ? this.renderParagraphFeedback(this.feedback) : this.renderParagraphPractice())
             : (this.feedback ? this.renderParagraphFeedback(this.feedback) : this.renderEssayPractice())}
       </main>
       ${this.renderReadingDialog()}

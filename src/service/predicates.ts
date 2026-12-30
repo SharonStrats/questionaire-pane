@@ -32,6 +32,19 @@ export const questionairePredicates = {
     hasVersion: dct('hasVersion'),
     hasPart: dct('hasPart')
   },
+  sentenceWorkshop: {
+    class: quiz('SentenceWorkshop'),
+    attemptClass: quiz('SentenceWorkshopAttempt'),
+    workshopAttempt: quiz('workshopAttempt'),
+    sourceParagraph: quiz('sourceParagraph'),
+    sentence: quiz('sentence'),
+    sentencePosition: quiz('sentencePosition'),
+    originalText: quiz('originalText'),
+    revision: quiz('revision'),
+    sentenceAssessment: quiz('sentenceAssessment'),
+    assistanceLevel: quiz('assistanceLevel'),
+    reviewed: quiz('reviewed')
+  },
   question: {
     // schema:text: the wording of the question.
     title: schema('text'),

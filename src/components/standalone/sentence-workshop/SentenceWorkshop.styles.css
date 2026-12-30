@@ -1,0 +1,197 @@
+:host {
+  display: block;
+  color: var(--solid-ui-color-gray-800, #29213d);
+  font-family: var(--font-family-ui, "Atkinson Hyperlegible Next", "Inter", sans-serif);
+}
+
+:host .sentence-workshop {
+  display: grid;
+  gap: 24px;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+:host .sentence-workshop-header {
+  padding: 28px 32px;
+  border: 1px solid var(--solid-ui-color-violet-100, #ddd6fe);
+  border-radius: 24px;
+  background: linear-gradient(120deg, var(--solid-ui-color-violet-50, #f5f3ff), var(--solid-ui-color-teal-50, #f0fdfa));
+}
+
+:host .sentence-workshop-header h1 {
+  margin: 10px 0 4px;
+  font-size: 2.4rem;
+}
+
+:host .sentence-workshop-header p,
+:host .sentence-workshop-card p {
+  margin: 0;
+  color: var(--solid-ui-color-gray-600, #625875);
+  line-height: 1.5;
+}
+
+:host .sentence-workshop-layout {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 24px;
+}
+
+:host .sentence-workshop-sidebar,
+:host .sentence-workshop-card {
+  padding: 24px;
+  border: 1px solid var(--solid-ui-color-gray-200, #e5e0ee);
+  border-radius: 20px;
+  background: var(--solid-ui-color-white, #fff);
+}
+
+:host .sentence-workshop-sidebar {
+  align-self: start;
+}
+
+:host .sentence-workshop-sidebar h2,
+:host .sentence-workshop-card h2,
+:host .sentence-workshop-card h3 {
+  margin: 0;
+}
+
+:host .sentence-workshop-sidebar ol {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+:host .sentence-workshop-sidebar button {
+  width: 100%;
+  padding: 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--solid-ui-color-gray-700, #514763);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+
+:host .sentence-workshop-sidebar button[aria-current="true"] {
+  background: var(--solid-ui-color-violet-100, #ede9fe);
+  color: var(--solid-ui-color-primary, #6246d9);
+  font-weight: 600;
+}
+
+:host .sentence-workshop-original {
+  margin: 16px 0;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--solid-ui-color-violet-50, #f5f3ff);
+  font-size: 1.05rem;
+  line-height: 1.55;
+}
+
+:host .sentence-workshop-dimensions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 20px;
+}
+
+:host .sentence-workshop-dimension {
+  padding: 14px;
+  border: 1px solid var(--solid-ui-color-gray-200, #e5e0ee);
+  border-radius: 12px;
+}
+
+:host .sentence-workshop-dimension--needs-work {
+  border-color: var(--solid-ui-color-orange-200, #fed7aa);
+  background: var(--solid-ui-color-orange-50, #fff7ed);
+}
+
+:host .sentence-workshop-dimension--suggestion {
+  border-color: var(--solid-ui-color-yellow-200, #fde68a);
+  background: var(--solid-ui-color-yellow-50, #fefce8);
+}
+
+:host .sentence-workshop-dimension strong,
+:host .sentence-workshop-dimension span {
+  display: block;
+}
+
+:host .sentence-workshop-dimension span {
+  margin-top: 4px;
+  color: var(--solid-ui-color-gray-600, #625875);
+  font-size: 0.9rem;
+}
+
+:host .sentence-workshop-actions,
+:host .sentence-workshop-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-top: 20px;
+}
+
+:host button {
+  padding: 10px 14px;
+  border: 1px solid var(--solid-ui-color-violet-200, #ddd6fe);
+  border-radius: 10px;
+  background: var(--solid-ui-color-white, #fff);
+  color: var(--solid-ui-color-primary, #6246d9);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+}
+
+:host button.primary {
+  background: var(--solid-ui-color-primary, #6246d9);
+  color: white;
+}
+
+:host button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+:host textarea {
+  width: 100%;
+  min-height: 140px;
+  box-sizing: border-box;
+  padding: 14px;
+  border: 1px solid var(--solid-ui-color-gray-300, #d6cfdf);
+  border-radius: 12px;
+  font: inherit;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+:host .sentence-workshop-error {
+  color: var(--solid-ui-color-red-700, #b42318);
+}
+
+@media (max-width: 768px) {
+  :host .sentence-workshop-layout {
+    grid-template-columns: 1fr;
+  }
+
+  :host .sentence-workshop-header h1 {
+    font-size: 1.8rem;
+  }
+
+  :host .sentence-workshop-dimensions {
+    grid-template-columns: 1fr;
+  }
+}
+
+:host([layout='mobile']) .sentence-workshop-layout {
+  grid-template-columns: 1fr;
+}
+
+:host([layout='mobile']) .sentence-workshop-header h1 {
+  font-size: 1.8rem;
+}
+
+:host([layout='mobile']) .sentence-workshop-dimensions {
+  grid-template-columns: 1fr;
+}
