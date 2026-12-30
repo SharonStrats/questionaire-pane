@@ -5,7 +5,7 @@ import { resolve } from 'node:path'
 import { Fetcher, graph, sym, UpdateManager } from 'rdflib'
 import QuestionaireHome from './QuestionaireHome'
 import QuestionaireResultsPage from './QuestionaireResultsPage'
-import QuestionaireStudyModules, { type OpenStudyModuleStep } from './study-module/QuestionaireStudyModules'
+import QuestionaireStudyModules, { type OpenStudyModuleStep, type SaveStudyModuleRequest } from './study-module/QuestionaireStudyModules'
 import StudyModuleReadingDialog from './study-module/StudyModuleReadingDialog'
 
 const styleText = readFileSync(resolve(process.cwd(), 'src/components/standalone/questionaire-home/QuestionaireHome.styles.css'), 'utf8')
@@ -55,6 +55,61 @@ async function renderedInbox (element: QuestionaireHome): Promise<LitTestElement
   return inbox
 }
 
+it('saves edited builder fields, retries failures, and exposes actions for the published version', async () => {
+  if (!('attachInternals' in HTMLElement.prototype)) {
+    Object.defineProperty(HTMLElement.prototype, 'attachInternals', {
+      configurable: true,
+      value: () => ({ setFormValue: vi.fn(), setValidity: vi.fn(), form: null })
+    })
+  }
+  const modules = new QuestionaireStudyModules()
+  const resource = sym('https://pod.example/module/index.ttl')
+  const module = {
+    resource, folderUrl: 'https://pod.example/module/', title: 'Essay module', description: '',
+    status: 'Draft', requireOrder: true,
+    steps: [{ resource: sym('https://pod.example/read.md'), id: 'read', title: 'Reading', position: 1, completionRule: 'opened' as const }]
+  }
+  modules.creator = true
+  modules.modules = [module]
+  document.body.append(modules)
+  modules.beginEdit(module)
+  await modules.updateComplete
+  const root = modules.shadowRoot!
+  const button = (label: string) => Array.from(root.querySelectorAll('button')).find(item => item.textContent?.trim() === label)!
+  expect(button('Save draft').disabled).toBe(true)
+  const change = (selector: string, value: string) => {
+    const field = root.querySelector<HTMLTextAreaElement>(selector)!
+    field.value = value
+    field.dispatchEvent(new Event('input'))
+  }
+  change('[data-module-description]', 'Read and discuss the text.')
+  change('[data-module-learning-goal]', 'Support an argument.')
+  await modules.updateComplete
+  expect(button('Save draft').disabled).toBe(false)
+  expect(button('Publish module').disabled).toBe(true)
+
+  const requests: SaveStudyModuleRequest[] = []
+  modules.addEventListener('questionaire-home-create-study-module', event => {
+    requests.push((event as CustomEvent<SaveStudyModuleRequest>).detail)
+  })
+  button('Save draft').click()
+  expect(requests[0]).toMatchObject({ title: module.title, description: 'Read and discuss the text.', learningGoal: 'Support an argument.' })
+  requests[0].onError(new Error('Save failed.'))
+  await modules.updateComplete
+  expect(root.querySelector('[role=alert]')).not.toBeNull()
+  button('Save draft').click()
+  const saved = { ...module, description: requests[1].description, learningGoal: requests[1].learningGoal }
+  modules.modules = [saved]
+  requests[1].onSaved(saved)
+  await modules.updateComplete
+  expect(button('Save draft').disabled).toBe(true)
+  expect(button('Publish module').disabled).toBe(false)
+  modules.modules = [{ ...saved, status: 'Published', publishedResource: sym('https://pod.example/module/published/v1/index.ttl') }]
+  await modules.updateComplete
+  expect(button('Assign study task').disabled).toBe(false)
+  expect(button('Manage access').disabled).toBe(false)
+})
+
 it('opens the exact reading resource through the learner-step event, not the questionnaire editor event', async () => {
   const modules = new QuestionaireStudyModules()
   const resource = sym('https://pod.example/notes/Animal%20Farm.md')
@@ -75,12 +130,43 @@ it('opens the exact reading resource through the learner-step event, not the que
   modules.addEventListener('questionaire-home-open', edit)
   modules.shadowRoot!.querySelector<HTMLButtonElement>('.questionaire-study-module-card-actions button:last-child')!.click()
   await modules.updateComplete
-  const next = modules.shadowRoot!.querySelector<HTMLButtonElement>('.questionaire-study-module-step-action')!
+  const browse = modules.shadowRoot!.querySelector('questionaire-study-module-browse') as LitTestElement
+  await browse.updateComplete
+  const next = browse.shadowRoot!.querySelector<HTMLButtonElement>('.step-action')!
   expect(next.textContent).toContain('Up next')
   next.click()
   const event = open.mock.calls[0]?.[0] as CustomEvent<OpenStudyModuleStep> | undefined
   expect(event?.detail.step.resource.uri).toBe(resource.uri)
   expect(edit).not.toHaveBeenCalled()
+})
+
+it('opens the Study Module browse page without automatically opening its next step', async () => {
+  const modules = new QuestionaireStudyModules()
+  modules.modules = [{
+    resource: sym('https://pod.example/modules/writing/index.ttl'),
+    folderUrl: 'https://pod.example/modules/writing/',
+    title: 'Writing module',
+    description: '',
+    status: 'Published',
+    requireOrder: true,
+    steps: [{
+      resource: sym('https://pod.example/Paragraph%20Practice/strongexample.ttl'),
+      id: 'paragraph',
+      title: 'Strong example',
+      position: 1,
+      completionRule: 'submitted'
+    }]
+  }]
+  document.body.append(modules)
+  await modules.updateComplete
+  const open = vi.fn()
+  document.body.addEventListener('questionaire-home-open-study-module-step', open)
+
+  modules.shadowRoot!.querySelector<HTMLButtonElement>('.questionaire-study-module-card-actions button')!.click()
+  await modules.updateComplete
+
+  expect(modules.shadowRoot!.querySelector('questionaire-study-module-browse')).not.toBeNull()
+  expect(open).not.toHaveBeenCalled()
 })
 
 it('shows Retake for completed quizzes and locks every later incomplete step', async () => {
@@ -116,12 +202,42 @@ it('shows Retake for completed quizzes and locks every later incomplete step', a
   await modules.updateComplete
   modules.shadowRoot!.querySelector<HTMLButtonElement>('.questionaire-study-module-card-actions button:last-child')!.click()
   await modules.updateComplete
+  const browse = modules.shadowRoot!.querySelector('questionaire-study-module-browse') as LitTestElement
+  await browse.updateComplete
 
-  const actions = Array.from(modules.shadowRoot!.querySelectorAll<HTMLElement>('.questionaire-study-module-step-action'))
+  const actions = Array.from(browse.shadowRoot!.querySelectorAll<HTMLElement>('.step-action'))
   expect(actions[0].textContent).toContain('Retake')
   expect(actions[1].textContent).toContain('Up next')
-  expect(modules.shadowRoot!.querySelectorAll('.questionaire-study-module-step-status--locked')).toHaveLength(1)
-  expect(modules.shadowRoot!.querySelector('.questionaire-study-module-step-status--locked')?.textContent).toContain('Locked')
+  expect(browse.shadowRoot!.querySelectorAll('.step-status')).toHaveLength(1)
+  expect(browse.shadowRoot!.querySelector('.step-status')?.textContent).toContain('Locked')
+})
+
+it('recognizes paragraph practice resources from their resource path and cleans generic filenames', async () => {
+  const modules = new QuestionaireStudyModules()
+  modules.modules = [{
+    resource: sym('https://pod.example/modules/writing/index.ttl'),
+    folderUrl: 'https://pod.example/modules/writing/',
+    title: 'Writing module',
+    description: '',
+    status: 'Published',
+    requireOrder: true,
+    steps: [{
+      resource: sym('https://pod.example/Paragraph%20Practice/strongexample.ttl'),
+      id: 'paragraph',
+      title: 'strongexample.ttl',
+      position: 1,
+      completionRule: 'submitted'
+    }]
+  }]
+  document.body.append(modules)
+  await modules.updateComplete
+  modules.shadowRoot!.querySelector<HTMLButtonElement>('.questionaire-study-module-card-actions button:last-child')!.click()
+  await modules.updateComplete
+  const browse = modules.shadowRoot!.querySelector('questionaire-study-module-browse') as LitTestElement
+  await browse.updateComplete
+
+  expect(browse.shadowRoot!.querySelector('h3')?.textContent).toBe('Strongexample')
+  expect(browse.shadowRoot!.querySelector('.step-card footer')?.textContent).toContain('Paragraph')
 })
 
 it('keeps Next task disabled after a failed save and allows navigation after retrying', async () => {
@@ -355,6 +471,23 @@ describe('questionnaire home quiz list', () => {
     expect(element.shadowRoot!.querySelector('h1')?.textContent).toBe('My Writing Practice')
     expect(element.shadowRoot!.querySelector('#paragraph-practice-heading')?.textContent).toBe('Paragraph Practice')
     expect(element.shadowRoot!.querySelector('#essay-practice-heading')?.textContent).toBe('Essay Practice')
+  })
+
+  it('handles selections dispatched by the mobile sidebar menu', async () => {
+    const element = new QuestionaireHome()
+    document.body.append(element)
+    await element.updateComplete
+
+    const sidebar = element.shadowRoot!.querySelector('questionaire-sidebar')!
+    const studyModulesItem = Array.from(sidebar.querySelectorAll('questionaire-sidebar-item'))
+      .find(item => (item as HTMLElement & { nav: string }).nav === 'study-modules')!
+    studyModulesItem.dispatchEvent(new CustomEvent('solid-ui-select', {
+      bubbles: true,
+      composed: true
+    }))
+    await element.updateComplete
+
+    expect(element.shadowRoot!.querySelector('questionaire-study-modules')).not.toBeNull()
   })
 
   it('dispatches the selected writing practice type from the create buttons', async () => {

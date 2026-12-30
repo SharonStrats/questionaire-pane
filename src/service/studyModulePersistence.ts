@@ -20,6 +20,8 @@ export interface StudyModuleEntry {
   folderUrl: string
   title: string
   description: string
+  learningGoal?: string
+  estimatedMinutes?: number
   status: string
   requireOrder: boolean
   steps: StudyModuleStep[]
@@ -27,12 +29,124 @@ export interface StudyModuleEntry {
   publishedResource?: NamedNode
 }
 
+function moduleVersionNumber (module: StudyModuleEntry): number {
+  const publishedVersion = module.resource.uri.match(/\/published\/v(\d+)\//)?.[1]
+  if (publishedVersion) return Number(publishedVersion)
+  const copiedVersion = module.resource.uri.match(/-(\d+)\/index\.ttl(?:#|$)/)?.[1]
+  return copiedVersion ? Number(copiedVersion) : 0
+}
+
+function isDraftModule (module: StudyModuleEntry): boolean {
+  return !module.resource.uri.includes('/published/') && module.status !== 'Assigned'
+}
+
+export function studyModuleIdentity (module: StudyModuleEntry): string {
+  return module.source?.uri ?? module.resource.uri
+}
+
+export function deduplicateStudyModules (modules: StudyModuleEntry[]): StudyModuleEntry[] {
+  const byIdentity = new Map<string, StudyModuleEntry>()
+  for (const module of modules) {
+    const identity = studyModuleIdentity(module)
+    const existing = byIdentity.get(identity)
+    if (!existing ||
+      (isDraftModule(module) && !isDraftModule(existing)) ||
+      (!isDraftModule(module) && !isDraftModule(existing) && moduleVersionNumber(module) >= moduleVersionNumber(existing))) {
+      byIdentity.set(identity, module)
+    }
+  }
+  return [...byIdentity.values()].sort((left, right) => left.title.localeCompare(right.title))
+}
+
 function documentRoot (document: NamedNode): NamedNode {
   return sym(`${document.uri}#this`)
 }
 
+function addEstimatedMinutes (target: ReturnType<typeof graph>, subject: NamedNode, document: NamedNode, minutes?: number): void {
+  if (minutes !== undefined) target.add(subject, schema('timeRequired'), literal(`PT${minutes}M`), document)
+}
+
+function readEstimatedMinutes (store: LiveStore, subject: NamedNode, document: NamedNode): number | undefined {
+  const match = /^PT([1-9]\d*)M$/.exec(store.anyValue(subject, schema('timeRequired'), undefined, document) ?? '')
+  return match ? Number(match[1]) : undefined
+}
+
+interface StoredStudyModuleStep {
+  node: NamedNode
+  position: number
+  title?: string
+  resource?: NamedNode
+  completionRule: StudyModuleStep['completionRule']
+}
+
+function readOrderedSteps (store: LiveStore, subject: NamedNode, document: NamedNode): StoredStudyModuleStep[] {
+  return store.each(subject, quiz('step'), undefined, document)
+    .filter((step): step is NamedNode => step.termType === 'NamedNode')
+    .map((step, index) => ({
+      node: step,
+      position: Number(store.anyValue(step, schema('position'), undefined, document) ?? index + 1),
+      title: store.anyValue(step, dct('title'), undefined, document) ?? undefined,
+      resource: store.any(step, dct('references'), undefined, document)?.termType === 'NamedNode'
+        ? store.any(step, dct('references'), undefined, document) as NamedNode
+        : undefined,
+      completionRule: store.anyValue(step, quiz('completionRule'), undefined, document) === 'opened'
+        ? 'opened' as const
+        : 'submitted' as const
+    }))
+    .sort((left, right) => left.position - right.position)
+}
+
+async function repairAssignedStudyModule (
+  store: LiveStore,
+  moduleResource: NamedNode,
+  source: NamedNode,
+  sourceDocument: NamedNode
+): Promise<void> {
+  if (!await loadDocument(store, sourceDocument)) return
+  const moduleDocument = moduleResource.doc()
+  const moduleSubject = documentRoot(moduleDocument)
+  const sourceSubject = documentRoot(sourceDocument)
+  const sourceSteps = readOrderedSteps(store, sourceSubject, sourceDocument)
+  const existingSteps = readOrderedSteps(store, moduleSubject, moduleDocument)
+  if (sourceSteps.length !== existingSteps.length || sourceSteps.length === 0) return
+
+  const alreadyOrdered = sourceSteps.every((sourceStep, index) =>
+    existingSteps[index].resource?.uri === sourceStep.resource?.uri &&
+    existingSteps[index].position === index + 1 &&
+    existingSteps[index].completionRule === sourceStep.completionRule
+  )
+  if (alreadyOrdered) return
+
+  const target = graph()
+  const stepNodes = new Set(existingSteps.map(step => step.node.uri))
+  for (const statement of store.statementsMatching(undefined, undefined, undefined, moduleDocument)) {
+    if (statement.subject.equals(moduleSubject) && statement.predicate.equals(quiz('step'))) continue
+    if (statement.subject.termType === 'NamedNode' && stepNodes.has(statement.subject.uri)) continue
+    target.add(statement.subject, statement.predicate, statement.object, moduleDocument)
+  }
+
+  sourceSteps.forEach((sourceStep, index) => {
+    const stepNode = existingSteps[index].node
+    target.add(moduleSubject, quiz('step'), stepNode, moduleDocument)
+    target.add(stepNode, rdf('type'), quiz('StudyModuleStep'), moduleDocument)
+    if (sourceStep.title) target.add(stepNode, dct('title'), literal(sourceStep.title), moduleDocument)
+    if (sourceStep.resource) target.add(stepNode, dct('references'), sourceStep.resource, moduleDocument)
+    target.add(stepNode, schema('position'), literal(String(index + 1)), moduleDocument)
+    target.add(stepNode, quiz('completionRule'), literal(sourceStep.completionRule), moduleDocument)
+  })
+
+  if (!store.fetcher) throw new Error('Missing fetcher on Study Module store.')
+  const response = await store.fetcher.webOperation('PUT', moduleDocument.uri, {
+    data: serialize(moduleDocument, target, moduleDocument.uri, 'text/turtle') as string,
+    contentType: 'text/turtle'
+  })
+  if (!response.ok) throw new Error(`Unable to repair assigned Study Module order: HTTP ${response.status}`)
+  store.removeDocument(moduleDocument)
+  for (const statement of target.statements) store.add(statement.subject, statement.predicate, statement.object, moduleDocument)
+}
+
 export function studyModuleStepTitle (uri: string, title?: string): string {
-  if (title?.trim() && title.trim() !== uri) return title
+  if (title?.trim() && title.trim() !== uri) return humanizeStudyStepTitle(title)
   if (!URL.canParse(uri)) return 'Untitled step'
   const url = new URL(uri)
   if (!['http:', 'https:'].includes(url.protocol)) return 'Untitled step'
@@ -41,10 +155,20 @@ export function studyModuleStepTitle (uri: string, title?: string): string {
   const name = parts[parts.length - 1]
   if (!name) return 'Untitled step'
   try {
-    return decodeURIComponent(name).trim() || 'Untitled step'
+    return humanizeStudyStepTitle(decodeURIComponent(name)) || 'Untitled step'
   } catch {
-    return name
+    return humanizeStudyStepTitle(name)
   }
+}
+
+function humanizeStudyStepTitle (value: string): string {
+  const withoutExtension = value.trim().replace(/\.(?:ttl|md|txt)$/i, '')
+  const readable = withoutExtension
+    .replace(/[_-]+/g, ' ')
+    .replace(/([a-z\d])([A-Z])/g, '$1 $2')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return readable ? `${readable[0].toLocaleUpperCase()}${readable.slice(1)}` : ''
 }
 
 function statusOf (error: unknown): number | undefined {
@@ -79,7 +203,9 @@ export async function createStudyModule (
   title: string,
   description: string,
   requireOrder: boolean,
-  steps: Array<Pick<StudyModuleStep, 'title' | 'resource' | 'completionRule'>>
+  steps: Array<Pick<StudyModuleStep, 'title' | 'resource' | 'completionRule'>>,
+  learningGoal = '',
+  estimatedMinutes?: number
 ): Promise<StudyModuleEntry> {
   const base = ensureTrailingSlash(folderUrl)
   const resource = sym(`${base}index.ttl`)
@@ -90,7 +216,9 @@ export async function createStudyModule (
   target.add(subject, dct('creator'), user, resource)
   target.add(subject, dct('title'), literal(title.trim()), resource)
   if (description.trim()) target.add(subject, dct('description'), literal(description.trim()), resource)
-  target.add(subject, quiz('requireOrder'), literal(String(requireOrder)))
+  if (learningGoal.trim()) target.add(subject, schema('learningGoal'), literal(learningGoal.trim()), resource)
+  addEstimatedMinutes(target, subject, resource, estimatedMinutes)
+  target.add(subject, quiz('requireOrder'), literal(String(requireOrder)), resource)
   target.add(subject, quiz('status'), literal('Draft'), resource)
   steps.forEach((step, index) => {
     const stepNode = sym(`${base}index.ttl#step-${index + 1}`)
@@ -117,6 +245,8 @@ export async function createStudyModule (
     folderUrl: base,
     title: title.trim(),
     description: description.trim(),
+    learningGoal: learningGoal.trim(),
+    estimatedMinutes,
     status: 'Draft',
     requireOrder,
     steps: steps.map((step, index) => ({ ...step, id: `${resource.uri}#step-${index + 1}`, position: index + 1 }))
@@ -130,7 +260,9 @@ export async function updateStudyModule (
   title: string,
   description: string,
   requireOrder: boolean,
-  steps: Array<Pick<StudyModuleStep, 'title' | 'resource' | 'completionRule'>>
+  steps: Array<Pick<StudyModuleStep, 'title' | 'resource' | 'completionRule'>>,
+  learningGoal = '',
+  estimatedMinutes?: number
 ): Promise<StudyModuleEntry> {
   const resource = existing.resource
   const base = ensureTrailingSlash(existing.folderUrl)
@@ -140,8 +272,11 @@ export async function updateStudyModule (
   target.add(subject, dct('creator'), user, resource)
   target.add(subject, dct('title'), literal(title.trim()), resource)
   if (description.trim()) target.add(subject, dct('description'), literal(description.trim()), resource)
-  target.add(subject, quiz('requireOrder'), literal(String(requireOrder)))
+  if (learningGoal.trim()) target.add(subject, schema('learningGoal'), literal(learningGoal.trim()), resource)
+  addEstimatedMinutes(target, subject, resource, estimatedMinutes)
+  target.add(subject, quiz('requireOrder'), literal(String(requireOrder)), resource)
   target.add(subject, quiz('status'), literal('Draft'), resource)
+  if (existing.publishedResource) target.add(subject, quiz('publishedVersion'), existing.publishedResource, resource)
   steps.forEach((step, index) => {
     const stepNode = sym(`${resource.uri}#step-${index + 1}`)
     target.add(subject, quiz('step'), stepNode, resource)
@@ -164,7 +299,10 @@ export async function updateStudyModule (
     folderUrl: base,
     title: title.trim(),
     description: description.trim(),
-    status: 'Draft',
+    learningGoal: learningGoal.trim(),
+    estimatedMinutes,
+    publishedResource: existing.publishedResource,
+    status: existing.publishedResource ? 'Published' : 'Draft',
     requireOrder,
     steps: steps.map((step, index) => ({ ...step, id: `${resource.uri}#step-${index + 1}`, position: index + 1 }))
   }
@@ -191,15 +329,9 @@ export async function storeAssignedStudyModule (
   }
   const title = store.anyValue(sourceSubject, dct('title'), undefined, sourceDocument) ?? 'Untitled Study Module'
   const description = store.anyValue(sourceSubject, dct('description'), undefined, sourceDocument) ?? ''
-  const steps = store.each(sourceSubject, quiz('step'), undefined, sourceDocument)
-    .filter((step): step is NamedNode => step.termType === 'NamedNode')
-    .map(step => ({
-      title: store.anyValue(step, dct('title'), undefined, sourceDocument),
-      resource: store.any(step, dct('references'), undefined, sourceDocument),
-      completionRule: store.anyValue(step, quiz('completionRule'), undefined, sourceDocument) === 'opened'
-        ? 'opened' as const
-        : 'submitted' as const
-    }))
+  const learningGoal = store.anyValue(sourceSubject, schema('learningGoal'), undefined, sourceDocument) ?? ''
+  const estimatedMinutes = readEstimatedMinutes(store, sourceSubject, sourceDocument)
+  const steps = readOrderedSteps(store, sourceSubject, sourceDocument)
     .filter((step): step is typeof step & { resource: NamedNode } => step.resource?.termType === 'NamedNode')
     .map(step => ({ ...step, title: studyModuleStepTitle(step.resource.uri, step.title ?? undefined) }))
   const slug = title.toLocaleLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'study-module'
@@ -214,6 +346,10 @@ export async function storeAssignedStudyModule (
   target.add(subject, dct('source'), source, resource)
   target.add(subject, dct('title'), literal(title), resource)
   if (description) target.add(subject, dct('description'), literal(description), resource)
+  if (learningGoal) target.add(subject, schema('learningGoal'), literal(learningGoal), resource)
+  addEstimatedMinutes(target, subject, resource, estimatedMinutes)
+  const requireOrder = store.anyValue(sourceSubject, quiz('requireOrder'), undefined, sourceDocument) !== 'false'
+  target.add(subject, quiz('requireOrder'), literal(String(requireOrder)), resource)
   target.add(subject, quiz('status'), literal('Assigned'), resource)
   steps.forEach((step, index) => {
     const stepNode = sym(`${resource.uri}#step-${index + 1}`)
@@ -237,8 +373,10 @@ export async function storeAssignedStudyModule (
     folderUrl,
     title,
     description,
+    learningGoal,
+    estimatedMinutes,
     status: 'Assigned',
-    requireOrder: store.anyValue(sourceSubject, quiz('requireOrder'), undefined, sourceDocument) !== 'false',
+    requireOrder,
     source,
     steps: steps.map((step, index) => ({
       ...step,
@@ -260,17 +398,20 @@ export async function loadStudyModule (
   if (!store.holds(subject, rdf('type'), quiz('StudyModule'), document) || !creator?.equals(user)) return
   const source = store.any(subject, dct('source'), undefined, document)
   const publishedResource = store.any(subject, quiz('publishedVersion'), undefined, document)
-  const steps = store.each(subject, quiz('step'), undefined, document)
-    .filter((step): step is NamedNode => step.termType === 'NamedNode')
+  const sourceResource = source?.termType === 'NamedNode' ? sym(source.value) : undefined
+  if (sourceResource && store.anyValue(subject, quiz('status'), undefined, document) === 'Assigned') {
+    await repairAssignedStudyModule(store, document, sourceResource, sourceResource.doc())
+  }
+  const steps = readOrderedSteps(store, subject, document)
     .flatMap(step => {
-      const reference = store.any(step, dct('references'), undefined, document)
+      const reference = step.resource
       if (reference?.termType !== 'NamedNode') return []
       return [{
-        id: step.uri,
-        title: studyModuleStepTitle(reference.value, store.anyValue(step, dct('title'), undefined, document) ?? undefined),
+        id: step.node.uri,
+        title: studyModuleStepTitle(reference.value, step.title),
         resource: sym(reference.value),
-        position: Number(store.anyValue(step, schema('position'), undefined, document) ?? 0),
-        completionRule: store.anyValue(step, quiz('completionRule'), undefined, document) === 'opened' ? 'opened' as const : 'submitted' as const
+        position: step.position,
+        completionRule: step.completionRule
       }]
     })
     .sort((left, right) => left.position - right.position)
@@ -279,11 +420,13 @@ export async function loadStudyModule (
     folderUrl: new URL('.', document.uri).href,
     title: store.anyValue(subject, dct('title'), undefined, document) ?? 'Untitled Study Module',
     description: store.anyValue(subject, dct('description'), undefined, document) ?? '',
+    learningGoal: store.anyValue(subject, schema('learningGoal'), undefined, document) ?? '',
+    estimatedMinutes: readEstimatedMinutes(store, subject, document),
     status: publishedResource?.termType === 'NamedNode'
       ? 'Published'
       : store.anyValue(subject, quiz('status'), undefined, document) ?? 'Draft',
     requireOrder: store.anyValue(subject, quiz('requireOrder'), undefined, document) !== 'false',
-    source: source?.termType === 'NamedNode' ? sym(source.value) : undefined,
+    source: sourceResource ? sym(sourceResource.value) : undefined,
     publishedResource: publishedResource?.termType === 'NamedNode' ? sym(publishedResource.value) : undefined,
     steps
   }
@@ -304,9 +447,11 @@ export async function publishStudyModule (
   target.add(subject, rdf('type'), quiz('StudyModule'), resource)
   target.add(subject, dct('creator'), user, resource)
   target.add(subject, dct('source'), existing.resource, resource)
-  target.add(subject, quiz('requireOrder'), literal(String(existing.requireOrder)))
+  target.add(subject, quiz('requireOrder'), literal(String(existing.requireOrder)), resource)
   target.add(subject, dct('title'), literal(existing.title), resource)
   if (existing.description) target.add(subject, dct('description'), literal(existing.description), resource)
+  if (existing.learningGoal) target.add(subject, schema('learningGoal'), literal(existing.learningGoal), resource)
+  addEstimatedMinutes(target, subject, resource, existing.estimatedMinutes)
   target.add(subject, quiz('status'), literal('Published'), resource)
   existing.steps.forEach((step, index) => {
     const stepNode = sym(`${resource.uri}#step-${index + 1}`)
@@ -365,5 +510,5 @@ export async function loadStudyModules (
     }
   }
   await crawl(workspaceUrl, 0)
-  return [...found.values()].sort((left, right) => left.title.localeCompare(right.title))
+  return deduplicateStudyModules([...found.values()])
 }

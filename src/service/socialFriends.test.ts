@@ -1,75 +1,64 @@
 // @vitest-environment happy-dom
 import { graph, literal, st, sym } from 'rdflib'
-import { createDirectoryLogic, solidLogicSingleton } from 'solid-logic'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { personLabel, searchContactsAndFriends, searchWebIds } from './socialFriends'
+import { describe, expect, it, vi } from 'vitest'
+import { addFriend, loadFriendSummaries, personLabel, removeFriend } from './socialFriends'
+
+const knows = sym('http://xmlns.com/foaf/0.1/knows')
+const me = sym('https://pod.example/profile/card#me')
+const friend = sym('https://pod.example/dimitri/profile/card#me')
+
+function writableStore () {
+  const store = graph() as any
+  store.fetcher = { load: vi.fn().mockResolvedValue(undefined), unload: vi.fn() }
+  store.updater = { editable: vi.fn().mockReturnValue(true), update: vi.fn().mockResolvedValue(undefined) }
+  return store
+}
 
 describe('personLabel', () => {
-  it('uses the same profile label sources as friend summaries', () => {
+  it('uses the profile name', () => {
     const store = graph() as any
-    const person = sym('https://pod.example/alice/profile/card#me')
-    store.add(person, sym('http://www.w3.org/2006/vcard/ns#fn'), literal('Alice Example'), person.doc())
+    store.add(friend, sym('http://www.w3.org/2006/vcard/ns#fn'), literal('Dimitri Example'), friend.doc())
 
-    expect(personLabel(store, person)).toBe('Alice Example')
+    expect(personLabel(store, friend)).toBe('Dimitri Example')
   })
 
-  it('does not use the current user label for an unnamed remote WebID', () => {
-    const store = graph() as any
-    const me = sym('https://pod.example/profile/card#me')
-    const person = sym('https://pod.example/alice/profile/card#me')
-    store.add(me, sym('http://www.w3.org/2006/vcard/ns#fn'), literal('Me'), me.doc())
-
-    expect(personLabel(store, person)).toBe('Alice')
+  it('falls back to the profile-header label for an unnamed WebID', () => {
+    expect(personLabel(graph() as any, friend)).toBe('dimitri')
   })
 })
 
-describe('searchWebIds', () => {
-  it('checks an exact WebID URL', async () => {
-    const store = graph() as any
-    store.fetcher = { load: vi.fn().mockResolvedValue(undefined) }
+describe('loadFriendSummaries', () => {
+  it('loads a profile photo when one is available', async () => {
+    const store = writableStore()
+    store.add(st(me, knows, friend, me.doc()))
+    store.add(st(friend, sym('http://xmlns.com/foaf/0.1/img'), sym('https://pod.example/dimitri/photo.png'), friend.doc()))
 
-    const results = await searchWebIds(store, 'https://sharonsolidosplayground.com/timmy/profile/card#me')
-    expect(results).toHaveLength(1)
-    expect(results[0].uri).toBe('https://sharonsolidosplayground.com/timmy/profile/card#me')
-  })
-
-  it('leaves name searches to the Solid Logic directory', async () => {
-    const store = graph() as any
-    await expect(searchWebIds(store, 'ti')).resolves.toEqual([])
+    const [summary] = await loadFriendSummaries(store, me)
+    expect(summary.photo).toBe('https://pod.example/dimitri/photo.png')
   })
 })
 
-describe('searchContactsAndFriends', () => {
-  afterEach(() => vi.restoreAllMocks())
-
-  it('searches contacts and up to three FOAF friend levels by name', async () => {
-    const search = vi.spyOn(solidLogicSingleton.directory, 'search').mockResolvedValue([])
-    const user = sym('https://pod.example/profile/card#me')
-
-    await searchContactsAndFriends(solidLogicSingleton.directory, user, 'Marcus')
-
-    expect(search).toHaveBeenCalledWith({
-      user,
-      sources: ['contacts', 'friends'],
-      maxFoafDistance: 3,
-      query: 'Marcus'
+describe('addFriend', () => {
+  it('does not add a WebID whose profile cannot be loaded', async () => {
+    const store = writableStore()
+    store.fetcher.load.mockImplementation(async (doc: { uri: string }) => {
+      if (doc.uri === friend.doc().uri) throw new Error('Failed to fetch')
     })
+
+    await expect(addFriend(store, me, friend.uri)).rejects.toThrow('Check that the WebID is spelled correctly')
+    expect(store.updater.update).not.toHaveBeenCalled()
   })
+})
 
-  it('finds a second-degree friend by the WebID account name', async () => {
-    const store = graph() as any
-    const user = sym('https://pod.example/profile/card#me')
-    const friend = sym('https://pod.example/dimitri/profile/card#me')
-    const marcus = sym('https://sharonsolidosplayground.com/marcus/profile/card#me')
-    const knows = store.sym('http://xmlns.com/foaf/0.1/knows')
-    store.add(st(user, knows, friend, user.doc()))
-    store.add(st(friend, knows, marcus, friend.doc()))
-    store.fetcher = { load: vi.fn().mockResolvedValue(undefined) }
-    const directory = createDirectoryLogic(store, {} as any, {} as any)
+describe('removeFriend', () => {
+  it('deletes the foaf:knows link from the profile', async () => {
+    const store = writableStore()
+    store.add(st(me, knows, friend, me.doc()))
 
-    await expect(searchContactsAndFriends(directory, user, 'Marcus')).resolves.toContainEqual({
-      uri: marcus.value,
-      name: 'marcus'
-    })
+    await removeFriend(store, me, friend.uri)
+    const [deletions, insertions] = store.updater.update.mock.calls[0]
+    expect(deletions).toHaveLength(1)
+    expect(deletions[0].object.value).toBe(friend.uri)
+    expect(insertions).toEqual([])
   })
 })

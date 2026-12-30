@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { sym, type LiveStore } from 'rdflib'
+import { literal, sym, type LiveStore } from 'rdflib'
 import type { QuestionaireContext } from '../../../context'
 import { questionairePredicates } from '../../../service/predicates'
 import type { QuestionaireQuestionSummary } from '../../../service/questionQueries'
@@ -95,13 +95,15 @@ async function settle (area: AreaViewElement): Promise<void> {
   await finalScreen?.updateComplete
 }
 
-async function startQuiz (): Promise<{
+async function startQuiz (keepQuestionsInOrder = false): Promise<{
   area: AreaViewElement
   store: LiveStore
   acl: NonNullable<QuestionaireContext['acl']>
   reviewVisibilityEvents: boolean[]
 }> {
-  const store = {} as LiveStore
+  const store = {
+    any: vi.fn(() => keepQuestionsInOrder ? literal('true') : undefined)
+  } as unknown as LiveStore
   const acl: NonNullable<QuestionaireContext['acl']> = {
     planGrantContainerContents: vi.fn(async () => ({})),
     applyPlan: vi.fn(async () => new Response('', { status: 200 }))
@@ -181,6 +183,11 @@ describe('questionnaire taking results', () => {
     )
     expect(mocks.persistQuestionnaireResults).toHaveBeenCalledTimes(1)
     area.remove()
+  })
+
+  it('keeps the authored question order when the questionnaire requests it', async () => {
+    await startQuiz(true)
+    expect(mocks.shuffleDifferent).not.toHaveBeenCalled()
   })
 
   it('allows retrying automatic private saving after a failure', async () => {

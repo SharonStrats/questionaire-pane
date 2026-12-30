@@ -109,7 +109,13 @@ export default class QuestionairePaneTakeQuestionAreaView extends WebComponent {
       return
     }
 
-    this.questions = getQuestionnaireFormat(store, subject) === 'learning-module'
+    const keepQuestionsInOrder = store.any?.(
+      subject,
+      questionairePredicates.questionnaire.keepQuestionsInOrder,
+      undefined,
+      subject.doc()
+    )?.value === 'true'
+    this.questions = getQuestionnaireFormat(store, subject) === 'learning-module' || keepQuestionsInOrder
       ? questions
       : shuffleDifferent(questions)
     this.questionsLoading = false

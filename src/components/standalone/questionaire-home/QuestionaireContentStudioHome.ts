@@ -1,10 +1,13 @@
 import { html } from 'lit'
 import { property } from 'lit/decorators.js'
 import { customElement, WebComponent } from 'solid-ui'
+import type { LiveStore, NamedNode } from 'rdflib'
 import type { QuestionnaireEntry } from '../../../standalone/library'
 import type { PokemonProgress } from '../../../service/pokemonProgress'
 import type { StudyModuleEntry } from '../../../service/studyModulePersistence'
 import type { WritingPracticeEntry } from '../../../service/englishPracticePersistence'
+import type { StudyModuleProgress } from '../../../service/studyModuleProgress'
+import type { WorkspaceDocument } from '../../../service/workspaceDocuments'
 
 import './my-questionnaires/QuestionaireMyQuestionnaires'
 import './QuestionaireLearningSpaceHeader'
@@ -45,6 +48,21 @@ export default class QuestionaireContentStudioHome extends WebComponent {
   @property({ attribute: false })
   accessor writingPracticeEntries: WritingPracticeEntry[] = []
 
+  @property({ attribute: false })
+  accessor documents: WorkspaceDocument[] = []
+
+  @property({ attribute: false })
+  accessor store: LiveStore | null = null
+
+  @property({ attribute: false })
+  accessor user: NamedNode | null = null
+
+  @property({ attribute: false })
+  accessor workspaceUrl = ''
+
+  @property({ attribute: false })
+  accessor studyModuleProgress: Record<string, StudyModuleProgress> = {}
+
   protected createRenderRoot (): HTMLElement {
     return this
   }
@@ -75,7 +93,12 @@ export default class QuestionaireContentStudioHome extends WebComponent {
         .loading=${this.loadingStudyModules}
         .entries=${this.entries}
         .writingEntries=${this.writingPracticeEntries}
-        .creator
+        .documents=${this.documents}
+        .store=${this.store}
+        .user=${this.user}
+        .workspaceUrl=${this.workspaceUrl}
+        .progress=${this.studyModuleProgress}
+        .creator=${true}
         .showHero=${false}
       ></questionaire-study-modules>
     `

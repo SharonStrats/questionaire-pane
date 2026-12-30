@@ -64,6 +64,16 @@ function readQuestionValueList (store: LiveStore, question: any, predicate: any)
 
 function readMatchPairs (store: LiveStore, question: NamedNode) {
   const doc = question.doc()
+  const readMatchValue = (
+    subject: Parameters<LiveStore['any']>[0],
+    predicate: Parameters<LiveStore['any']>[1]
+  ) => {
+    const value = store.any(subject, predicate, undefined, doc)
+    if (!value) return ''
+    return value.termType === 'NamedNode'
+      ? store.any(value as Parameters<LiveStore['any']>[0], questionairePredicates.question.answerText, undefined, doc)?.value ?? ''
+      : value.value
+  }
   const pairStatements = store.statementsMatching(
     question,
     questionairePredicates.question.matchPair,
@@ -84,8 +94,8 @@ function readMatchPairs (store: LiveStore, question: NamedNode) {
       return leftPosition - rightPosition
     })
     .map((pair) => [
-      store.any(pair, questionairePredicates.question.sourceItem, undefined, doc)?.value ?? '',
-      store.any(pair, questionairePredicates.question.targetItem, undefined, doc)?.value ?? ''
+      readMatchValue(pair, questionairePredicates.question.sourceItem),
+      readMatchValue(pair, questionairePredicates.question.targetItem)
     ] as const)
 }
 

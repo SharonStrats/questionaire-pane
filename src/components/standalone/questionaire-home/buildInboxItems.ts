@@ -137,7 +137,7 @@ export function buildInboxItems ({
       listAction: () => dispatchAction(notification.kind === 'study-module'
         ? 'questionaire-home-store-study-module'
         : 'questionaire-home-open-study-task', notification),
-      actionLabel: notification.kind === 'study-module' ? 'Add module to My Study Modules' : 'Open activity',
+      actionLabel: notification.kind === 'study-module' ? 'Add task to Study Planner' : 'Open activity',
       actionIcon: 'list-plus' as const
     }))
   ]

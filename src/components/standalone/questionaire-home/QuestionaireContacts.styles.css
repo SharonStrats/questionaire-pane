@@ -1,337 +1,384 @@
 :host {
   display: block;
-}
+  solid-ui-dialog-content {
+    display: block;
+    max-height: none;
+    overflow: visible;
+    padding: 0;
+    font-size: 0.75rem;
+  }
 
-solid-ui-dialog-content {
-  display: block;
-  max-height: none;
-  overflow: visible;
-  padding: 0;
-  font-size: 0.75rem;
-}
+  .questionaire-contacts-loading {
+    display: grid;
+    min-height: 120px;
+    padding: 24px 18px;
+    place-items: center;
+    text-align: center;
+  }
 
-.contacts-header {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 16px 18px;
-  background: var(--solid-ui-color-violet-50, #f3eaff);
-  border-bottom: 1px solid var(--solid-ui-color-gray-200, #e1e5ed);
-}
+  .questionaire-contacts-loading p {
+    margin: 12px 0 0;
+    color: var(--solid-ui-color-gray-600, #675a7b);
+  }
 
-.contacts-header-copy {
-  flex: 1;
-  min-width: 0;
-  line-height: 1.3;
-}
+  .contacts-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 16px 18px;
+    background: var(--solid-ui-color-violet-50, #f3eaff);
+    border-bottom: 1px solid var(--solid-ui-color-gray-200, #e1e5ed);
+  }
 
-.contacts-header-icon {
-  display: grid;
-  flex: 0 0 36px;
-  height: 36px;
-  place-items: center;
-  border-radius: 10px;
-  background: var(--solid-ui-color-violet-100, #e8dcff);
-  color: var(--solid-ui-color-primary, #633bd5);
-}
+  .contacts-header-copy {
+    flex: 1;
+    min-width: 0;
+    line-height: 1.3;
+  }
 
-.questionaire-contacts-heading-icon {
-  width: 40px;
-  height: 40px;
-  padding: 12px;
-  border-radius: 14px;
-  background: #e8dcff;
-  color: #633bd5;
-}
+  .contacts-header-icon {
+    display: grid;
+    flex: 0 0 36px;
+    height: 36px;
+    place-items: center;
+    border-radius: 10px;
+    background: var(--solid-ui-color-violet-100, #e8dcff);
+    color: var(--solid-ui-color-primary, #633bd5);
+  }
 
-.questionaire-contacts-heading-icon svg {
-  width: 40px;
-  height: 40px;
-}
+  .questionaire-contacts-heading-icon {
+    width: 40px;
+    height: 40px;
+    padding: 12px;
+    border-radius: 14px;
+    background: #e8dcff;
+    color: #633bd5;
+  }
 
-.contacts-header .questionaire-home-kicker {
-  color: var(--solid-ui-color-primary, #6941c6);
-  font-size: 0.625rem;
-  font-weight: 600;
-  letter-spacing: 1px;
-  text-transform: uppercase;
-}
+  .questionaire-contacts-heading-icon svg {
+    width: 40px;
+    height: 40px;
+  }
 
-.contacts-header h2 {
-  margin: 2px 0 0;
-  color: var(--solid-ui-color-gray-900, #241a3d);
-  font-size: 1.125rem;
-  font-weight: 600;
-  line-height: 1.15;
-}
+  .contacts-header .questionaire-home-kicker {
+    color: var(--solid-ui-color-primary, #6941c6);
+    font-size: 0.625rem;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
 
-.contacts-header > solid-ui-button {
-  --border-color: transparent;
-  --hover-border-color: transparent;
-  --solid-ui-color-gray-800: var(--solid-ui-color-primary, #633bd5);
+  .contacts-header h2 {
+    margin: 2px 0 0;
+    color: var(--solid-ui-color-gray-900, #241a3d);
+    font-size: 1.125rem;
+    font-weight: 600;
+    line-height: 1.15;
+  }
 
-  width: 36px;
-  height: 36px;
-  flex: 0 0 36px;
-}
+  .contacts-header > solid-ui-button {
+    --border-color: transparent;
+    --hover-border-color: transparent;
+    --solid-ui-color-gray-800: var(--solid-ui-color-primary, #633bd5);
 
-.contacts-header icon-lucide-x,
-.contacts-header icon-lucide-x svg {
-  width: 20px;
-  height: 20px;
-}
+    width: 36px;
+    height: 36px;
+    flex: 0 0 36px;
+  }
 
-.contacts-header p {
-  margin: 6px 0 0;
-  color: var(--solid-ui-color-gray-600, #675a7b);
-  font-size: 0.75rem;
-  font-weight: 400;
-}
+  .contacts-header icon-lucide-x,
+  .contacts-header icon-lucide-x svg {
+    width: 20px;
+    height: 20px;
+  }
 
-.questionaire-contacts-workspace {
-  display: grid;
-  grid-template-columns: 28% minmax(0, 1fr);
-  min-height: 184px;
-}
+  .contacts-header p {
+    margin: 6px 0 0;
+    color: var(--solid-ui-color-gray-600, #675a7b);
+    font-size: 0.75rem;
+    font-weight: 400;
+  }
 
-.questionaire-contacts-groups {
-  padding: 12px;
-  border-right: 1px solid var(--solid-ui-color-gray-200, #e1e5ed);
-  background: #faf8ff;
-}
+  .questionaire-contacts-workspace {
+    display: grid;
+    grid-template-columns: 28% minmax(0, 1fr);
+    min-height: 184px;
+  }
 
-.questionaire-contacts-groups-heading,
-.questionaire-contacts-group header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
+  .questionaire-contacts-groups {
+    padding: 12px;
+    border-right: 1px solid var(--solid-ui-color-gray-200, #e1e5ed);
+    background: #faf8ff;
+  }
 
-.questionaire-contacts-groups-heading h3,
-.questionaire-contacts-group h3 {
-  margin: 0;
-  color: #241a3d;
-  font-size: 1rem;
-  line-height: 1.2;
-}
+  .questionaire-contacts-groups-heading,
+  .questionaire-contacts-group header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
 
-.questionaire-contacts-groups-heading span {
-  display: grid;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: #eee5ff;
-  color: #6941c6;
-  place-items: center;
-}
+  .questionaire-contacts-groups-heading h3,
+  .questionaire-contacts-group h3 {
+    margin: 0;
+    color: #241a3d;
+    font-size: 1rem;
+    line-height: 1.2;
+  }
 
-.questionaire-contacts-groups > button {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  gap: 10px;
-  margin-top: 12px;
-  padding: 12px 14px;
-  border: 0;
-  border-radius: 12px;
-  background: transparent;
-  color: #4f3a91;
-  cursor: pointer;
-  font: inherit;
-  font-weight: 600;
-  text-align: left;
-}
+  .questionaire-contacts-groups-heading span {
+    display: grid;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: #eee5ff;
+    color: #6941c6;
+    place-items: center;
+  }
 
-.questionaire-contacts-groups > button.selected {
-  background: #eadcff;
-}
+  .questionaire-contacts-groups > solid-ui-button {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    gap: 10px;
+    margin-top: 12px;
+    padding: 12px 14px;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: #4f3a91;
+    cursor: pointer;
+    font: inherit;
+    font-weight: 600;
+    text-align: left;
+  }
 
-.questionaire-contacts-groups > button small {
-  margin-left: auto;
-}
+  .questionaire-contacts-groups > solid-ui-button.selected {
+    background: #eadcff;
+  }
 
-.questionaire-contacts-groups > button.outline {
-  justify-content: center;
-  gap: 6px;
-  padding-inline: 8px;
-  border: 1px solid #d9c9f5;
-  background: #fff;
-  white-space: nowrap;
-}
+  .questionaire-contacts-groups > solid-ui-button small {
+    margin-left: auto;
+  }
 
-.questionaire-contacts-group {
-  padding: 16px 18px;
-}
+  .questionaire-contacts-groups > solid-ui-button.outline {
+    justify-content: center;
+    gap: 6px;
+    padding-inline: 8px;
+    white-space: nowrap;
+  }
 
-.questionaire-contacts-group header p {
-  margin: 6px 0 0;
-  color: #675a7b;
-}
+  .questionaire-contacts-group {
+    padding: 16px 18px;
+  }
 
-.questionaire-contacts-group header .primary,
-.questionaire-contacts-contact-form .primary {
-  border: 0;
-  border-radius: 10px;
-  background: #633bd5;
-  color: #fff;
-  cursor: pointer;
-  font: inherit;
-  font-weight: 600;
-}
+  .questionaire-contacts-group header p {
+    margin: 6px 0 0;
+    color: #675a7b;
+  }
 
-.questionaire-contacts-group header button {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 16px;
-}
+  .questionaire-contacts-group header solid-ui-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 16px;
+  }
 
-.questionaire-contacts-empty {
-  display: grid;
-  margin-top: 12px;
-  padding: 16px;
-  border: 1px dashed #d9c9f5;
-  border-radius: 16px;
-  color: #675a7b;
-  place-content: center;
-  place-items: center;
-  text-align: center;
-}
+  .questionaire-contacts-empty {
+    display: grid;
+    margin-top: 12px;
+    padding: 16px;
+    border: 1px dashed #d9c9f5;
+    border-radius: 16px;
+    color: #675a7b;
+    place-content: center;
+    place-items: center;
+    text-align: center;
+  }
 
-.questionaire-contacts-empty icon-lucide-users {
-  margin-bottom: 8px;
-}
+  .questionaire-contacts-empty icon-lucide-users {
+    margin-bottom: 8px;
+  }
 
-.questionaire-contacts-empty h4 {
-  margin: 0;
-  color: #241a3d;
-  font-size: 0.875rem;
-}
+  .questionaire-contacts-empty h4 {
+    margin: 0;
+    color: #241a3d;
+    font-size: 0.875rem;
+  }
 
-.questionaire-contacts-empty p {
-  margin: 8px 0 0;
-}
+  .questionaire-contacts-empty p {
+    margin: 8px 0 0;
+  }
 
-.questionaire-contacts-contact-form {
-  margin-top: 12px;
-  padding: 12px;
-  border: 1px solid #d9c9f5;
-  border-radius: 16px;
-  background: #faf7ff;
-}
+  .questionaire-contacts-list {
+    display: grid;
+    gap: 8px;
+    margin: 12px 0 0;
+    padding: 0;
+    list-style: none;
+  }
 
-.questionaire-contacts-contact-form label {
-  display: block;
-  margin-bottom: 8px;
-  color: #241a3d;
-  font-weight: 600;
-}
+  .questionaire-contacts-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px;
+    border-radius: 9px;
+    background: var(--solid-ui-color-gray-50, #fafafa);
+    overflow-wrap: anywhere;
+  }
 
-.questionaire-contacts-contact-form input {
-  box-sizing: border-box;
-  width: 100%;
-  padding: 12px 16px;
-  border: 2px solid #633bd5;
-  border-radius: 12px;
-  color: #675a7b;
-  font: inherit;
-}
+  .questionaire-contacts-avatar {
+    display: grid;
+    width: 28px;
+    height: 28px;
+    flex: 0 0 28px;
+    border-radius: 50%;
+    background: var(--solid-ui-color-primary, #6c5ce7);
+    color: var(--solid-ui-color-white, #fff);
+    font-size: 0.75rem;
+    font-weight: 600;
+    place-items: center;
+  }
 
-.questionaire-contacts-contact-form p {
-  color: #675a7b;
-}
+  .questionaire-contacts-row--1 .questionaire-contacts-avatar {
+    background: #d95f59;
+  }
 
-.questionaire-contacts-contact-form > div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-}
+  .questionaire-contacts-row--2 .questionaire-contacts-avatar {
+    background: #198f86;
+  }
 
-.questionaire-contacts-contact-form .group-form-actions {
-  margin-top: 12px;
-}
+  .questionaire-contacts-row--3 .questionaire-contacts-avatar {
+    background: #bd821e;
+  }
 
-.questionaire-contacts-contact-form button {
-  padding: 12px 20px;
-  border: 1px solid #d9c9f5;
-  border-radius: 10px;
-  background: #fff;
-  color: #4f3a91;
-  cursor: pointer;
-  font: inherit;
-  font-weight: 600;
-}
+  .questionaire-contacts-row--4 .questionaire-contacts-avatar {
+    background: var(--solid-ui-color-primary, #6656d1);
+  }
 
-.questionaire-contacts-footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 18px;
-  border-top: 1px solid var(--solid-ui-color-gray-200, #e1e5ed);
-}
+  .questionaire-contacts-row--5 .questionaire-contacts-avatar {
+    background: #277da1;
+  }
 
-.questionaire-contacts-footer p {
-  color: var(--solid-ui-color-gray-600, #675a7b);
-}
+  .questionaire-contacts-row > div {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 3px;
+  }
 
-.questionaire-contacts-footer button {
-  padding: 8px 12px;
-  border: 1px solid #d9c9f5;
-  border-radius: 12px;
-  background: #fff;
-  color: #4f3a91;
-  cursor: pointer;
-  font: inherit;
-  font-weight: 600;
-}
+  .questionaire-contacts-name {
+    color: var(--solid-ui-color-gray-800, #342a4a);
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
 
-icon-lucide-plus,
-icon-lucide-users {
-  display: inline-flex;
-  width: 16px;
-  height: 16px;
-  flex: 0 0 16px;
-}
+  .questionaire-contacts-row code {
+    overflow: hidden;
+    color: var(--solid-ui-color-gray-500, #77758b);
+    font-size: 0.75rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 
-icon-lucide-plus svg,
-icon-lucide-users svg {
-  width: 16px;
-  height: 16px;
-}
+  .questionaire-contacts-contact-form {
+    margin-top: 12px;
+    padding: 12px;
+    border: 1px solid #d9c9f5;
+    border-radius: 16px;
+    background: #faf7ff;
+  }
 
-solid-ui-dialog {
-  width: min(560px, calc(100vw - 32px));
-}
+  .questionaire-contacts-contact-form label {
+    display: block;
+    margin-bottom: 8px;
+    color: #241a3d;
+    font-weight: 600;
+  }
 
-solid-ui-dialog-header h2 {
-  margin: 0;
-  font-size: 1.5rem;
-  line-height: 1.25;
-}
+  .questionaire-contacts-contact-form input {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 12px 16px;
+    border: 2px solid #633bd5;
+    border-radius: 12px;
+    color: #675a7b;
+    font: inherit;
+  }
 
-solid-ui-dialog-content {
-  display: block;
-  min-width: 0;
-  max-width: 100%;
-}
+  .questionaire-contacts-contact-form p {
+    color: #675a7b;
+  }
 
-solid-ui-dialog-content p {
-  max-width: 460px;
-  margin: 0;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
+  .questionaire-contacts-contact-form > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
 
-solid-ui-dialog-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}
+  .questionaire-contacts-contact-form .group-form-actions {
+    margin-top: 12px;
+  }
 
-solid-ui-dialog-footer solid-ui-button {
-  min-width: 88px;
+  .questionaire-contacts-contact-form solid-ui-button {
+    --solid-ui-button-padding: 12px 20px;
+  }
+
+  .questionaire-contacts-address-book-status {
+    margin: 0;
+    padding: 8px 18px;
+    border-top: 1px solid var(--solid-ui-color-gray-200, #e1e5ed);
+    color: var(--solid-ui-color-gray-600, #675a7b);
+  }
+
+  icon-lucide-plus,
+  icon-lucide-users {
+    display: inline-flex;
+    width: 16px;
+    height: 16px;
+    flex: 0 0 16px;
+  }
+
+  icon-lucide-plus svg,
+  icon-lucide-users svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  solid-ui-dialog {
+    width: min(560px, calc(100vw - 32px));
+  }
+
+  solid-ui-dialog-header h2 {
+    margin: 0;
+    font-size: 1.5rem;
+    line-height: 1.25;
+  }
+
+  solid-ui-dialog-content {
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  solid-ui-dialog-content p {
+    max-width: 460px;
+    margin: 0;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  solid-ui-dialog-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  solid-ui-dialog-footer solid-ui-button {
+    min-width: 88px;
+  }
 }
 
 @media (max-width: 768px) {
@@ -345,7 +392,7 @@ solid-ui-dialog-footer solid-ui-button {
   }
 }
 
-:host([layout='mobile']) {
+:host([layout="mobile"]) {
   .questionaire-contacts-workspace {
     grid-template-columns: 1fr;
   }

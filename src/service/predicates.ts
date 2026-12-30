@@ -16,6 +16,7 @@ export const questionairePredicates = {
     references: dct('references'),
     referenceName: schema('name'),
     referenceMediaType: schema('encodingFormat'),
+    keepQuestionsInOrder: quiz('keepQuestionsInOrder'),
     // DCMI Terms dct:creator: the agent responsible for creating the resource.
     creator: dct('creator'),
     // schema:Quiz is the resource type; status distinguishes draft from published.

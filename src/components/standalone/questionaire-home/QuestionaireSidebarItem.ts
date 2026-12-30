@@ -38,8 +38,22 @@ export default class QuestionaireSidebarItem extends WebComponent {
   @property({ type: Number })
   accessor badge = 0
 
+  private readonly handleMenuSelect = (): void => {
+    this.select()
+  }
+
   protected createRenderRoot (): HTMLElement {
     return this
+  }
+
+  connectedCallback (): void {
+    super.connectedCallback()
+    this.addEventListener('solid-ui-select', this.handleMenuSelect)
+  }
+
+  disconnectedCallback (): void {
+    this.removeEventListener('solid-ui-select', this.handleMenuSelect)
+    super.disconnectedCallback()
   }
 
   private select (): void {

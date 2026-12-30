@@ -164,7 +164,7 @@ async function enqueueDocumentUpdate<T> (
 export interface QuestionaireMutationService {
   createQuestionnaireDocument(doc: NamedNode, turtle: string): Promise<boolean>
   updateQuestionnaireTitle(options: { baseUrl: string, title: string }): Promise<void>
-  updateQuestionnaireDescription(options: { baseUrl: string, description: string, references?: QuestionnaireReference[] }): Promise<void>
+  updateQuestionnaireDescription(options: { baseUrl: string, description: string, references?: QuestionnaireReference[], keepQuestionsInOrder?: boolean }): Promise<void>
   updateQuestionnaireFormat(options: { baseUrl: string, format: 'quiz' | 'survey' | 'learning-module' }): Promise<void>
   addLearningSection(options: { baseUrl: string, title?: string, information?: string }): Promise<{ section: NamedNode }>
   updateLearningSection(options: { section: NamedNode, title: string, information: string }): Promise<void>
@@ -224,7 +224,7 @@ export function createQuestionaireMutations (store: LiveStore): QuestionaireMuta
     await updater.update(del, ins)
   }
 
-  async function updateQuestionnaireDescription (options: { baseUrl: string, description: string, references?: QuestionnaireReference[] }) {
+  async function updateQuestionnaireDescription (options: { baseUrl: string, description: string, references?: QuestionnaireReference[], keepQuestionsInOrder?: boolean }) {
     const fetcher = store.fetcher
     const updater = store.updater
     if (!fetcher || !updater) {
@@ -239,11 +239,15 @@ export function createQuestionaireMutations (store: LiveStore): QuestionaireMuta
     await fetcher.load(draftDoc)
 
     const del = [
-      ...store.statementsMatching(draft, dct('description'), undefined, draftDoc)
+      ...store.statementsMatching(draft, dct('description'), undefined, draftDoc),
+      ...store.statementsMatching(draft, questionairePredicates.questionnaire.keepQuestionsInOrder, undefined, draftDoc)
     ]
     const ins = options.description.trim()
       ? [st(draft, dct('description'), literal(options.description), draftDoc)]
       : []
+    if (options.keepQuestionsInOrder) {
+      ins.push(st(draft, questionairePredicates.questionnaire.keepQuestionsInOrder, literal('true'), draftDoc))
+    }
     if (options.references) {
       for (const reference of readQuestionnaireReferences(store, draft)) {
         const resource = sym(reference.url)
@@ -808,6 +812,7 @@ export function createQuestionaireMutations (store: LiveStore): QuestionaireMuta
     const questionStatements = [...store.statementsMatching(draft, quizQuestion, undefined, draftDoc)]
     const title = store.any(index, questionairePredicates.questionnaire.title, undefined, indexDoc)
     const description = store.any(draft, questionairePredicates.questionnaire.description, undefined, draftDoc)
+    const keepQuestionsInOrder = store.any(draft, questionairePredicates.questionnaire.keepQuestionsInOrder, undefined, draftDoc)
     const creator = store.any(index, questionairePredicates.questionnaire.creator, undefined, indexDoc)
     const questionLinks: NamedNode[] = []
     const references = await publishQuestionnaireReferences(
@@ -911,6 +916,9 @@ export function createQuestionaireMutations (store: LiveStore): QuestionaireMuta
       }
       if (description) {
         scratch.add(snapshot, questionairePredicates.questionnaire.description, description, snapshotDoc)
+      }
+      if (keepQuestionsInOrder) {
+        scratch.add(snapshot, questionairePredicates.questionnaire.keepQuestionsInOrder, keepQuestionsInOrder, snapshotDoc)
       }
       if (creator) {
         scratch.add(snapshot, dct('creator'), creator, snapshotDoc)

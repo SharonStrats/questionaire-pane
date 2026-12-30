@@ -126,6 +126,30 @@ describe('calculateQuestionnaireScore', () => {
     })])
   })
 
+  it('scores match pairs whose labels are linked answer resources', () => {
+    const store = graph() as LiveStore
+    const questionnaire = sym('https://pod.example/linked-match/index.ttl#this')
+    const question = sym('https://pod.example/linked-match/draft/questions/q1.ttl')
+    const questionDoc = question.doc()
+    store.add(st(questionnaire, questionairePredicates.questionnaire.question, question, questionnaire.doc()))
+    store.add(st(question, questionairePredicates.question.isPartOf, sym('https://pod.example/linked-match/draft.ttl'), questionDoc))
+    store.add(st(question, questionairePredicates.question.eduQuestionType, literal('Match'), questionDoc))
+    const left = sym(`${question.uri}#left`)
+    const right = sym(`${question.uri}#right`)
+    const pair = sym(`${question.uri}#pair`)
+    store.add(st(question, questionairePredicates.question.matchPair, pair, questionDoc))
+    store.add(st(pair, questionairePredicates.question.position, literal('1'), questionDoc))
+    store.add(st(pair, questionairePredicates.question.sourceItem, left, questionDoc))
+    store.add(st(pair, questionairePredicates.question.targetItem, right, questionDoc))
+    store.add(st(left, questionairePredicates.question.answerText, literal('Term'), questionDoc))
+    store.add(st(right, questionairePredicates.question.answerText, literal('Definition'), questionDoc))
+
+    expect(evaluateQuestionAnswer(store, question, ['Term|||Definition'])).toMatchObject({
+      correct: true,
+      earnedPoints: 1
+    })
+  })
+
   it('awards one point per fill-in-the-blank answer', () => {
     const store = graph() as LiveStore
     const questionnaire = sym('https://pod.example/fill-questionnaire/index.ttl#this')

@@ -119,6 +119,16 @@
   .study-planner-dialog-error {
     color: var(--solid-ui-color-danger, #a32626);
   }
+
+  .study-planner-dialog-status {
+    color: var(--solid-ui-color-primary, #5b4bb7);
+    font-size: var(--solid-ui-font-size-sm, 0.875rem);
+  }
+
+  .study-planner-dialog-status + .study-planner-dialog-error {
+    margin-top: 8px;
+  }
+
   solid-ui-dialog-footer {
     display: flex;
     justify-content: flex-end;

@@ -33,7 +33,7 @@ import type { InboxItem } from './inboxTypes'
 import { buildInboxItems } from './buildInboxItems'
 import type { StudyTaskAssignment } from '../../../service/studyTaskNotifications'
 import { getInboxCounts } from './inboxCounts'
-import type { FriendSearchResult, FriendSummary } from './QuestionaireFriendsPanel'
+import type { FriendSummary } from './QuestionaireFriendsPanel'
 import type { QuestionaireSidebarArea, QuestionaireSidebarSelection } from './QuestionaireSidebar'
 import type { StudyDeckSummary } from './QuestionaireStudyCardsSection'
 import type { HomeSection } from './homeNavigation'
@@ -109,10 +109,10 @@ export default class QuestionaireHome extends WebComponent {
   accessor friends: FriendSummary[] = []
 
   @property({ attribute: false })
-  accessor friendSearchResults: FriendSearchResult[] = []
+  accessor friendStatus = ''
 
-  @property({ attribute: false })
-  accessor friendSearchStatus = ''
+  @property({ type: Boolean })
+  accessor friendBusy = false
 
   @property({ attribute: false })
   accessor chatUnread = 0
@@ -384,8 +384,8 @@ export default class QuestionaireHome extends WebComponent {
     return html`
       <questionaire-friends-panel
         .friends=${this.friends}
-        .searchResults=${this.friendSearchResults}
-        .searchStatus=${this.friendSearchStatus}
+        .status=${this.friendStatus}
+        .busy=${this.friendBusy}
         @questionaire-home-close-friends=${() => { this.friendsOpen = false }}
       ></questionaire-friends-panel>
     `
@@ -451,6 +451,11 @@ export default class QuestionaireHome extends WebComponent {
               .studyModules=${this.studyModules}
               .loadingStudyModules=${this.loadingStudyModules}
               .writingPracticeEntries=${this.writingPracticeEntries}
+              .documents=${this.documents}
+              .store=${this.store}
+              .user=${this.resultsUser}
+              .workspaceUrl=${this.workspaceUrl}
+              .studyModuleProgress=${this.studyModuleProgress}
               @questionaire-home-open-study-module-creator=${this.openStudyModuleCreator}
             ></questionaire-content-studio-home>                                                                        ` : showingCatalog ? html`<questionaire-catalog-manager .store=${this.store} .user=${this.resultsUser} .workspaceUrl=${this.workspaceUrl}></questionaire-catalog-manager>` : showingMyDocuments ? html`<questionaire-documents .documents=${this.documents} .loading=${this.loadingDocuments}></questionaire-documents>            ` : showingResults ? html`<questionaire-results-page .user=${this.resultsUser} .store=${this.store} .writingAttempts=${this.writingPracticeAttempts}></questionaire-results-page>` : showingTracker ? html`<study-planner .user=${this.resultsUser} .store=${this.store}></study-planner>` : showingStudyModules ? html`
               <questionaire-study-modules
@@ -476,12 +481,6 @@ export default class QuestionaireHome extends WebComponent {
                 .status=${this.status}
                 .statusKind=${this.statusKind}
                 @questionaire-home-add-to-tracker=${(event: CustomEvent<QuestionnaireEntry>) => this.openTrackerDialog(event.detail)}
-                @questionaire-home-add-study-module-to-tracker=${(event: CustomEvent<StudyModuleEntry>) => this.openTrackerActivityDialog({
-                  title: event.detail.title,
-                  resource: event.detail.resource,
-                  resources: event.detail.steps.map(step => step.resource),
-                  label: 'study module'
-                })}
               ></questionaire-my-quizzes>
             ` : showingMyStudyCards ? html`
               <questionaire-my-study-cards

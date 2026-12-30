@@ -4,6 +4,7 @@ import { DialogComponent } from 'solid-ui'
 import { sym, type LiveStore, type NamedNode } from 'rdflib'
 import { createQuestionaireLogic } from '../../../service/questionaireLogic'
 import { readQuestionValue } from '../../../service/questionAccessors'
+import { questionairePredicates } from '../../../service/predicates'
 import {
   MAX_QUESTIONNAIRE_REFERENCES,
   readQuestionnaireReferences,
@@ -35,6 +36,9 @@ export default class QuestionnaireInformationDialog extends DialogComponent<void
   private accessor description = ''
 
   @state()
+  private accessor keepQuestionsInOrder = false
+
+  @state()
   private accessor references: ReferenceDraft[] = []
 
   @state()
@@ -63,6 +67,12 @@ export default class QuestionnaireInformationDialog extends DialogComponent<void
       const draft = sym(`${this.subject.doc().uri.replace(/index\.ttl$/, '')}draft.ttl`)
       await this.store.fetcher.load(draft.doc())
       this.description = readQuestionValue(this.store, draft, 'description')
+      this.keepQuestionsInOrder = this.store.any(
+        draft,
+        questionairePredicates.questionnaire.keepQuestionsInOrder,
+        undefined,
+        draft.doc()
+      )?.value === 'true'
       this.references = readQuestionnaireReferences(this.store, draft).map(reference => ({ name: reference.name, reference }))
       this.ready = true
     } catch (error) {
@@ -117,7 +127,8 @@ export default class QuestionnaireInformationDialog extends DialogComponent<void
       await createQuestionaireLogic(this.store).updateQuestionnaireDescription({
         baseUrl: this.subject.doc().uri.replace(/index\.ttl$/, ''),
         description: this.description,
-        references
+        references,
+        keepQuestionsInOrder: this.keepQuestionsInOrder
       })
       this.onSaved?.()
       this.close()
@@ -142,6 +153,11 @@ export default class QuestionnaireInformationDialog extends DialogComponent<void
           <label>Instructions
             <textarea aria-label="Questionnaire instructions" rows="5" .value=${this.description}
               ?disabled=${this.busy} @input=${(event: Event) => { this.description = (event.currentTarget as HTMLTextAreaElement).value }}></textarea>
+          </label>
+          <label class="checkbox">
+            <input type="checkbox" .checked=${this.keepQuestionsInOrder} ?disabled=${this.busy}
+              @change=${(event: Event) => { this.keepQuestionsInOrder = (event.currentTarget as HTMLInputElement).checked }}>
+            Keep questions in order
           </label>
           <h2>Reference materials (${this.references.length}/2)</h2>
           <p>Attach up to two images or documents for participants to consult during the quiz. Save, then publish to include them in a new quiz version.</p>

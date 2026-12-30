@@ -21,6 +21,7 @@
 
     .questionaire-study-module-card-actions {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 8px;
     }
@@ -31,6 +32,7 @@
     }
 
     .questionaire-study-module-card-actions icon-lucide-calendar-plus,
+    .questionaire-study-module-card-actions .questionaire-home-button > icon-lucide-layers-3,
     .questionaire-study-module-create-icon > icon-lucide-plus,
     .questionaire-study-modules-hero-art icon-lucide-book-open,
     .questionaire-study-modules-hero-art icon-lucide-file-check-corner {
@@ -615,9 +617,112 @@
     }
 
     .questionaire-study-module-steps ol {
+      display: grid;
+      gap: 12px;
       margin: 16px 0 0;
       padding: 0;
       list-style: none;
+    }
+
+    .questionaire-study-module-steps ol > li {
+      display: grid;
+      grid-template-columns: 32px 48px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 14px;
+      min-height: 76px;
+      padding: 12px 14px;
+      border: 1px solid var(--solid-ui-color-gray-200, #e4dff0);
+      border-radius: 16px;
+      background: var(--solid-ui-color-white, #fff);
+      box-shadow: 0 2px 6px rgb(61 56 105 / 5%);
+    }
+
+    .questionaire-study-module-builder-step-number {
+      color: var(--solid-ui-color-gray-700, #675a7b);
+      font-size: var(--solid-ui-font-size-md, 1rem);
+      font-weight: 600;
+      text-align: center;
+    }
+
+    .questionaire-study-module-builder-step-icon {
+      display: grid;
+      width: 48px;
+      height: 48px;
+      place-items: center;
+      border-radius: 14px;
+    }
+
+    .questionaire-study-module-builder-step-icon > icon-lucide-book-open,
+    .questionaire-study-module-builder-step-icon > icon-lucide-layers-3,
+    .questionaire-study-module-builder-step-icon > icon-lucide-file-check-corner,
+    .questionaire-study-module-builder-step-icon > icon-lucide-pencil,
+    .questionaire-study-module-builder-step-icon > icon-lucide-file-text {
+      width: 22px;
+      height: 22px;
+    }
+
+    .questionaire-study-module-builder-step-icon--book-open {
+      color: var(--solid-ui-color-success, #23755b);
+      background: var(--solid-ui-color-success-background, #e4f7ef);
+    }
+
+    .questionaire-study-module-builder-step-icon--layers-3 {
+      color: var(--solid-ui-color-info, #385bb3);
+      background: var(--solid-ui-color-info-background, #e9edff);
+    }
+
+    .questionaire-study-module-builder-step-icon--file-check-corner {
+      color: var(--solid-ui-color-primary, #6c5ce7);
+      background: var(--solid-ui-color-violet-50, #f1eaff);
+    }
+
+    .questionaire-study-module-builder-step-icon--pencil {
+      color: var(--solid-ui-color-warning, #98500e);
+      background: var(--solid-ui-color-warning-background, #fff0dc);
+    }
+
+    .questionaire-study-module-builder-step-icon--file-text {
+      color: var(--solid-ui-color-secondary, #9c3c6b);
+      background: var(--solid-ui-color-secondary-background, #fde8f1);
+    }
+
+    .questionaire-study-module-builder-step-copy {
+      display: grid;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .questionaire-study-module-builder-step-copy strong {
+      overflow: hidden;
+      color: var(--solid-ui-color-gray-900, #24203d);
+      font-size: var(--solid-ui-font-size-md, 1rem);
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .questionaire-study-module-builder-step-copy span {
+      color: var(--solid-ui-color-gray-700, #675a7b);
+      font-size: var(--solid-ui-font-size-sm, 0.875rem);
+    }
+
+    .questionaire-study-module-steps ol > li > button {
+      display: grid;
+      width: 36px;
+      height: 36px;
+      place-items: center;
+      border: 1px solid var(--solid-ui-color-gray-200, #e4dff0);
+      border-radius: 10px;
+      color: var(--solid-ui-color-danger, #b42318);
+      background: var(--solid-ui-color-white, #fff);
+    }
+
+    .questionaire-study-module-steps ol > li > button:hover {
+      background: var(--solid-ui-color-danger-background, #fff1f0);
+    }
+
+    .questionaire-study-module-steps ol > li > button icon-lucide-trash-2 {
+      width: 18px;
+      height: 18px;
     }
 
     .questionaire-study-module-empty-steps {
@@ -706,6 +811,11 @@
       background: var(--solid-ui-color-primary, #6c5ce7);
     }
 
+    .questionaire-home-button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
     .questionaire-home-status,
     .questionaire-home-loading {
       display: flex;
@@ -721,8 +831,16 @@
     }
 
     @media (max-width: 768px) {
+      .questionaire-study-module-builder-header {
+        grid-template-columns: 1fr;
+      }
       .questionaire-study-modules-hero {
         grid-template-columns: 1fr;
+      }
+      :host([layout='mobile']) {
+        .questionaire-study-module-builder-header {
+          grid-template-columns: 1fr;
+        }
       }
 
       .questionaire-study-modules-hero-art {
@@ -765,6 +883,17 @@
       .questionaire-study-module-builder-footer {
         align-items: stretch;
         flex-direction: column;
+      }
+
+      .questionaire-study-module-steps ol > li {
+        grid-template-columns: 28px 44px minmax(0, 1fr) auto;
+        gap: 10px;
+        padding: 10px;
+      }
+
+      .questionaire-study-module-builder-step-icon {
+        width: 44px;
+        height: 44px;
       }
 
       .questionaire-study-module-resource-row > .questionaire-home-button {
@@ -821,4 +950,15 @@
 
 :host([layout='mobile']) .questionaire-study-module-resource-row > .questionaire-home-button {
   min-width: 0;
+}
+
+:host([layout='mobile']) .questionaire-study-module-steps ol > li {
+  grid-template-columns: 28px 44px minmax(0, 1fr) auto;
+  gap: 10px;
+  padding: 10px;
+}
+
+:host([layout='mobile']) .questionaire-study-module-builder-step-icon {
+  width: 44px;
+  height: 44px;
 }

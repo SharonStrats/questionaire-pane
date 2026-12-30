@@ -1,5 +1,5 @@
 import { html, nothing } from 'lit'
-import { customElement, WebComponent } from 'solid-ui'
+import { customElement, showDialog, WebComponent } from 'solid-ui'
 import { property, state } from 'lit/decorators.js'
 import { sym, type LiveStore, type NamedNode } from 'rdflib'
 import {
@@ -10,6 +10,7 @@ import {
 } from '../../../service/workspaceCatalog'
 import styles from './QuestionaireCatalogManager.styles.css'
 import { userFacingError } from '../../../utils/errorHandling'
+import QuestionaireCatalogDeleteDialog from './QuestionaireCatalogDeleteDialog'
 
 import 'solid-ui/components/button'
 import 'solid-ui/components/error-state'
@@ -124,20 +125,26 @@ export default class QuestionaireCatalogManager extends WebComponent {
     }
   }
 
-  private async removeEntry (entry: CatalogResourceEntry): Promise<void> {
+  private async deleteEntry (entry: CatalogResourceEntry): Promise<void> {
     if (!this.store || !this.user || !this.workspaceUrl) return
-    if (!window.confirm(`Remove "${entry.title}" from the catalog? The Pod resource will not be deleted.`)) return
     this.saving = true
     this.error = ''
     try {
       await deleteCatalogResource(this.store, this.user, this.workspaceUrl, entry.resource.uri)
-      this.status = 'Catalog entry removed. The Pod resource was not deleted.'
       await this.refresh()
-    } catch (caught) {
-      this.error = userFacingError(caught, 'Unable to remove the catalog entry.', 'Unable to remove the catalog entry.')
+      this.status = 'Catalog entry removed. The Pod resource was not deleted.'
     } finally {
       this.saving = false
     }
+  }
+
+  private removeEntry (entry: CatalogResourceEntry): void {
+    showDialog<QuestionaireCatalogDeleteDialog>(QuestionaireCatalogDeleteDialog, {
+      props: {
+        entryTitle: entry.title,
+        onConfirm: () => this.deleteEntry(entry)
+      }
+    })
   }
 
   private collectionLabel (collection: string): string {

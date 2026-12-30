@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { LiveStore, parse, sym } from 'rdflib'
-import { loadStudyModule, loadStudyModules, publishStudyModule } from './studyModulePersistence'
+import { deduplicateStudyModules, loadStudyModule, loadStudyModules, publishStudyModule } from './studyModulePersistence'
 
 const workspace = 'https://pod.example/Questionnaires/'
 const catalogued = `${workspace}Themes/Essay/index.ttl`
@@ -40,6 +40,61 @@ function setup () {
 }
 
 describe('Study Module discovery', () => {
+  it('repairs an assigned copy whose steps are in a stale order', async () => {
+    const store = new LiveStore(undefined)
+    const assigned = `${workspace}study-modules/essay-1/index.ttl`
+    const source = `${workspace}published/essay/index.ttl`
+    const assignedData = `
+      @prefix dct: <http://purl.org/dc/terms/> .
+      @prefix quiz: <https://sharonstrats.github.io/solidnext-vocab/vocab/quiz#> .
+      @prefix schema: <https://schema.org/> .
+      <${assigned}#this> a quiz:StudyModule; dct:creator <${user.uri}>; dct:source <${source}>; quiz:status "Assigned"; quiz:step <${assigned}#step-1>, <${assigned}#step-2> .
+      <${assigned}#step-1> dct:references <https://pod.example/two>; schema:position 1 .
+      <${assigned}#step-2> dct:references <https://pod.example/one>; schema:position 2 .
+    `
+    const sourceData = `
+      @prefix dct: <http://purl.org/dc/terms/> .
+      @prefix quiz: <https://sharonstrats.github.io/solidnext-vocab/vocab/quiz#> .
+      @prefix schema: <https://schema.org/> .
+      <${source}#this> a quiz:StudyModule; dct:creator <${user.uri}>; quiz:step <${source}#step-1>, <${source}#step-2> .
+      <${source}#step-1> dct:references <https://pod.example/one>; schema:position 1 .
+      <${source}#step-2> dct:references <https://pod.example/two>; schema:position 2 .
+    `
+    const documents = new Map([[assigned, assignedData], [source, sourceData]])
+    vi.spyOn(store.fetcher, 'load').mockImplementation(async resource => {
+      if (Array.isArray(resource)) throw new Error('Expected a single resource')
+      const uri = typeof resource === 'string' ? resource : resource.value
+      const data = documents.get(uri)
+      if (!data) throw new Error(`Unexpected request for ${uri}`)
+      parse(data, store, uri, 'text/turtle')
+      return new Response()
+    })
+    const put = vi.spyOn(store.fetcher, 'webOperation').mockResolvedValue(new Response(null, { status: 200 }))
+
+    const module = await loadStudyModule(store, user, sym(assigned))
+
+    expect(module?.steps.map(step => step.resource.uri)).toEqual([
+      'https://pod.example/one',
+      'https://pod.example/two'
+    ])
+    expect(put).toHaveBeenCalledWith('PUT', assigned, expect.objectContaining({ data: expect.any(String) }))
+  })
+
+  it('deduplicates a creator draft and its published snapshot', () => {
+    const draft = { resource: sym(`${workspace}Themes/Essay/index.ttl`), folderUrl: `${workspace}Themes/Essay/`, title: 'Essay', description: '', status: 'Published', requireOrder: true, steps: [] }
+    const published = { ...draft, resource: sym(`${workspace}Themes/Essay/published/v2/index.ttl`), source: draft.resource }
+
+    expect(deduplicateStudyModules([published, draft])).toEqual([draft])
+  })
+
+  it('keeps only the latest assigned copy for a recipient', () => {
+    const source = sym(`${workspace}Themes/Essay/published/v2/index.ttl`)
+    const older = { resource: sym(`${workspace}study-modules/essay-100/index.ttl`), folderUrl: `${workspace}study-modules/essay-100/`, title: 'Essay', description: '', status: 'Assigned', requireOrder: true, steps: [], source }
+    const newer = { ...older, resource: sym(`${workspace}study-modules/essay-200/index.ttl`), folderUrl: `${workspace}study-modules/essay-200/` }
+
+    expect(deduplicateStudyModules([older, newer])).toEqual([newer])
+  })
+
   it('loads a catalogued module directly and displays a readable title for a saved URL-only step', async () => {
     const { store, load } = setup()
 

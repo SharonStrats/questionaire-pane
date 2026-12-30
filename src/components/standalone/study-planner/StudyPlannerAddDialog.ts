@@ -5,7 +5,7 @@ import type { LiveStore, NamedNode } from 'rdflib'
 import type { ComboboxOptionData } from 'solid-ui/components/combobox'
 import type { QuestionnaireEntry } from '../../../standalone/library'
 import { loadStudyTracker, saveStudyTracker, type StudyTrackerData } from '../../../service/studyTrackerPersistence'
-import { sendStudyTaskAssignment } from '../../../service/studyTaskNotifications'
+import { sendStudyTaskAssignment, type StudyTaskAssignmentProgress } from '../../../service/studyTaskNotifications'
 import styles from './StudyPlannerAddDialog.styles.css'
 
 import 'solid-ui/components/dialog'
@@ -63,6 +63,9 @@ export default class StudyPlannerAddDialog extends DialogComponent<void> {
 
   @state()
   private accessor error = ''
+
+  @state()
+  private accessor status = ''
 
   private readonly subjectOptionsProvider = async (query: string): Promise<ComboboxOptionData[]> => {
     const options: ComboboxOptionData[] = [
@@ -127,6 +130,7 @@ export default class StudyPlannerAddDialog extends DialogComponent<void> {
     }
     this.busy = true
     this.error = ''
+    this.status = ''
     try {
       const assignedRecipientUri = this.recipientUri || this.user.uri
       const activityResources = [this.resource, ...(this.activityResources ?? [])]
@@ -139,8 +143,15 @@ export default class StudyPlannerAddDialog extends DialogComponent<void> {
         resources: activityResources
       }
       if (!this.taskMode && assignedRecipientUri !== this.user.uri) {
-        await sendStudyTaskAssignment(this.store, this.user, this.store.sym(assignedRecipientUri), this.recipientIsGroup, assignment)
-        this.close()
+        await sendStudyTaskAssignment(
+          this.store,
+          this.user,
+          this.store.sym(assignedRecipientUri),
+          this.recipientIsGroup,
+          assignment,
+          { onProgress: progress => { this.status = this.assignmentProgressMessage(progress) } }
+        )
+        this.status = 'Task sent and access was granted for all study resources.'
         return
       }
       const tracker = await loadStudyTracker(this.store, this.user)
@@ -158,6 +169,7 @@ export default class StudyPlannerAddDialog extends DialogComponent<void> {
       this.onSaved?.(savedTracker)
       this.close()
     } catch (error) {
+      this.status = ''
       this.error = error instanceof Error ? error.message : `Unable to add this ${this.label.toLocaleLowerCase()} to your Study Planner.`
     } finally {
       this.busy = false
@@ -174,6 +186,31 @@ export default class StudyPlannerAddDialog extends DialogComponent<void> {
 
   private get resource (): NamedNode | undefined {
     return this.activityResource ?? this.entry?.subject
+  }
+
+  private assignmentProgressMessage (progress: StudyTaskAssignmentProgress): string {
+    const resourceLabel = progress.resourceLabel ||
+      progress.resource?.uri.split('/').pop() ||
+      'study resource'
+    if (progress.phase === 'granting-resource') {
+      return `Granting access to resource ${progress.current} of ${progress.total}: ${resourceLabel}…`
+    }
+    if (progress.phase === 'resource-granted') {
+      return `Access granted for ${resourceLabel} (${progress.current} of ${progress.total}).`
+    }
+    if (progress.phase === 'sending-notification') {
+      return 'All resource access is granted. Sending the task notification…'
+    }
+    if (progress.phase === 'loading-recipient') {
+      return 'Access is ready. Loading the recipient profile to find their inbox…'
+    }
+    if (progress.phase === 'checking-inbox') {
+      return 'Preparing the recipient inbox notification…'
+    }
+    if (progress.phase === 'completed') {
+      return 'Task sent and access was granted for all study resources.'
+    }
+    return progress.error ? `Assignment failed: ${progress.error}` : 'Assignment failed while granting resource access.'
   }
 
   private onRecipientSelected (event: Event): void {
@@ -304,12 +341,18 @@ export default class StudyPlannerAddDialog extends DialogComponent<void> {
                 </div>
               </div>
             `}
+            ${this.busy && !this.taskMode && this.recipientUri !== this.user.uri
+              ? html`<p class="study-planner-dialog-status" role="status">${this.status || 'Preparing access and sending the task. This may take a little while…'}</p>`
+              : nothing}
+            ${this.status && !this.busy ? html`<p class="study-planner-dialog-status" role="status">${this.status}</p>` : nothing}
           ${this.error ? html`<p class="study-planner-dialog-error" role="alert">${this.error}</p>` : nothing}
         </solid-ui-dialog-content>
         <solid-ui-dialog-footer>
           <solid-ui-button variant="secondary" ?disabled=${this.busy} @click=${() => this.close()}>Cancel</solid-ui-button>
           <solid-ui-button variant="primary" ?disabled=${this.busy || (this.taskMode && !this.taskName.trim())} @click=${() => { void this.save() }}>
-            ${this.busy ? 'Adding…' : !this.taskMode && this.recipientUri !== this.user.uri ? 'Send task' : this.taskMode ? 'Add task' : 'Add to Study Planner'}
+            ${this.busy
+              ? !this.taskMode && this.recipientUri !== this.user.uri ? 'Sending…' : 'Adding…'
+              : !this.taskMode && this.recipientUri !== this.user.uri ? 'Send task' : this.taskMode ? 'Add task' : 'Add to Study Planner'}
           </solid-ui-button>
         </solid-ui-dialog-footer>
       </solid-ui-dialog>

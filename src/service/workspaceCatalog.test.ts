@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { graph, LiveStore, Namespace, parse, sym } from 'rdflib'
 import { solidLogicSingleton } from 'solid-logic'
-import { readWorkspaceCatalog, recordWorkspaceCatalogChange, updateCatalogResource, writeWorkspaceCatalog } from './workspaceCatalog'
+import { deleteCatalogResource, readWorkspaceCatalog, recordWorkspaceCatalogChange, updateCatalogResource, writeWorkspaceCatalog } from './workspaceCatalog'
 
 const workspace = 'https://pod.example/Questionnaires/'
 const catalog = `${workspace}catalog.ttl`
@@ -167,5 +167,20 @@ describe('workspace catalog', () => {
     const request = put.mock.calls[0][2]
     expect(String(request?.data)).toContain('indexr.ttl')
     expect(String(request?.data)).not.toContain('index.ttl#this')
+  })
+
+  it('deletes a catalog resource when its identifier has a fragment', async () => {
+    const { store, load, put } = setup()
+    load.mockResolvedValue(catalogResponse(`
+      <${catalog}#this> a <https://schema.org/DataCatalog>;
+        <http://purl.org/dc/terms/creator> <${user.uri}>.
+      <${catalog}#study-modules> <https://schema.org/itemListElement> <${source.uri}>.
+      <${source.uri}> <http://purl.org/dc/terms/title> "Example".
+    `, '"catalog"'))
+
+    await deleteCatalogResource(store, user, workspace, source.uri)
+
+    const request = put.mock.calls[0][2]
+    expect(String(request?.data)).not.toContain('older-quiz/index.ttl#this')
   })
 })

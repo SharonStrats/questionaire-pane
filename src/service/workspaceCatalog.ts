@@ -163,13 +163,15 @@ export async function updateCatalogResource (
 export async function deleteCatalogResource (
   store: LiveStore, user: NamedNode, workspace: string, resourceUri: string
 ): Promise<void> {
-  const resource = validateCatalogResourceUri(resourceUri)
+  const resource = validateCatalogResourceUri(documentUri(resourceUri))
+  const subjects = Array.from(new Set([resourceUri, resource.uri])).map(uri => sym(uri))
   await mutateCatalog(store, user, workspace, (catalog, document) => {
-    const subject = sym(resource.uri)
-    for (const statement of [...catalog.statementsMatching(undefined, schema('itemListElement'), subject, document)]) {
-      catalog.remove(statement)
+    for (const subject of subjects) {
+      for (const statement of [...catalog.statementsMatching(undefined, schema('itemListElement'), subject, document)]) {
+        catalog.remove(statement)
+      }
+      catalog.removeMatches(subject, undefined, undefined, document)
     }
-    catalog.removeMatches(subject, undefined, undefined, document)
   })
 }
 

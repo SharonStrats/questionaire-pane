@@ -112,7 +112,9 @@ export default class QuestionaireInboxPanel extends WebComponent {
                   aria-label=${item.actionLabel} title=${item.actionLabel}
                   ?disabled=${Boolean(item.unavailableReason)}
                   @click=${() => {
-                    this.dispatchAction('questionaire-home-close-inbox')
+                    if (item.kind !== 'study-task') {
+                      this.dispatchAction('questionaire-home-close-inbox')
+                    }
                     if (!item.read) this.dispatchAction('questionaire-home-mark-notification-read', item.notificationUri)
                     item.listAction()
                   }}>
