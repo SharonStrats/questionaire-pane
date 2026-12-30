@@ -16,7 +16,10 @@ describe('loadQuestionnaireResults', () => {
     const store = Object.assign(graphStore, { fetcher, updater: new UpdateManager(graphStore) })
     const user = sym('https://taker.example/profile/card#me')
     const storage = sym('https://taker.example/storage/')
-    const resultsContainer = sym(`${storage.uri}questionnaire-results/`)
+    const workspace = sym('https://taker.example/storage/Questionnaires/')
+    const preferences = sym('https://taker.example/settings/preferences.ttl')
+    const workspaceNode = sym(`${preferences.uri}#questionnaires-workspace`)
+    const resultsContainer = sym(`${workspace.uri}questionnaire-results/`)
     const resultContainer = sym(`${resultsContainer.uri}saved-attempt/`)
     const indexDocument = sym(`${resultContainer.uri}index.ttl`)
     const index = sym(`${indexDocument.uri}#this`)
@@ -30,6 +33,9 @@ describe('loadQuestionnaireResults', () => {
     const missingResponse = sym(`${resultContainer.uri}responses/r3.ttl#this`)
 
     store.add(user, space('storage'), storage, user.doc())
+    store.add(user, space('preferencesFile'), preferences, user.doc())
+    store.add(user, space('workspace'), workspaceNode, preferences.doc())
+    store.add(workspaceNode, space('uriPrefix'), literal(workspace.uri), preferences.doc())
     store.add(resultsContainer, ldp('contains'), resultContainer, resultsContainer)
     store.add(index, quiz('questionnaire'), questionnaire, indexDocument)
     store.add(index, quiz('result'), result, indexDocument)
@@ -75,7 +81,7 @@ describe('loadQuestionnaireResults', () => {
     expect(entries[0].earnedPoints).toBe(1)
     expect(entries[0].availablePoints).toBe(3)
     expect(load.mock.calls.map(([document]) => document.toString())).toEqual([
-      user.doc(), resultsContainer, indexDocument, resultDocument, questionnaire.doc()
+      user.doc(), user.doc(), preferences, resultsContainer, indexDocument, resultDocument, questionnaire.doc()
     ].map(document => document.toString()))
 
     load.mockClear()

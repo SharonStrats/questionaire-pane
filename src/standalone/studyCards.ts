@@ -17,7 +17,7 @@ const quizVocabulary = Namespace('https://sharonstrats.github.io/solidnext-vocab
 export interface StudyCardViewContext {
   app: HTMLElement
   escapeHtml: (value: string) => string
-  findStorageContainer: (me: NamedNode) => Promise<string | undefined>
+  workspaceUrl: string
   getQuizGameEndpoint: () => string
   renderLibrary: (me: NamedNode) => Promise<void>
 }
@@ -27,7 +27,7 @@ export async function renderStudyDeck (
   uri: string,
   context: StudyCardViewContext
 ): Promise<void> {
-  const { app, escapeHtml, findStorageContainer, getQuizGameEndpoint, renderLibrary } = context
+  const { app, escapeHtml, workspaceUrl, getQuizGameEndpoint, renderLibrary } = context
   if (!store.fetcher) throw new Error('Unable to open study cards: no Solid fetcher is available.')
   await loadResource(store, sym(uri))
   const deck = sym(`${uri}#deck`)
@@ -94,9 +94,8 @@ export async function renderStudyDeck (
   app.append(section)
   let learningProgress: Awaited<ReturnType<typeof loadStudyLearningProgress>>
   try {
-    const storageUrl = await findStorageContainer(me)
-    if (!storageUrl) throw new Error('Your profile does not advertise a Pod for personal study progress.')
-    learningProgress = await loadStudyLearningProgress(store, me, storageUrl, deck.uri)
+    if (!workspaceUrl) throw new Error('Your Questionnaires workspace is not ready.')
+    learningProgress = await loadStudyLearningProgress(store, me, workspaceUrl, deck.uri)
   } catch (error) {
     setup.error = error instanceof Error ? error.message : 'Unable to load personal study progress.'
     setup.loading = false

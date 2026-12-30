@@ -23,14 +23,14 @@ interface DocumentGenerationContext {
   me: NamedNode
   endpoint: string
   store: LiveStore
+  workspaceUrl: string
   fileTitle: (filename: string) => string
   escapeHtml: (value: string) => string
-  findStorageContainer: (me: NamedNode) => Promise<string | undefined>
   renderLibrary: (me: NamedNode) => Promise<void>
 }
 
 export function renderDocumentGeneration ({
-  app, me, endpoint, store, fileTitle, escapeHtml, findStorageContainer, renderLibrary
+  app, me, endpoint, store, workspaceUrl, fileTitle, escapeHtml, renderLibrary
 }: DocumentGenerationContext): void {
     const section = document.createElement('section')
     section.className = 'questionnaire-create study-card-generator'
@@ -249,10 +249,7 @@ export function renderDocumentGeneration ({
         preview.prepend(output)
         status.textContent = 'Confirmation received. Saving accepted cards to your Pod…'
         confirmSave.disabled = true
-        void findStorageContainer(me).then(storageUrl => {
-          if (!storageUrl) throw new Error('Your Pod profile does not advertise a storage container.')
-          return saveAcceptedStudyDeck(store, storageUrl, title, reviews, file?.name)
-        }).then(document => {
+        void saveAcceptedStudyDeck(store, workspaceUrl, title, reviews, file?.name).then(document => {
           status.textContent = `Saved accepted cards to ${document.uri}`
         }).catch(error => {
           status.className = 'error'

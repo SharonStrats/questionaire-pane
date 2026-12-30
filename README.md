@@ -106,11 +106,11 @@ opens any pending Pokémon reward.
 history without changing the player's existing points calculation:
 
 * `loadStudyLearningProgress(store, user, storageUrl, deckUri)` loads history.
-  Pass the signed-in user's Pod storage root, **not the saved deck owner's
-  root**. Deck and card identities are their saved RDF resource URIs, including
-  fragments. History is stored at
-  `study-progress/<SHA-256(WebID)>/<SHA-256(deckUri)>.ttl` under that root.
-  Containers inherit the Pod's access policy; use a private storage root.
+  Pass the signed-in user's `Questionnaires/` workspace, **not the saved deck
+  owner's root**. Deck and card identities are their saved RDF resource URIs,
+  including fragments. History is stored at
+  `study-progress/<SHA-256(WebID)>/<SHA-256(deckUri)>.ttl` under that workspace.
+  Containers inherit the workspace's access policy.
 * `selectStudySession(cards, progress, { mode, count }, now?)` returns up to
   `count` distinct cards without modifying the deck. Modes are `all`, `new`
   (no history), and `needs-practice` (last answer incorrect/revealed or review

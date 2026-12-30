@@ -278,7 +278,11 @@ export default class QuestionaireHome extends WebComponent {
       this.activeNav = 'contacts'
       if (this.contactsDialog) return
       this.contactsDialog = showDialog(QuestionaireContacts, {
-        props: { store: this.store ?? undefined, user: this.resultsUser ?? undefined },
+        props: {
+          store: this.store ?? undefined,
+          user: this.resultsUser ?? undefined,
+          workspaceUrl: this.workspaceUrl
+        },
         onClose: () => { this.contactsDialog = undefined; this.activeNav = 'home'; this.requestUpdate() }
       })
     } else if (nav === 'writing-assignments') {

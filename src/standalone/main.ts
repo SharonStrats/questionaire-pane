@@ -415,14 +415,13 @@ async function findStorageContainer (me: NamedNode): Promise<string | undefined>
 const quizVocabulary = Namespace('https://sharonstrats.github.io/solidnext-vocab/vocab/quiz#')
 
 async function loadStudyDecks (
-  storageUrl: string,
-  user: NamedNode,
   workspaceUrl: string,
+  user: NamedNode,
   options: { loadProgress?: boolean } = {}
 ): Promise<StudyDeckSummary[]> {
   let folders: PodContainer[]
   try {
-    folders = await loadContainerChildren(`${storageUrl.replace(/\/+$/, '')}/study-decks/`)
+    folders = await loadContainerChildren(`${workspaceUrl.replace(/\/+$/, '')}/study-decks/`)
   } catch (error) {
     const failure = error as { status?: number, response?: { status?: number } }
     if (failure.status === 404 || failure.response?.status === 404) return []
@@ -454,7 +453,7 @@ async function loadStudyDecks (
     }
     const progress = options.loadProgress === false
       ? undefined
-      : await loadStudyLearningProgress(store, user, storageUrl, uri)
+      : await loadStudyLearningProgress(store, user, workspaceUrl, uri)
     return {
       uri,
       title,
@@ -1163,7 +1162,11 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       setStatus('Configure the application-services endpoint to generate study cards.', 'error')
       return
     }
-    renderDocumentGeneration({ app, me, endpoint, store, fileTitle, escapeHtml, findStorageContainer, renderLibrary })
+    if (!workspaceUrl) {
+      setStatus('Create your Questionnaires workspace before generating study cards.', 'error')
+      return
+    }
+    renderDocumentGeneration({ app, me, endpoint, store, workspaceUrl, fileTitle, escapeHtml, renderLibrary })
   })
   home.addEventListener('questionaire-home-open-english', event => {
     const detail = (event as CustomEvent<EnglishPracticeType | EnglishPracticeAttempt | { practiceType: EnglishPracticeType, resource?: NamedNode }>).detail
@@ -1444,7 +1447,7 @@ async function renderLibrary (me: NamedNode): Promise<void> {
   })
   home.addEventListener('questionaire-home-open-study-deck', event => {
     const uri = (event as CustomEvent<string>).detail
-    void renderStudyDeck(me, uri, { app, escapeHtml, findStorageContainer, getQuizGameEndpoint, renderLibrary }).catch(error => {
+    void renderStudyDeck(me, uri, { app, escapeHtml, workspaceUrl, getQuizGameEndpoint, renderLibrary }).catch(error => {
       setStatus(error instanceof Error ? error.message : 'Unable to open study cards.', 'error')
     })
   })
@@ -1586,9 +1589,8 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       await deleteInboxNotification(store, me, entry.notification)
       home.sharedStudyDecks = home.sharedStudyDecks.map(deck =>
         deck.uri === entry.uri ? { ...deck, stored: true } : deck)
-      const storageUrl = await findStorageContainer(me)
-      if (storageUrl) {
-        home.studyDecks = await loadStudyDecks(storageUrl, me, workspaceUrl)
+      if (workspaceUrl) {
+        home.studyDecks = await loadStudyDecks(workspaceUrl, me)
         writeHomeMetadataCache(me, home.publishedEntries, home.studyDecks)
       }
       refreshInbox()
@@ -1613,9 +1615,8 @@ async function renderLibrary (me: NamedNode): Promise<void> {
   })
 
   void (async () => {
-    const storageUrl = await findStorageContainer(me)
-    if (storageUrl) {
-      const decks = await loadStudyDecks(storageUrl, me, '', { loadProgress: false })
+    if (workspaceUrl) {
+      const decks = await loadStudyDecks(workspaceUrl, me, { loadProgress: false })
       home.studyDecks = decks
       writeHomeMetadataCache(me, home.publishedEntries, decks)
     }
@@ -1967,9 +1968,8 @@ async function renderLibrary (me: NamedNode): Promise<void> {
         home.savedEntries = [...home.savedEntries, ...added.filter(entry => !existing.has(entry.subject.uri))]
       }
       if (storedDeckUris.size) {
-        const storageUrl = await findStorageContainer(me)
-        if (storageUrl) {
-          home.studyDecks = await loadStudyDecks(storageUrl, me, workspaceUrl)
+        if (workspaceUrl) {
+          home.studyDecks = await loadStudyDecks(workspaceUrl, me)
           writeHomeMetadataCache(me, home.publishedEntries, home.studyDecks)
         }
       }
@@ -2149,9 +2149,8 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       home.loadingStudyModules = false
     })
     void (async () => {
-      const storageUrl = await findStorageContainer(me)
-      if (storageUrl) {
-        const decks = await loadStudyDecks(storageUrl, me, workspaceUrl)
+      if (workspaceUrl) {
+        const decks = await loadStudyDecks(workspaceUrl, me)
         home.studyDecks = decks
         writeHomeMetadataCache(me, home.publishedEntries, decks)
       }

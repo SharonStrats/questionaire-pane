@@ -14,14 +14,14 @@ describe('study deck persistence', () => {
 
     const document = await saveAcceptedStudyDeck(
       store,
-      'https://pod.example/storage/',
+      'https://pod.example/Questionnaires/',
       'Biology Notes',
       reviews,
       'notes.md',
       new Date('2026-11-15T00:00:00.000Z')
     )
 
-    expect(document.uri).toBe('https://pod.example/storage/study-decks/biology-notes-2026-11-15T00-00-00-000Z/index.ttl')
+    expect(document.uri).toBe('https://pod.example/Questionnaires/study-decks/biology-notes-2026-11-15T00-00-00-000Z/index.ttl')
     expect(webOperation).toHaveBeenCalledTimes(1)
     expect(webOperation).toHaveBeenCalledWith('PUT', document.uri, expect.objectContaining({
       data: expect.stringContaining('quiz:StudyCard'),
@@ -36,7 +36,7 @@ describe('study deck persistence', () => {
     const webOperation = vi.fn()
     const store = { fetcher: { webOperation }, graph: graph() } as any
 
-    await expect(saveAcceptedStudyDeck(store, 'https://pod.example/storage', 'Empty', createStudyCardReviews([card])))
+    await expect(saveAcceptedStudyDeck(store, 'https://pod.example/Questionnaires', 'Empty', createStudyCardReviews([card])))
       .rejects.toThrow('Accept at least one study card')
     expect(webOperation).not.toHaveBeenCalled()
   })

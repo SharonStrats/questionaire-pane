@@ -6,12 +6,12 @@ import { createContainerIfMissing, createDocumentIfMissing, ensureTrailingSlash 
 import { updatePokemonProgress, type PokemonProgress } from './pokemonProgress'
 import { recordWorkspaceCatalogChange } from './workspaceCatalog'
 import type { ShortAnswerEvaluation } from './quizAiService'
+import { ensureQuestionnaireWorkspace } from '../standalone/library'
 
 const HTTP_SCHEMES = new Set(['http:', 'https:'])
 const dct = Namespace('http://purl.org/dc/terms/')
 const quiz = Namespace('https://sharonstrats.github.io/solidnext-vocab/vocab/quiz#')
 const schema = Namespace('https://schema.org/')
-const space = Namespace('http://www.w3.org/ns/pim/space#')
 const rdf = Namespace('http://www.w3.org/1999/02/22-rdf-syntax-ns#')
 
 export interface ShareQuestionnaireResultsOptions {
@@ -23,7 +23,6 @@ export interface ShareQuestionnaireResultsOptions {
   drawingQuestionUris?: string[]
   answerEvaluations?: Record<string, ShortAnswerEvaluation>
   user?: NamedNode | null
-  storage?: NamedNode | null
   shareWithCreator?: boolean
 }
 
@@ -165,13 +164,9 @@ export async function persistQuestionnaireResults (
   if (!user) {
     throw new Error('Unable to save questionnaire results because you are not signed in.')
   }
-  const storage = options.storage ?? await findStorage(store, user)
-  if (!storage) {
-    throw new Error('Unable to save questionnaire results because your Pod storage location could not be found.')
-  }
-
-  const resultContainer = sym(`${ensureTrailingSlash(storage.uri)}questionnaire-results/${resultId(options.questionnaireTitle)}/`)
-  await createContainerIfMissing(store, `${ensureTrailingSlash(storage.uri)}questionnaire-results/`)
+  const workspace = await ensureQuestionnaireWorkspace(store, user)
+  const resultContainer = sym(`${ensureTrailingSlash(workspace)}questionnaire-results/${resultId(options.questionnaireTitle)}/`)
+  await createContainerIfMissing(store, `${ensureTrailingSlash(workspace)}questionnaire-results/`)
   await createContainerIfMissing(store, resultContainer.uri)
   await createContainerIfMissing(store, `${resultContainer.uri}responses/`)
   const createdAt = new Date().toISOString()
@@ -226,13 +221,4 @@ export async function shareQuestionnaireResults (
   options: ShareQuestionnaireResultsOptions
 ): Promise<SharedQuestionnaireResults> {
   return persistQuestionnaireResults(store, acl, questionnaire, { ...options, shareWithCreator: true })
-}
-
-async function findStorage (store: LiveStore, user: NamedNode): Promise<NamedNode | null> {
-  if (!store.fetcher) {
-    throw new Error('Unable to find your Pod storage location because the Solid fetcher is unavailable.')
-  }
-  await store.fetcher.load(user.doc())
-  const storage = store.any(user, space('storage'), undefined, user.doc())
-  return storage?.termType === 'NamedNode' ? storage as NamedNode : null
 }

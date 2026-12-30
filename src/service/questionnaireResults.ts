@@ -4,13 +4,13 @@ import { questionairePredicates } from './predicates'
 import { readQuestionCorrectAnswers, readQuestionTypeUri, readQuestionValue } from './questionAccessors'
 import { evaluateQuestionAnswer } from './questionScoring'
 import { ensureTrailingSlash } from './types'
+import { ensureQuestionnaireWorkspace } from '../standalone/library'
 import type { ShortAnswerEvaluation } from './quizAiService'
 
 const dct = Namespace('http://purl.org/dc/terms/')
 const ldp = Namespace('http://www.w3.org/ns/ldp#')
 const quiz = Namespace('https://sharonstrats.github.io/solidnext-vocab/vocab/quiz#')
 const schema = Namespace('https://schema.org/')
-const space = Namespace('http://www.w3.org/ns/pim/space#')
 
 export interface QuestionnaireResultSummary {
   container: NamedNode
@@ -164,9 +164,8 @@ export async function loadQuestionnaireResults (
   user: NamedNode
 ): Promise<QuestionnaireResultSummary[]> {
   await loadDocument(store, user.doc())
-  const storage = store.any(user, space('storage'), undefined, user.doc())
-  if (storage?.termType !== 'NamedNode') return []
-  const container = sym(`${ensureTrailingSlash(storage.value)}questionnaire-results/`)
+  const workspace = await ensureQuestionnaireWorkspace(store, user)
+  const container = sym(`${ensureTrailingSlash(workspace)}questionnaire-results/`)
   try {
     await loadDocument(store, container, true)
   } catch (error) {

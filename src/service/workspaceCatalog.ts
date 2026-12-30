@@ -11,7 +11,6 @@ import { buildTurtleDocument, createDocumentIfMissing, ensureTrailingSlash } fro
 const dct = Namespace('http://purl.org/dc/terms/')
 const rdf = Namespace('http://www.w3.org/1999/02/22-rdf-syntax-ns#')
 const schema = Namespace('https://schema.org/')
-const space = Namespace('http://www.w3.org/ns/pim/space#')
 
 type CatalogLists = {
   entries: QuestionnaireEntry[]
@@ -309,8 +308,7 @@ export async function writeWorkspaceCatalog (
     }
     if (change && 'entry' in change && change.publishedFrom) add(change.publishedFrom, dct('hasVersion'), change.entry.subject)
     const results = collection('results')
-    const storage = store.any(user, space('storage'), undefined, user.doc())
-    if (storage?.termType === 'NamedNode') add(results, dct('source'), sym(`${ensureTrailingSlash(storage.value)}questionnaire-results/`))
+    add(results, dct('source'), sym(`${base}questionnaire-results/`))
     const english = { paragraph: collection('paragraphs'), essay: collection('essays') }
     const studyModules = collection('study-modules')
     for (const list of Object.values(english)) {

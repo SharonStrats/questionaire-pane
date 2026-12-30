@@ -14,10 +14,10 @@ async function openContacts (missingBook = false, withGroup = false) {
   const fetcher = new Fetcher(store)
   const updater = new UpdateManager(store)
   const user = sym('https://pod.example/profile/card#me')
-  const book = sym('https://pod.example/questionnaire-contacts/index.ttl#this')
-  const index = sym('https://pod.example/questionnaire-contacts/groups.ttl')
-  const people = sym('https://pod.example/questionnaire-contacts/people.ttl')
-  const group = sym('https://pod.example/questionnaire-contacts/Group/English.ttl#this')
+  const book = sym('https://pod.example/Questionnaires/QuestionaireContacts/index.ttl#this')
+  const index = sym('https://pod.example/Questionnaires/QuestionaireContacts/groups.ttl')
+  const people = sym('https://pod.example/Questionnaires/QuestionaireContacts/people.ttl')
+  const group = sym('https://pod.example/Questionnaires/QuestionaireContacts/Group/English.ttl#this')
   store.add(user, sym('http://www.w3.org/ns/pim/space#storage'), sym('https://pod.example/'), user.doc())
   if (!missingBook) store.add(book, ns.rdf('type'), ns.vcard('AddressBook'), book.doc())
   store.add(book, ns.vcard('groupIndex'), index, book.doc())
@@ -36,6 +36,7 @@ async function openContacts (missingBook = false, withGroup = false) {
   const contacts = new QuestionaireContacts()
   contacts.store = Object.assign(store, { fetcher, updater })
   contacts.user = user
+  contacts.workspaceUrl = 'https://pod.example/Questionnaires/'
   document.body.append(contacts)
   const root = contacts.shadowRoot!
   await vi.waitFor(() => expect(root.querySelector('.questionaire-contacts-groups > .outline')).not.toBeNull())
@@ -49,7 +50,7 @@ async function openContacts (missingBook = false, withGroup = false) {
     const store = graph()
     const fetcher = new Fetcher(store)
     const user = sym('https://pod.example/profile/card#me')
-    const base = 'https://pod.example/questionnaire-contacts/'
+    const base = 'https://pod.example/Questionnaires/QuestionaireContacts/'
     const book = sym(`${base}index.ttl#this`)
     const groups = sym(`${base}groups.ttl`)
     const people = sym(`${base}people.ttl`)
@@ -90,6 +91,7 @@ async function openContacts (missingBook = false, withGroup = false) {
     const contacts = new QuestionaireContacts()
     contacts.store = Object.assign(store, { fetcher, updater: new UpdateManager(store) })
     contacts.user = user
+    contacts.workspaceUrl = 'https://pod.example/Questionnaires/'
     document.body.append(contacts)
     const root = contacts.shadowRoot!
     try {

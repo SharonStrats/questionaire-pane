@@ -31,14 +31,14 @@ async function uniqueDeckTitle (store: LiveStore, root: string, requestedTitle: 
 
 export async function saveAcceptedStudyDeck (
   store: LiveStore,
-  storageUrl: string,
+  workspaceUrl: string,
   title: string,
   reviews: StudyCardReview[],
   sourceDocument?: string,
   now = new Date()
 ): Promise<NamedNode> {
   const turtle = serializeStudyDeck(title, reviews, sourceDocument)
-  const root = `${ensureTrailingSlash(storageUrl)}study-decks/`
+  const root = `${ensureTrailingSlash(workspaceUrl)}study-decks/`
   const savedTitle = await uniqueDeckTitle(store, root, title)
   const savedTurtle = savedTitle === title ? turtle : serializeStudyDeck(savedTitle, reviews, sourceDocument)
   const slug = slugifyQuestionaireSegment(title) || 'study-deck'

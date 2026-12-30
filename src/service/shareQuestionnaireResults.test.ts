@@ -1,4 +1,4 @@
-import { graph, sym } from 'rdflib'
+import { graph, literal, sym } from 'rdflib'
 import { describe, expect, it, vi } from 'vitest'
 import { questionairePredicates } from './predicates'
 import {
@@ -11,12 +11,18 @@ import type { ShortAnswerEvaluation } from './quizAiService'
 const creator = sym('https://creator.example/profile#me')
 const user = sym('https://taker.example/profile#me')
 const storage = sym('https://taker.example/storage/')
+const preferences = sym('https://taker.example/settings/preferences.ttl')
+const workspaceNode = sym(`${preferences.uri}#questionnaires-workspace`)
+const workspace = sym('https://taker.example/storage/Questionnaires/')
 const questionnaire = sym('https://creator.example/published/v1/index.ttl#this')
 
 function fixture () {
   const store = graph()
   store.add(questionnaire, questionairePredicates.questionnaire.creator, creator, questionnaire.doc())
   store.add(user, sym('http://www.w3.org/ns/pim/space#storage'), storage, user.doc())
+  store.add(user, sym('http://www.w3.org/ns/pim/space#preferencesFile'), preferences, user.doc())
+  store.add(user, sym('http://www.w3.org/ns/pim/space#workspace'), workspaceNode, preferences.doc())
+  store.add(workspaceNode, sym('http://www.w3.org/ns/pim/space#uriPrefix'), literal(workspace.uri), preferences.doc())
   ;(store as any).fetcher = {
     load: vi.fn().mockResolvedValue(undefined),
     _fetch: vi.fn().mockResolvedValue(new Response('', { status: 201 })),
@@ -61,7 +67,7 @@ describe('shareQuestionnaireResults', () => {
 
     const result = await persistQuestionnaireResults(store, null, questionnaire, options)
 
-    expect(result.resultContainer.uri).toMatch(/^https:\/\/taker\.example\/storage\/questionnaire-results\//)
+    expect(result.resultContainer.uri).toMatch(/^https:\/\/taker\.example\/storage\/Questionnaires\/questionnaire-results\//)
     expect(acl.planGrantContainerContents).not.toHaveBeenCalled()
     expect(store.fetcher._fetch).toHaveBeenCalled()
 

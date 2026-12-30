@@ -17,7 +17,6 @@ import '~icons/lucide/x'
 import { userFacingError } from '../../../utils/errorHandling'
 import { personLabel } from '../../../service/socialFriends'
 
-const storagePredicate = sym('http://www.w3.org/ns/pim/space#storage')
 const addressBookClass = ns.vcard('AddressBook')
 const groupClass = ns.vcard('Group')
 
@@ -30,6 +29,9 @@ export default class QuestionaireContacts extends DialogComponent<void> {
 
   @property({ attribute: false })
   accessor user: NamedNode | undefined
+
+  @property({ attribute: false })
+  accessor workspaceUrl = ''
 
   private book: NamedNode | undefined
   private peopleIndex: NamedNode | undefined
@@ -65,12 +67,6 @@ export default class QuestionaireContacts extends DialogComponent<void> {
     void this.loadBook()
   }
 
-  private get storageUrl (): string | undefined {
-    if (!this.store || !this.user) return undefined
-    const storage = this.store.any(this.user, storagePredicate, undefined, this.user.doc()) as NamedNode | undefined
-    return storage?.termType === 'NamedNode' ? storage.uri : undefined
-  }
-
   private async loadWithTimeout (resource: NamedNode, force = false): Promise<void> {
     if (!this.store) throw new Error('The Contacts store is unavailable.')
     let timer: ReturnType<typeof setTimeout> | undefined
@@ -89,14 +85,13 @@ export default class QuestionaireContacts extends DialogComponent<void> {
   private async loadBook (): Promise<void> {
     this.loading = true
     this.error = ''
-    const storageUrl = this.storageUrl
-    if (!this.store || !this.user || !storageUrl) {
+    if (!this.store || !this.user || !this.workspaceUrl) {
       this.loading = false
-      this.error = 'Your profile does not advertise a storage container.'
+      this.error = 'Your Questionnaires workspace is not ready.'
       return
     }
 
-    const book = sym(`${storageUrl.replace(/\/+$/, '')}/questionnaire-contacts/index.ttl#this`)
+    const book = sym(`${this.workspaceUrl.replace(/\/+$/, '')}/QuestionaireContacts/index.ttl#this`)
     try {
       if (!this.store.holds(book, ns.rdf('type'), addressBookClass, book.doc())) {
         await this.loadWithTimeout(book.doc())
@@ -202,9 +197,9 @@ export default class QuestionaireContacts extends DialogComponent<void> {
 
   private async createAddressBook (): Promise<void> {
     const store = this.store
-    const storageUrl = this.storageUrl
-    if (!store || !storageUrl) throw new Error('Your profile does not advertise a storage container.')
-    const base = `${storageUrl.replace(/\/+$/, '')}/questionnaire-contacts/`
+    const workspaceUrl = this.workspaceUrl
+    if (!store || !workspaceUrl) throw new Error('Your Questionnaires workspace is not ready.')
+    const base = `${workspaceUrl.replace(/\/+$/, '')}/QuestionaireContacts/`
     const index = `${base}index.ttl`
     await Promise.all([
       store.fetcher.webOperation('PUT', `${base}people.ttl`, { contentType: 'text/turtle', data: '' }),
