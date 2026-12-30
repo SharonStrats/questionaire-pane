@@ -14,6 +14,7 @@ import {
   loadQuestionnaireMetrics,
   loadResource,
   loadTypeIndexes,
+  migrateQuestionnaireShareNotifications,
   ownPublishedQuestionnaires,
   questionnaireAccessContainerUri,
   publishedQuestionnaireForTake,
@@ -623,6 +624,31 @@ describe('questionnaire Pod crawling', () => {
       expect(webOperation.mock.calls[0][2].data).toContain('quiz:notificationId')
       expect(webOperation.mock.calls[0][2].data).toContain('quiz:notificationVersion 1')
       expect(webOperation.mock.calls[0][2].data).toContain('quiz:read false')
+    })
+
+    it('sends one migration notification per recipient WebID', async () => {
+      const store = graph() as any
+      const sender = sym('https://sender.example/profile/card#me')
+      const recipient = sym('https://recipient.example/profile/card#me')
+      const questionnaire = sym('https://sender.example/questionnaires/published/index.ttl#this')
+      const inbox = sym('https://recipient.example/inbox/')
+      const webOperation = vi.fn().mockResolvedValue(new Response('', { status: 201 }))
+
+      store.add(st(recipient, ldp('inbox'), inbox, recipient.doc()))
+      store.fetcher = {
+        load: vi.fn().mockResolvedValue(undefined),
+        webOperation
+      }
+
+      const result = await migrateQuestionnaireShareNotifications(
+        store,
+        sender,
+        [recipient, recipient],
+        [{ subject: questionnaire, title: 'Grade 9 Chemistry' } as any]
+      )
+
+      expect(result).toEqual({ sent: 1, skipped: 0, failed: [] })
+      expect(webOperation).toHaveBeenCalledTimes(1)
     })
 
     it('surfaces failed questionnaire notification delivery', async () => {

@@ -127,7 +127,11 @@ export async function sendStudyTaskAssignment (
   options: AssignmentOptions = {}
 ): Promise<void> {
   if (!store.fetcher) throw new Error('No Solid fetcher is available to send study task assignments.')
-  const recipients = (await recipientsFor(store, recipient, isGroup)).filter(item => item.uri !== sender.uri)
+  const recipients = [...new Map(
+    (await recipientsFor(store, recipient, isGroup))
+      .filter(item => item.uri !== sender.uri)
+      .map(item => [item.uri, item])
+  ).values()]
   const resources = [assignment.resource, ...(assignment.resources ?? [])]
     .filter((resource): resource is NamedNode => resource !== undefined)
   const failures: string[] = []

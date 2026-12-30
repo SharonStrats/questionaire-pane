@@ -50,6 +50,15 @@ describe('chat inbox notifications', () => {
     await expect(sendChatInboxNotifications(store, alice, conversation, 'message')).rejects.toThrow('403 Forbidden')
   })
 
+  it('sends only one notification when a participant is listed more than once', async () => {
+    const { store, fetcher } = fixture()
+    await sendChatInboxNotifications(store, alice, {
+      ...conversation,
+      participantWebIds: [alice.uri, bob.uri, bob.uri]
+    }, 'message')
+    expect(fetcher.webOperation).toHaveBeenCalledTimes(1)
+  })
+
   it('retains readable notifications when another inbox resource cannot be fetched', async () => {
     const { store, fetcher } = fixture()
     const valid = sym(`${inbox.uri}valid.ttl`)

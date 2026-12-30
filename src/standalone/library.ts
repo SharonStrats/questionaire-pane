@@ -688,7 +688,7 @@ export async function migrateQuestionnaireShareNotifications (
   forceResend = false
 ): Promise<{ sent: number, skipped: number, failed: string[] }> {
   const result = { sent: 0, skipped: 0, failed: [] as string[] }
-  for (const recipient of recipients) {
+  for (const recipient of [...new Map(recipients.map(recipient => [recipient.uri, recipient])).values()]) {
     for (const entry of publishedQuestionnaires) {
       try {
         if (!forceResend && await hasQuestionnaireShareNotification(store, recipient, sender, entry.subject)) {

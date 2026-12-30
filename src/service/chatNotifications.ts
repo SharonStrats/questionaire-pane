@@ -24,7 +24,7 @@ export async function sendChatInboxNotifications (
 ): Promise<void> {
   if (!store.fetcher) throw new Error('No Solid fetcher is available to send inbox notifications.')
   const fetcher = store.fetcher
-  const recipients = conversation.participantWebIds.filter(uri => uri !== sender.uri)
+  const recipients = [...new Set(conversation.participantWebIds.filter(uri => uri !== sender.uri))]
   const outcomes = await Promise.allSettled(recipients.map(async uri => {
     const person = sym(uri)
     await fetcher.load(person.doc())
