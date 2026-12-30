@@ -35,10 +35,4 @@ describe('standalone quiz sidecar configuration', () => {
     })).toBe('https://legacy.example.test')
   })
 
-  it('uses the local service when the app is served from localhost', () => {
-    expect(getAppServicesEndpoint({
-      dev: false,
-      localDevelopment: true
-    })).toBe('http://127.0.0.1:5000')
-  })
 })

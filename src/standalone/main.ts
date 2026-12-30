@@ -139,7 +139,6 @@ function setChatFriends (friends: FriendSummary[]): void {
   }
 }
 const app = document.querySelector<QuestionaireStandaloneApp>('#app')!
-const localDevelopment = ['localhost', '127.0.0.1'].includes(globalThis.location.hostname)
 const loginReturnUrlKey = 'questionaire-pane:login-return-url'
 const authRestoreTimeoutMs = 10_000
 
@@ -207,7 +206,6 @@ function getQuizGameEndpoint (): string {
 function getQuizAppServicesEndpoint (): string {
   const configured = getAppServicesEndpoint({
     dev: import.meta.env.DEV,
-    localDevelopment,
     appServicesEndpoint: import.meta.env.VITE_SOLID_APP_SERVICES_ENDPOINT,
     legacySidecarEndpoint: import.meta.env.VITE_QUIZ_SIDECAR_ENDPOINT
   })
@@ -854,7 +852,6 @@ async function renderEnglishPractice (
       <questionaire-standalone-english-practice
         .endpoint=${getAppServicesEndpoint({
           dev: import.meta.env.DEV,
-          localDevelopment,
           appServicesEndpoint: import.meta.env.VITE_SOLID_APP_SERVICES_ENDPOINT,
           legacySidecarEndpoint: import.meta.env.VITE_QUIZ_SIDECAR_ENDPOINT
         }) ?? ''}
@@ -1136,7 +1133,6 @@ async function renderLibrary (me: NamedNode): Promise<void> {
   home.addEventListener('questionaire-home-generate-cards', () => {
     const endpoint = getAppServicesEndpoint({
       dev: import.meta.env.DEV,
-      localDevelopment,
       appServicesEndpoint: import.meta.env.VITE_SOLID_APP_SERVICES_ENDPOINT,
       legacySidecarEndpoint: import.meta.env.VITE_QUIZ_SIDECAR_ENDPOINT
     })
