@@ -2,7 +2,7 @@ import { html } from 'lit'
 import { property } from 'lit/decorators.js'
 import type { LiveStore, NamedNode } from 'rdflib'
 import { customElement, WebComponent } from 'solid-ui'
-import type { EnglishPracticeType } from '../../service/englishPracticePersistence'
+import type { EnglishPracticeAttempt, EnglishPracticeType } from '../../service/englishPracticePersistence'
 import styles from './EnglishPracticeView.styles.css'
 
 import 'solid-ui/components/button'
@@ -37,6 +37,12 @@ export default class EnglishPracticeView extends WebComponent {
   @property()
   accessor initialPromptText = ''
 
+  @property({ attribute: false })
+  accessor initialAttempt: EnglishPracticeAttempt | undefined
+
+  @property({ type: Boolean })
+  accessor initialShowHistory = false
+
   private async returnHome (): Promise<void> {
     const practice = this.renderRoot.querySelector<HTMLElement & { flushPendingSave: () => Promise<boolean> }>(
       'questionaire-english-practice'
@@ -66,6 +72,8 @@ export default class EnglishPracticeView extends WebComponent {
               .initialPracticeType=${this.initialPracticeType}
               .initialPromptId=${this.initialPromptId}
               .initialPromptText=${this.initialPromptText}
+              .initialAttempt=${this.initialAttempt}
+              .initialShowHistory=${this.initialShowHistory}
             ></questionaire-english-practice>
           `
           : html``}
