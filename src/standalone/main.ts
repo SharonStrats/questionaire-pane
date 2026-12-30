@@ -617,7 +617,14 @@ async function openStudyModuleResource (me: NamedNode, detail: OpenStudyModuleSt
   const nextStep = stepIndex >= 0 ? module.steps[stepIndex + 1] : undefined
   const practice = parseEnglishPracticeResource(resource.uri)
   if (practice) {
-    await renderEnglishPractice(me, practice.practiceType, practice.promptId, step.title, undefined, undefined, false, resource)
+    await loadResource(store, resource)
+    const prompt = store.anyValue(
+      sym(`${resource.uri}#this`),
+      quizVocabulary('prompt'),
+      undefined,
+      resource
+    ) ?? step.title
+    await renderEnglishPractice(me, practice.practiceType, practice.promptId, prompt, undefined, undefined, false, resource)
     if (app.currentViewKey !== 'english-practice') throw new Error('Unable to open the writing activity.')
     trackCompletion(resource)
     return

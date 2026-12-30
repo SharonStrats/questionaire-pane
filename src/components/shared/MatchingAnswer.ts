@@ -56,6 +56,13 @@ export default class MatchingAnswer extends WebComponent {
     return Number.isInteger(index) && index >= 0 && index < this.leftItems.length ? index : null
   }
 
+  private draggedSourceIndex (event: DragEvent): number | null {
+    const value = event.dataTransfer?.getData('text/plain')
+    const index = value === undefined || value === '' ? this.draggedIndex : Number(value)
+    if (index === null) return null
+    return Number.isInteger(index) && index >= 0 && index < this.rightItems.length ? index : null
+  }
+
   private pointerDown (index: number, event: PointerEvent) {
     if (this.disabled || event.pointerType !== 'touch' || this.pointerId !== null) return
     event.preventDefault()
@@ -99,10 +106,17 @@ export default class MatchingAnswer extends WebComponent {
                   </div>
                   <div class="questionaire-pane-take-question-match-drop-zone ${value ? 'questionaire-pane-take-question-match-drop-zone--filled' : ''} ${this.targetIndex === index ? 'questionaire-pane-take-question-match-drop-zone--target' : ''}"
                     data-questionaire-matching-index=${index}
-                    @dragover=${(event: DragEvent) => { if (!this.disabled && this.draggedIndex !== null) event.preventDefault() }}
+                    @dragover=${(event: DragEvent) => {
+                      if (this.disabled) return
+                      if (this.draggedIndex === null) this.draggedIndex = this.draggedSourceIndex(event)
+                      if (this.draggedIndex !== null) {
+                        event.preventDefault()
+                        event.dataTransfer!.dropEffect = 'move'
+                      }
+                    }}
                     @drop=${(event: DragEvent) => {
                       event.preventDefault()
-                      const source = this.draggedIndex
+                      const source = this.draggedSourceIndex(event)
                       this.clearDrag()
                       if (source !== null && this.rightItems[source] !== undefined) this.setMatch(index, this.rightItems[source])
                     }}>
@@ -134,7 +148,10 @@ export default class MatchingAnswer extends WebComponent {
                   if (this.disabled) { event.preventDefault(); return }
                   this.draggedIndex = index
                   event.dataTransfer?.setData('text/plain', String(index))
-                  if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move'
+                  if (event.dataTransfer) {
+                    event.dataTransfer.effectAllowed = 'move'
+                    event.dataTransfer.dropEffect = 'move'
+                  }
                 }}
                 @pointerdown=${(event: PointerEvent) => this.pointerDown(index, event)}
                 @pointermove=${this.pointerMove}
