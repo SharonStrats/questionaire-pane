@@ -13,7 +13,8 @@
   },
   "sideEffects": [
     "**/*.css",
-    "src/components/**/*.ts"
+    "src/components/**/*.ts",
+    "src/standalone/app/**/*.ts"
   ],
   "scripts": {
     "clean": "rm -rf dist",
