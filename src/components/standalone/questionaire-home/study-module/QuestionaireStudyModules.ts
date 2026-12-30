@@ -197,16 +197,15 @@ export default class QuestionaireStudyModules extends WebComponent {
     if (!this.user || !this.store || !this.workspaceUrl || this.progress[module.resource.uri]) return
     try {
       const saved = await loadStudyModuleProgress(this.store, this.user, this.workspaceUrl, module.resource.uri)
-      const completedSteps = saved.completedSteps.filter(stepId => {
-        const step = module.steps.find(candidate => candidate.id === stepId)
-        return step && !(step.completionRule === 'opened' && this.isQuizStep(step))
-      })
+      const completedSteps = saved.completedSteps.filter(stepId =>
+        module.steps.some(candidate => candidate.id === stepId)
+      )
       this.progress = {
         ...this.progress,
         [module.resource.uri]: { ...saved, completedSteps }
       }
       this.dispatchEvent(new CustomEvent('questionaire-home-study-module-progress-updated', {
-        bubbles: true, composed: true, detail: saved
+        bubbles: true, composed: true, detail: { ...saved, completedSteps }
       }))
     } catch (error) {
       this.dispatchEvent(new CustomEvent('questionaire-home-study-module-progress-error', {
