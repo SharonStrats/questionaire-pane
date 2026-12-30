@@ -1193,14 +1193,14 @@ async function renderLibrary (me: NamedNode): Promise<void> {
     })().catch(error => {
      message(`Unable to open English practice: ${error instanceof Error ? error.message : String(error)}`, 'error')
     })
-    home.addEventListener('questionaire-home-open-sentence-workshop', () => {
-      renderSentenceWorkshop()
-    })
     home.addEventListener('questionaire-home-open-english-attempts', () => {
       void renderEnglishPractice(me, 'paragraph', '', '', undefined, undefined, true).catch(error => {
         message(`Unable to open English attempts: ${error instanceof Error ? error.message : String(error)}`, 'error')
       })
     })
+  })
+  home.addEventListener('questionaire-home-open-sentence-workshop', () => {
+    renderSentenceWorkshop()
   })
   home.addEventListener('questionaire-home-open-pod', () => {
     void openStorageFileDialog(me).catch((error: unknown) => {
