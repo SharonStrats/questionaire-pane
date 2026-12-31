@@ -10,16 +10,14 @@ import '~icons/lucide/arrow-left'
 import questionairePane from '../index'
 import { configureQuizAiService } from '../service/quizAiService'
 import { readWorkspaceCatalog, recordWorkspaceCatalogChange, writeWorkspaceCatalog } from '../service/workspaceCatalog'
-import { loadQuestionnaireResults } from '../service/questionnaireResults'
 import {
   createWritingPracticeResource,
   loadEnglishPracticeAttempts,
-  loadEnglishPracticeDrafts,
   loadWritingPracticeResources
 } from '../service/englishPracticePersistence'
 import type { EnglishPracticeAttempt, EnglishPracticeType } from '../service/englishPracticePersistence'
 import { createStudyModule, deduplicateStudyModules, loadStudyModule, loadStudyModules, publishStudyModule, storeAssignedStudyModule, updateStudyModule, type StudyModuleEntry } from '../service/studyModulePersistence'
-import { loadInboxSharedDocuments, loadStoredSharedDocuments, loadWorkspaceDocuments, storeSharedDocument } from '../service/workspaceDocuments'
+import { storeSharedDocument } from '../service/workspaceDocuments'
 import { loadStudyLearningProgress, studyDeckMetrics } from '../service/studyLearningProgress'
 import { showPokemonLevelUp } from '../components/standalone/pokemon-level-up/PokemonLevelUpDialog'
 import StudyPlannerAddDialog from '../components/standalone/study-planner/StudyPlannerAddDialog'
@@ -483,7 +481,7 @@ async function renderContainerPicker (
   dialog.format = format
   dialog.onCreate = (baseUrl: string, name: string, selectedFormat: CreationFormat) =>
     selectedFormat === 'writing-practice'
-      ? createWritingPractice(baseUrl, me, name, writingPracticeType, storageUrl)
+      ? createWritingPractice(baseUrl, me, name, writingPracticeType)
       : selectedFormat === 'study-module'
         ? Promise.reject(new Error('Study Modules use location selection instead of direct creation.'))
         : createQuestionnaire(baseUrl, me, name, selectedFormat)
@@ -724,21 +722,18 @@ async function createQuestionnaire (
   if (catalogError && app.currentViewKey === 'questionnaire') {
     app.view = html`<questionaire-standalone-questionnaire .subject=${created.newInstance} .warning=${catalogError}></questionaire-standalone-questionnaire>`
   }
-
 }
 
 async function createWritingPractice (
   baseUrl: string,
   me: NamedNode,
   name: string,
-  practiceType: EnglishPracticeType,
-  catalogWorkspaceUrl: string
+  practiceType: EnglishPracticeType
 ): Promise<void> {
   const created = await createWritingPracticeResource(store, me, baseUrl, name, practiceType)
   const catalogError = await recordWorkspaceCatalogChange(
     store, me,
-    { writingPractice: { resource: created.resource, title: created.title, practiceType: created.practiceType } },
-    catalogWorkspaceUrl
+    { writingPractice: { resource: created.resource, title: created.title, practiceType: created.practiceType } }
   )
   const home = app.querySelector<QuestionaireHome>('questionaire-home')
   if (home) {
@@ -800,7 +795,6 @@ async function ensureQuestionnaireWorkspaceWithConsent (me: NamedNode): Promise<
       workspace,
       catalog,
       { entries: [], publishedEntries: [], writingPractice: [] },
-      {},
       solidLogicSingleton.acl
     )
   }
@@ -1332,6 +1326,10 @@ async function renderLibrary (me: NamedNode): Promise<void> {
     void (async () => {
       home.chatInboxStatus = `Adding ${task.title} to your Study Planner…`
       const module = await storeAssignedStudyModule(store, me, workspaceUrl, assignedResource)
+      const moduleCatalogError = await recordWorkspaceCatalogChange(store, me, {
+        studyModule: { resource: module.resource, title: task.title }
+      }, workspaceUrl)
+      if (moduleCatalogError) throw new Error(moduleCatalogError)
       const tracker = await loadStudyTracker(store, me)
       const trackerTaskId = `assigned-${task.notificationId}`
       if (!tracker.tasks.some(existing => existing.id === trackerTaskId)) {
@@ -1365,6 +1363,8 @@ async function renderLibrary (me: NamedNode): Promise<void> {
               read: true,
               sharedBy: { uri: '', label: 'Study Module' }
             })
+            const catalogError = await recordWorkspaceCatalogChange(store, me, { entry }, workspaceUrl)
+            if (catalogError) throw new Error(catalogError)
             savedQuestionnaires.push(entry)
           } else {
             await storeSharedDocument(store, me, workspaceUrl, {
@@ -1372,6 +1372,10 @@ async function renderLibrary (me: NamedNode): Promise<void> {
               title: step.title,
               folder: 'Study Module resources'
             })
+            const catalogError = await recordWorkspaceCatalogChange(store, me, {
+              document: { resource: step.resource, title: step.title }
+            }, workspaceUrl)
+            if (catalogError) throw new Error(catalogError)
           }
         } catch (error) {
           failures.push(`${step.title}: ${error instanceof Error ? error.message : 'Unable to add this resource.'}`)
@@ -1527,6 +1531,11 @@ async function renderLibrary (me: NamedNode): Promise<void> {
     const document = (event as CustomEvent<WorkspaceDocument>).detail
     if (!document?.resource?.value || !workspaceUrl) return
     void storeSharedDocument(store, me, workspaceUrl, document).then(() => {
+      return recordWorkspaceCatalogChange(store, me, {
+        document: { resource: document.resource, title: document.title }
+      }, workspaceUrl)
+    }).then(catalogError => {
+      if (catalogError) throw new Error(catalogError)
       home.documents = [
         ...home.documents.filter(candidate => candidate.resource.value !== document.resource.value),
         { ...document, stored: true, notification: undefined }
@@ -1586,6 +1595,10 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       }
       home.workspaceReady = true
       await storeSharedStudyDeck(store, me, workspaceUrl, entry)
+      const catalogError = await recordWorkspaceCatalogChange(store, me, {
+        studyDeck: { resource: sym(entry.uri), title: entry.title }
+      }, workspaceUrl)
+      if (catalogError) throw new Error(catalogError)
       await deleteInboxNotification(store, me, entry.notification)
       home.sharedStudyDecks = home.sharedStudyDecks.map(deck =>
         deck.uri === entry.uri ? { ...deck, stored: true } : deck)
@@ -1739,11 +1752,11 @@ async function renderLibrary (me: NamedNode): Promise<void> {
           detail.estimatedMinutes
         )
       home.studyModules = [saved, ...home.studyModules.filter(module => module.resource.uri !== saved.resource.uri)]
-      const catalogError = await recordWorkspaceCatalogChange(store, me, {
-        studyModule: { resource: saved.resource, title: saved.title }
-      }, workspaceUrl)
-      home.status = catalogError ?? 'Study Module draft saved.'
-      home.statusKind = catalogError ? 'error' : 'info'
+        const catalogError = await recordWorkspaceCatalogChange(store, me, {
+          studyModule: { resource: saved.resource, title: saved.title }
+        }, workspaceUrl)
+        home.status = catalogError ?? 'Study Module draft saved.'
+        home.statusKind = catalogError ? 'error' : 'info'
       detail.onSaved(saved)
     }
     save().catch(error => {
@@ -1897,6 +1910,8 @@ async function renderLibrary (me: NamedNode): Promise<void> {
     const entry = (event as CustomEvent<SharedQuestionnaireEntry>).detail
     if (!entry?.subject || !workspaceUrl) return
     void storeSharedQuestionnaire(store, me, workspaceUrl, entry).then(async () => {
+      const catalogError = await recordWorkspaceCatalogChange(store, me, { entry }, workspaceUrl)
+      if (catalogError) throw new Error(catalogError)
       if (entry.notification) {
         await deleteInboxNotification(store, me, entry.notification)
       }
@@ -1939,6 +1954,8 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       for (const entry of quizzes) {
         try {
           await storeSharedQuestionnaire(store, me, workspaceUrl, entry)
+          const catalogError = await recordWorkspaceCatalogChange(store, me, { entry }, workspaceUrl)
+          if (catalogError) throw new Error(catalogError)
           if (entry.notification) await deleteInboxNotification(store, me, entry.notification)
           storedQuizUris.add(entry.subject.uri)
         } catch (error) {
@@ -1949,6 +1966,10 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       for (const deck of decks) {
         try {
           await storeSharedStudyDeck(store, me, workspaceUrl, deck)
+          const catalogError = await recordWorkspaceCatalogChange(store, me, {
+            studyDeck: { resource: sym(deck.uri), title: deck.title }
+          }, workspaceUrl)
+          if (catalogError) throw new Error(catalogError)
           await deleteInboxNotification(store, me, deck.notification)
           storedDeckUris.add(deck.uri)
         } catch (error) {
@@ -2033,7 +2054,6 @@ async function renderLibrary (me: NamedNode): Promise<void> {
   })
   setStatus('Preparing your Questionnaires workspace…')
   let workspaceCatalog: Awaited<ReturnType<typeof readWorkspaceCatalog>> | undefined
-  let catalogDiscoveryComplete = true
   try {
     const foundWorkspace = await findQuestionnaireWorkspace(store, me)
     workspaceUrl ||= foundWorkspace ?? ''
@@ -2052,46 +2072,12 @@ async function renderLibrary (me: NamedNode): Promise<void> {
     home.loadingStudyModules = true
     home.loadingWritingPractice = true
     home.loadingDocuments = true
-    const mergeDocuments = (
-      documents: WorkspaceDocument[],
-      sharedDocuments: WorkspaceDocument[],
-      storedDocuments: WorkspaceDocument[]
-    ) => {
-      const mergedDocuments = new Map(
-        [...documents, ...sharedDocuments, ...storedDocuments]
-          .map(document => [document.resource.value, document] as const)
-      )
-      storedDocuments.forEach(document => mergedDocuments.set(document.resource.value, document))
-      home.documents = [...mergedDocuments.values()]
-    }
-    void Promise.all([
-      loadWorkspaceDocuments(store, me, workspaceUrl),
-      loadInboxSharedDocuments(store, me).catch(() => []),
-      loadStoredSharedDocuments(store, me, workspaceUrl).catch(() => [])
-    ]).then(([documents, sharedDocuments, storedDocuments]) => {
-      mergeDocuments(documents, sharedDocuments, storedDocuments)
-    }).catch(error => {
-      home.status = userFacingError(error, 'Unable to load documents.', 'Unable to load documents.')
-      home.statusKind = 'error'
-    }).finally(() => {
-      home.loadingDocuments = false
-    })
     void Promise.all([
       loadWritingPracticeResources(store, me, workspaceUrl),
       loadEnglishPracticeAttempts(store, me, workspaceUrl)
     ]).then(async ([entries, attempts]) => {
-      const catalogEntries = workspaceCatalog?.lists?.writingPractice ?? []
       home.writingPracticeEntries = entries
       home.writingPracticeAttempts = attempts
-      const knownResources = new Set(catalogEntries.map(entry => entry.resource.uri))
-      const missingCatalogEntries = entries.filter(entry => !knownResources.has(entry.resource.uri))
-      for (const entry of missingCatalogEntries) {
-        const catalogError = await recordWorkspaceCatalogChange(store, me, { writingPractice: entry }, workspaceUrl)
-        if (catalogError) {
-          home.status = userFacingError(catalogError, 'Unable to update the Writing Practice catalog.', 'Unable to update the Writing Practice catalog.')
-          home.statusKind = 'error'
-        }
-      }
     }).catch(error => {
       home.status = userFacingError(error, 'Unable to load Writing Practice resources.', 'Unable to load Writing Practice resources.')
       home.statusKind = 'error'
@@ -2105,10 +2091,15 @@ async function renderLibrary (me: NamedNode): Promise<void> {
         home.entries = catalog.lists.entries
         home.publishedEntries = catalog.lists.publishedEntries
         home.writingPracticeEntries = catalog.lists.writingPractice
+        home.documents = (catalog.lists.documents ?? []).map(({ resource, title }) => ({
+          resource, title, folder: 'Catalog'
+        }))
       }
+      home.loadingDocuments = false
       workspaceCatalog = catalog
       home.loadingWritingPractice = false
     } catch (error) {
+      home.loadingDocuments = false
       setStatus(`Unable to read the workspace catalog: ${error instanceof Error ? error.message : String(error)}`, 'error')
     } finally {
       logPerformance('workspace catalog', catalogStartedAt)
@@ -2131,15 +2122,6 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       const modules = await loadStudyModules(store, me, studyModuleWorkspace, new Set(catalogDocuments.keys()))
       mergeStudyModules(modules)
       home.loadingStudyModules = false
-      if (modules.length) {
-        const catalogError = await recordWorkspaceCatalogChange(store, me, {
-          discoveredStudyModules: modules.map(({ resource, title }) => ({ resource, title }))
-        }, studyModuleWorkspace)
-        if (catalogError) {
-          home.status = catalogError
-          home.statusKind = 'error'
-        }
-      }
       const failed = catalogLoads.find(result => result.status === 'rejected')
       if (failed?.status === 'rejected') throw failed.reason
     })().catch(error => {
@@ -2181,7 +2163,6 @@ async function renderLibrary (me: NamedNode): Promise<void> {
     })
     if (!workspaceCatalog?.lists) renderEntries()
   } catch (error) {
-    catalogDiscoveryComplete = false
     setStatus(`Could not load all type indexes: ${error instanceof Error ? error.message : 'unknown error'}`, 'error')
   }
   if (workspaceUrl) {
@@ -2191,7 +2172,6 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       subjects = [...new Map([...subjects, ...workspaceSubjects].map(subject => [subject.uri, subject])).values()]
       if (home.statusKind !== 'error') setStatus('')
     } catch (error) {
-      catalogDiscoveryComplete = false
       setStatus(error instanceof Error ? error.message : 'Unable to load your Questionnaires workspace.', 'error')
     } finally {
       logPerformance('workspace scan', workspaceScanStartedAt)
@@ -2236,32 +2216,7 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       // Keep the initially discovered entry visible when metric documents are unavailable.
     }
   })).then(() => logPerformance('questionnaire counts loaded', metricsStartedAt))
-  if (workspaceUrl && workspaceCatalog && catalogDiscoveryComplete) {
-    const catalog = workspaceCatalog
-    const catalogWorkspace = workspaceUrl
-    const publishedEntries = home.publishedEntries
-    void Promise.allSettled([
-      metricsLoaded,
-      loadQuestionnaireResults(store, me),
-      loadEnglishPracticeAttempts(store, me, catalogWorkspace),
-      loadEnglishPracticeDrafts(store, me, catalogWorkspace)
-    ]).then(async ([, results, attempts, drafts]) => {
-      if (!authn.currentUser()?.equals(me)) return
-      await writeWorkspaceCatalog(store, me, catalogWorkspace, catalog, {
-        entries: home.entries,
-        publishedEntries,
-        writingPractice: home.writingPracticeEntries
-      }, {
-        results: results.status === 'fulfilled' ? results.value : undefined,
-        attempts: attempts.status === 'fulfilled' ? attempts.value : undefined,
-        drafts: drafts.status === 'fulfilled' ? drafts.value : undefined
-      }, solidLogicSingleton.acl)
-      const failed = [results, attempts, drafts].find(result => result.status === 'rejected')
-      if (failed?.status === 'rejected') throw failed.reason
-    }).catch(error => {
-      setStatus(`Unable to refresh the workspace catalog: ${error instanceof Error ? error.message : String(error)}`, 'error')
-    })
-  }
+  void metricsLoaded
   let storedUris = new Set<string>()
   if (workspaceUrl) {
     try {

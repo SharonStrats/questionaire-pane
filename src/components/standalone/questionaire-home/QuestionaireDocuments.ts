@@ -8,6 +8,7 @@ import '~icons/lucide/share-2'
 import '~icons/lucide/calendar-plus'
 import '~icons/lucide/printer'
 import 'solid-ui/components/spinner'
+import 'solid-ui/components/button'
 
 @customElement('questionaire-documents')
 export default class QuestionaireDocuments extends WebComponent {
@@ -33,8 +34,14 @@ export default class QuestionaireDocuments extends WebComponent {
         <div class="questionaire-home-section-heading">
           <div>
             <h2 id="questionaire-documents-heading">Documents <span>${this.groupedDocuments().length}</span></h2>
-            <p>Documents saved in your Questionnaires workspace, organized by folder.</p>
+            <p>Documents saved in your catalog, organized by folder.</p>
           </div>
+          <solid-ui-button type="button" variant="primary"
+            @click=${() => this.dispatchEvent(new CustomEvent('questionaire-home-open-catalog', {
+              bubbles: true, composed: true
+            }))}>
+            Add a document
+          </solid-ui-button>
         </div>
         ${this.loading ? html`
           <p role="status" class="questionaire-home-status questionaire-home-loading">

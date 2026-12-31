@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { Fetcher, graph, sym, UpdateManager } from 'rdflib'
+import { Fetcher, graph, Namespace, sym, UpdateManager } from 'rdflib'
 import QuestionaireHome from './QuestionaireHome'
 import QuestionaireResultsPage from './QuestionaireResultsPage'
 import QuestionaireStudyModules, { type OpenStudyModuleStep, type SaveStudyModuleRequest } from './study-module/QuestionaireStudyModules'
@@ -264,10 +264,14 @@ it('keeps Next task disabled after a failed save and allows navigation after ret
 describe('questionnaire results loading', () => {
   it('shows a spinner and status until the saved attempt list is ready', async () => {
     const store = graph()
+    const pim = Namespace('http://www.w3.org/ns/pim/space#')
+    store.add(sym('https://pod.example/profile#me'), pim('storage'), sym('https://pod.example/'), sym('https://pod.example/profile'))
     const fetcher = new Fetcher(store)
     let finishLoading!: (response: Response) => void
     const pending = new Promise<Response>(resolve => { finishLoading = resolve })
     const load = vi.spyOn(fetcher, 'load').mockImplementation(() => pending)
+    vi.spyOn(fetcher, '_fetch').mockResolvedValue(new Response(null, { status: 201 }))
+    const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 404 }))
     const results = new QuestionaireResultsPage()
     results.user = sym('https://pod.example/profile#me')
     results.store = Object.assign(store, { fetcher, updater: new UpdateManager(store) })
@@ -286,6 +290,7 @@ describe('questionnaire results loading', () => {
       expect(results.shadowRoot!.querySelector('[aria-busy="true"]')).toBeNull()
     })
     load.mockRestore()
+    fetch.mockRestore()
   })
 })
 

@@ -4,6 +4,7 @@ import { property, state } from 'lit/decorators.js'
 import { sym, type LiveStore, type NamedNode } from 'rdflib'
 import {
   deleteCatalogResource,
+  addCatalogResource,
   loadCatalogResourceEntries,
   updateCatalogResource,
   type CatalogResourceEntry
@@ -55,6 +56,15 @@ export default class QuestionaireCatalogManager extends WebComponent {
 
   @state()
   private accessor editPath = ''
+
+  @state()
+  private accessor addPath = ''
+
+  @state()
+  private accessor addTitle = ''
+
+  @state()
+  private accessor addCollection = 'documents' as 'questionnaires' | 'published' | 'paragraphs' | 'essays' | 'study-modules' | 'documents' | 'study-decks'
 
   protected firstUpdated (): void {
     void this.refresh()
@@ -138,6 +148,23 @@ export default class QuestionaireCatalogManager extends WebComponent {
     }
   }
 
+  private async addEntry (): Promise<void> {
+      if (!this.store || !this.user || !this.workspaceUrl) return
+      this.saving = true
+      this.error = ''
+      try {
+        await addCatalogResource(this.store, this.user, this.workspaceUrl, this.addPath, this.addTitle, this.addCollection)
+        this.addPath = ''
+        this.addTitle = ''
+        await this.refresh()
+        this.status = 'Resource added to the catalog.'
+      } catch (caught) {
+        this.error = userFacingError(caught, 'Unable to add the catalog entry.', 'Unable to add the catalog entry.')
+      } finally {
+        this.saving = false
+      }
+  }
+
   private removeEntry (entry: CatalogResourceEntry): void {
     showDialog<QuestionaireCatalogDeleteDialog>(QuestionaireCatalogDeleteDialog, {
       props: {
@@ -178,6 +205,33 @@ export default class QuestionaireCatalogManager extends WebComponent {
         </header>
         ${this.status ? html`<p class="status" role="status">${this.status}</p>` : nothing}
         ${this.error ? html`<p class="error" role="alert">${this.error}</p>` : nothing}
+        <form class="entry-edit" @submit=${(event: SubmitEvent) => { event.preventDefault(); void this.addEntry() }}>
+          <label>
+            Resource URL
+            <input aria-label="New resource URL" .value=${this.addPath}
+              @input=${(event: Event) => { this.addPath = (event.target as HTMLInputElement).value }}>
+          </label>
+          <label>
+            Title
+            <input aria-label="New resource title" .value=${this.addTitle}
+              @input=${(event: Event) => { this.addTitle = (event.target as HTMLInputElement).value }}>
+          </label>
+          <label>
+            Type
+            <select aria-label="New resource type" .value=${this.addCollection}
+              @change=${(event: Event) => { this.addCollection = (event.target as HTMLSelectElement).value as typeof this.addCollection }}>
+              <option value="documents">Document</option>
+              <option value="questionnaires">Questionnaire or quiz</option>
+              <option value="study-decks">Study cards</option>
+              <option value="study-modules">Study Module</option>
+              <option value="paragraphs">Practice paragraph</option>
+              <option value="essays">Practice essay</option>
+            </select>
+          </label>
+          <solid-ui-button type="submit" ?disabled=${this.saving || !this.addPath.trim() || !this.addTitle.trim()}>
+            Add to catalog
+          </solid-ui-button>
+        </form>
         ${this.loading ? html`
           <div class="loading" role="status">
             <solid-ui-spinner></solid-ui-spinner>

@@ -10,7 +10,6 @@ const user = sym('https://pod.example/profile/card#me')
 const schema = Namespace('https://schema.org/')
 const source = sym('https://pod.example/older-quiz/index.ttl#this')
 const published = sym('https://pod.example/older-quiz/published/v2/index.ttl#this')
-const result = sym('https://pod.example/questionnaire-results/example/')
 const entry = {
   subject: source, title: 'Example', description: 'Description', kind: 'quiz' as const,
   questionCount: 7, indexes: { private: true, public: false }
@@ -18,7 +17,9 @@ const entry = {
 const lists = {
   entries: [entry],
   publishedEntries: [{ ...entry, subject: published, indexes: { private: false, public: false } }],
-  writingPractice: []
+  writingPractice: [],
+  documents: [{ resource: sym('https://other.example/document.ttl'), title: 'Shared document' }],
+  studyDecks: [{ resource: sym('https://other.example/cards.ttl'), title: 'Shared cards' }]
 }
 
 function setup (store = new LiveStore(undefined)) {
@@ -51,12 +52,7 @@ describe('workspace catalog', () => {
   it('sets an owner-only ACL before writing and round-trips summaries and links without the full records', async () => {
     const { store, load, create, put } = setup()
     load.mockResolvedValue(catalogResponse())
-    const fullDraft = { practiceType: 'paragraph' as const, promptId: 'practice-one', response: 'private writing', updatedAt: '2026-01-01' }
-    await writeWorkspaceCatalog(store, user, workspace, { exists: false }, lists, {
-      results: [{ container: result, questionnaire: published, title: 'Result', createdAt: '2026-01-01', earnedPoints: 5 }],
-      attempts: [{ id: 'essay-one', practiceType: 'essay', createdAt: '2026-01-02' }],
-      drafts: [fullDraft]
-    }, { setACLUserPublic })
+    await writeWorkspaceCatalog(store, user, workspace, { exists: false }, lists, { setACLUserPublic })
     expect(create).toHaveBeenCalledWith('PUT', catalog, expect.objectContaining({ data: ' ' }))
     expect(setACLUserPublic).toHaveBeenCalledWith(catalog, user, {})
     expect(setACLUserPublic.mock.invocationCallOrder[0]).toBeLessThan(put.mock.invocationCallOrder[0])
@@ -68,34 +64,33 @@ describe('workspace catalog', () => {
     expect(store.statementsMatching(undefined, undefined, undefined, sym(catalog))).toEqual([])
     const saved = graph()
     parse(String(request?.data), saved, catalog, 'text/turtle')
-    expect(saved.holds(sym(`${catalog}#results`), schema('itemListElement'), sym(`${result.uri}index.ttl#this`), sym(catalog))).toBe(true)
-    expect(saved.holds(sym(`${catalog}#paragraphs`), schema('itemListElement'), sym(`${workspace}english-practice/drafts/paragraph-practice-one.ttl#this`), sym(catalog))).toBe(true)
-    expect(saved.holds(sym(`${catalog}#essays`), schema('itemListElement'), sym(`${workspace}english-practice/attempts/essay-essay-one.ttl`), sym(catalog))).toBe(true)
+    expect(saved.holds(sym(`${catalog}#results`), schema('itemListElement'), undefined, sym(catalog))).toBe(false)
+    expect(saved.holds(sym(`${catalog}#documents`), schema('itemListElement'), sym('https://other.example/document.ttl'), sym(catalog))).toBe(true)
+    expect(saved.holds(sym(`${catalog}#study-decks`), schema('itemListElement'), sym('https://other.example/cards.ttl'), sym(catalog))).toBe(true)
     await expect(readWorkspaceCatalog(store, sym('https://other.example/profile#me'), workspace)).rejects.toThrow('belongs to another user')
 
     const previous = await readWorkspaceCatalog(store, user, workspace)
-    const survey = { ...entry, subject: sym(`${workspace}new-survey/index.ttl#this`), kind: 'survey' as const }
+    const survey = { ...entry, title: 'New survey', subject: sym('https://other.example/new-survey/index.ttl#this'), kind: 'survey' as const }
     const updated = { ...lists, entries: [entry, survey] }
-    await writeWorkspaceCatalog(store, user, workspace, previous, updated, {}, { setACLUserPublic }, { entry: survey })
+    await writeWorkspaceCatalog(store, user, workspace, previous, updated, { setACLUserPublic }, { entry: survey })
     const merged = put.mock.calls[1][2]
     expect(merged?.headers).toMatchObject({ 'If-Match': '"saved"' })
     load.mockResolvedValue(catalogResponse(String(merged?.data), '"merged"'))
     await expect(readWorkspaceCatalog(store, user, workspace)).resolves.toMatchObject({ lists: updated })
-    expect(String(merged?.data)).toContain('essay-essay-one.ttl')
-    expect(String(merged?.data)).toContain('questionnaire-results/example/index.ttl')
+    expect(String(merged?.data)).not.toContain('questionnaire-results/example/index.ttl')
   })
 
   it('never writes summaries when the private ACL could not be set', async () => {
     const { store, load, put } = setup()
     load.mockResolvedValue(catalogResponse())
     setACLUserPublic.mockRejectedValueOnce(new Error('ACL denied'))
-    await expect(writeWorkspaceCatalog(store, user, workspace, { exists: false }, lists, {}, { setACLUserPublic })).rejects.toThrow('ACL denied')
+    await expect(writeWorkspaceCatalog(store, user, workspace, { exists: false }, lists, { setACLUserPublic })).rejects.toThrow('ACL denied')
     expect(put).not.toHaveBeenCalled()
   })
 
   it('preserves Study Modules when refreshing the questionnaire catalog', async () => {
     const { store, load, put } = setup()
-    const studyModule = { resource: sym(`${workspace}Themes/Essay/index.ttl`), title: 'Essay Study Module' }
+    const studyModule = { resource: sym('https://other.example/Themes/Essay/index.ttl'), title: 'Essay Study Module' }
     load.mockResolvedValue(catalogResponse(`
       <#this> a <https://schema.org/DataCatalog>;
         <http://purl.org/dc/terms/creator> <${user.uri}>.
@@ -104,7 +99,7 @@ describe('workspace catalog', () => {
     `, '"existing"'))
     const previous = await readWorkspaceCatalog(store, user, workspace)
 
-    await writeWorkspaceCatalog(store, user, workspace, previous, lists, {}, { setACLUserPublic })
+    await writeWorkspaceCatalog(store, user, workspace, previous, lists, { setACLUserPublic })
 
     load.mockResolvedValue(catalogResponse(String(put.mock.calls[0][2]?.data)))
     await expect(readWorkspaceCatalog(store, user, workspace)).resolves.toMatchObject({
@@ -114,8 +109,8 @@ describe('workspace catalog', () => {
 
   it('backfills only missing modules without overwriting a catalogued title', async () => {
     const { store, load, put, request } = setup(solidLogicSingleton.store)
-    const known = sym(`${workspace}Themes/Essay/index.ttl#this`)
-    const discovered = sym(`${workspace}Themes/Legacy/index.ttl`)
+    const known = sym('https://other.example/Themes/Essay/index.ttl#this')
+    const discovered = sym('https://other.example/Themes/Legacy/index.ttl')
     load.mockResolvedValue(catalogResponse(`
       <#this> a <https://schema.org/DataCatalog>;
         <http://purl.org/dc/terms/creator> <${user.uri}>.

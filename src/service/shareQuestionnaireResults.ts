@@ -4,7 +4,6 @@ import { questionairePredicates } from './predicates'
 import type { QuestionaireAcl } from '../context'
 import { createContainerIfMissing, createDocumentIfMissing, ensureTrailingSlash } from './types'
 import { updatePokemonProgress, type PokemonProgress } from './pokemonProgress'
-import { recordWorkspaceCatalogChange } from './workspaceCatalog'
 import type { ShortAnswerEvaluation } from './quizAiService'
 import { ensureQuestionnaireWorkspace } from '../standalone/library'
 
@@ -30,7 +29,6 @@ export interface SharedQuestionnaireResults {
   resultContainer: NamedNode
   pokemonProgress?: PokemonProgress
   pokemonProgressError?: string
-  catalogError?: string
 }
 
 function resultId (questionnaireTitle = 'quiz'): string {
@@ -173,12 +171,6 @@ export async function persistQuestionnaireResults (
   for (const document of resultDocuments(resultContainer, user, questionnaire, options, createdAt)) {
     await createDocumentIfMissing(store, document.document, document.data)
   }
-  const catalogError = await recordWorkspaceCatalogChange(store, user, {
-    result: {
-      container: resultContainer, questionnaire, title: options.questionnaireTitle?.trim() || 'Quiz',
-      createdAt, earnedPoints: options.earnedPoints, availablePoints: options.availablePoints
-    }
-  })
   let pokemonProgress: PokemonProgress | undefined
   let pokemonProgressError: string | undefined
   try {
@@ -201,7 +193,7 @@ export async function persistQuestionnaireResults (
     }
     await grantQuestionnaireCreatorReadAccess(acl, creator, resultContainer)
   }
-  return { resultContainer, pokemonProgress, pokemonProgressError, ...(catalogError ? { catalogError } : {}) }
+  return { resultContainer, pokemonProgress, pokemonProgressError }
 }
 
 export async function sharePersistedQuestionnaireResults (

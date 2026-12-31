@@ -6,7 +6,7 @@ import 'solid-ui/components/combobox-option'
 import 'solid-ui/components/menu'
 import 'solid-ui/components/menu-item'
 import { literal, sym, type NamedNode } from 'rdflib'
-import { authn, solidLogicSingleton } from 'solid-logic'
+import { solidLogicSingleton } from 'solid-logic'
 import { state } from 'lit/decorators.js'
 import styles from './Header.styles.css'
 import { QuestionaireContext, questionaireContext } from '../../../context'
@@ -14,8 +14,7 @@ import { createQuestionaireLogic } from '../../../service/questionaireLogic'
 import { getQuestionnaireFormat } from '../../../service/questionQueries'
 import { readQuestionValue } from '../../../service/questionAccessors'
 import { questionairePredicates } from '../../../service/predicates'
-import { entriesFromSubjects, isPublishedQuestionnaire, loadResource } from '../../../standalone/library'
-import { recordWorkspaceCatalogChange } from '../../../service/workspaceCatalog'
+import { isPublishedQuestionnaire } from '../../../standalone/library'
 
 import '~icons/lucide/square-pen'
 import '~icons/lucide/check'
@@ -283,17 +282,6 @@ export default class QuestionairePaneCreateHeader extends WebComponent {
         composed: true,
         detail: result
       }))
-      const user = authn.currentUser()
-      if (user && store === solidLogicSingleton.store) {
-        try {
-          await loadResource(store, result.snapshot)
-          const [entry] = entriesFromSubjects(store, [result.snapshot], new Map())
-          const warning = await recordWorkspaceCatalogChange(store, user, { entry, publishedFrom: subject })
-          if (warning) this.publishError = warning
-        } catch (error) {
-          this.publishError = `Published, but the workspace catalog could not be updated: ${error instanceof Error ? error.message : String(error)}`
-        }
-      }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       this.publishError = `Unable to publish questionnaire: ${message}`

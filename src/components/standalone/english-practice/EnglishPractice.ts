@@ -15,7 +15,6 @@ import {
 import { englishReadingTexts, loadEnglishReadingText, type EnglishReadingText } from '../../../data/englishReadingTexts'
 import { EssayFeedbackClient, type EssayFeedback } from '../../../service/essayFeedbackClient'
 import { EnglishPromptGenerationClient, type GeneratedEnglishPrompt } from '../../../service/englishPromptGenerationClient'
-import { recordWorkspaceCatalogChange } from '../../../service/workspaceCatalog'
 import {
   englishPracticeDraftResource,
   loadEnglishPracticeAttempts,
@@ -656,7 +655,6 @@ export default class EnglishPractice extends WebComponent {
         bubbles: true, composed: true, detail: { resource: this.practiceResource?.uri }
       }))
       this.pendingAttempt = undefined
-      this.error = await recordWorkspaceCatalogChange(this.store, this.user, { attempt: saved }, this.workspaceUrl) ?? ''
     } catch (error) {
       this.error = `Feedback is available, but this English attempt was not saved to your Pod: ${error instanceof Error ? error.message : String(error)}`
       throw error
