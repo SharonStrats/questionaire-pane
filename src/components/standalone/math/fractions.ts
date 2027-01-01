@@ -68,4 +68,3 @@ export function recordFractionAttempt (
 }
 import sameDenominatorBank from './fractions-same-denominator.json'
 import differentDenominatorsBank from './fractions-different-denominators.json'
-
