@@ -1,0 +1,23 @@
+:host {
+  display: grid;
+  gap: 20px;
+  color: var(--solid-ui-color-gray-900, #252238);
+}
+
+nav, .difficulty-grid { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+h1, h2, p { margin: 0; }
+h1 { font-size: var(--solid-ui-font-size-2xl, 1.75rem); }
+fieldset, section {
+  display: grid; gap: 12px; margin: 0; padding: 16px;
+  border: 1px solid var(--solid-ui-color-gray-200, #e5e3eb);
+  border-radius: 12px; background: var(--solid-ui-color-white, #fff);
+}
+.difficulty-grid button {
+  min-height: 48px; padding: 8px 14px; border: 1px solid var(--solid-ui-color-gray-200, #e5e3eb);
+  border-radius: 8px; background: #fff; color: inherit; font: inherit; cursor: pointer;
+}
+.difficulty-grid button[aria-pressed='true'] {
+  border-color: var(--solid-ui-color-primary, #6656d1);
+  background: var(--solid-ui-color-violet-50, #f0edff);
+}
+p { color: var(--solid-ui-color-gray-700, #4e495f); }

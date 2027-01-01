@@ -5,6 +5,7 @@
     "module": "ESNext", /* Use ESNext modules for Webpack/Babel compatibility. */
     "moduleResolution": "bundler", /* Use Node.js-style module resolution for Webpack compatibility. */
     "baseUrl": ".",
+    "resolveJsonModule": true,
     "paths": {
       "solid-ui": ["../solid-ui/dist/index.d.ts"],
       "solid-ui/*": ["../solid-ui/dist/*"]

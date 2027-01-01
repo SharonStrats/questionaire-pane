@@ -1,0 +1,11 @@
+:host { display: grid; gap: 24px; color: var(--solid-ui-color-gray-900, #252238); }
+header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+h1, h2, p { margin: 0; } h1, h2 { font-weight: 600; } h1 { font-size: 1.75rem; } h2 { font-size: 1.125rem; }
+section { display: grid; gap: 12px; padding: 20px; border: 1px solid var(--solid-ui-color-gray-200, #e5e3eb); border-radius: 12px; background: #fff; }
+progress { width: 100%; accent-color: var(--solid-ui-color-primary, #6656d1); }
+.prompt { margin: 16px 0 8px; font-size: 2.5rem; font-weight: 600; text-align: center; }
+form { display: grid; gap: 12px; width: 100%; max-width: 360px; margin-inline: auto; }
+.answer { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+input { box-sizing: border-box; min-height: 44px; padding: 8px 12px; border: 1px solid #77758b; border-radius: 8px; font: inherit; }
+.fraction-line { border-top: 2px solid currentColor; }
+.correction { padding: 12px; border-radius: 8px; background: var(--solid-ui-color-violet-50, #f0edff); }

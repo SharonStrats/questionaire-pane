@@ -1,0 +1,17 @@
+:host {
+  display: grid;
+  gap: 20px;
+  color: var(--solid-ui-color-gray-900, #252238);
+
+  nav, .selectors { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+  h1, h2, p { margin: 0; }
+  h1 { font-size: var(--solid-ui-font-size-2xl, 1.75rem); font-weight: 600; }
+  fieldset, section {
+    display: grid; gap: 12px; min-width: 0; margin: 0; padding: 16px;
+    border: 1px solid var(--solid-ui-color-gray-200, #e5e3eb);
+    border-radius: 12px; background: var(--solid-ui-color-white, #fff);
+  }
+  label { display: grid; gap: 6px; font-weight: 600; }
+  solid-ui-combobox { min-width: 220px; }
+  p { color: var(--solid-ui-color-gray-700, #4e495f); }
+}

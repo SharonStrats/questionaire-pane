@@ -1,0 +1,1802 @@
+[
+  {
+    "id": "different-denominators-addition-1",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 1,
+      "denominator": 2
+    },
+    "right": {
+      "numerator": 2,
+      "denominator": 5
+    },
+    "answer": {
+      "numerator": 9,
+      "denominator": 10
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-2",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 1,
+      "denominator": 3
+    },
+    "right": {
+      "numerator": 5,
+      "denominator": 6
+    },
+    "answer": {
+      "numerator": -1,
+      "denominator": 2
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-3",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 2,
+      "denominator": 4
+    },
+    "right": {
+      "numerator": 2,
+      "denominator": 7
+    },
+    "answer": {
+      "numerator": 11,
+      "denominator": 14
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-4",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 3,
+      "denominator": 5
+    },
+    "right": {
+      "numerator": 4,
+      "denominator": 8
+    },
+    "answer": {
+      "numerator": 1,
+      "denominator": 10
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-5",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 4,
+      "denominator": 6
+    },
+    "right": {
+      "numerator": 6,
+      "denominator": 9
+    },
+    "answer": {
+      "numerator": 4,
+      "denominator": 3
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-6",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 5,
+      "denominator": 7
+    },
+    "right": {
+      "numerator": 8,
+      "denominator": 10
+    },
+    "answer": {
+      "numerator": -3,
+      "denominator": 35
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-7",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 6,
+      "denominator": 8
+    },
+    "right": {
+      "numerator": 1,
+      "denominator": 2
+    },
+    "answer": {
+      "numerator": 5,
+      "denominator": 4
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-8",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 7,
+      "denominator": 9
+    },
+    "right": {
+      "numerator": 1,
+      "denominator": 3
+    },
+    "answer": {
+      "numerator": 4,
+      "denominator": 9
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-9",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 8,
+      "denominator": 10
+    },
+    "right": {
+      "numerator": 2,
+      "denominator": 4
+    },
+    "answer": {
+      "numerator": 13,
+      "denominator": 10
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-10",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 1,
+      "denominator": 2
+    },
+    "right": {
+      "numerator": 1,
+      "denominator": 5
+    },
+    "answer": {
+      "numerator": 3,
+      "denominator": 10
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-11",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 1,
+      "denominator": 3
+    },
+    "right": {
+      "numerator": 2,
+      "denominator": 6
+    },
+    "answer": {
+      "numerator": 2,
+      "denominator": 3
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-12",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 2,
+      "denominator": 4
+    },
+    "right": {
+      "numerator": 5,
+      "denominator": 7
+    },
+    "answer": {
+      "numerator": -3,
+      "denominator": 14
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-13",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 1,
+      "denominator": 5
+    },
+    "right": {
+      "numerator": 3,
+      "denominator": 8
+    },
+    "answer": {
+      "numerator": 23,
+      "denominator": 40
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-14",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 2,
+      "denominator": 6
+    },
+    "right": {
+      "numerator": 1,
+      "denominator": 9
+    },
+    "answer": {
+      "numerator": 2,
+      "denominator": 9
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-15",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 5,
+      "denominator": 7
+    },
+    "right": {
+      "numerator": 8,
+      "denominator": 10
+    },
+    "answer": {
+      "numerator": 53,
+      "denominator": 35
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-16",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 3,
+      "denominator": 8
+    },
+    "right": {
+      "numerator": 1,
+      "denominator": 2
+    },
+    "answer": {
+      "numerator": -1,
+      "denominator": 8
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-17",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 1,
+      "denominator": 9
+    },
+    "right": {
+      "numerator": 2,
+      "denominator": 3
+    },
+    "answer": {
+      "numerator": 7,
+      "denominator": 9
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-18",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 8,
+      "denominator": 10
+    },
+    "right": {
+      "numerator": 2,
+      "denominator": 4
+    },
+    "answer": {
+      "numerator": 3,
+      "denominator": 10
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-19",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 1,
+      "denominator": 2
+    },
+    "right": {
+      "numerator": 4,
+      "denominator": 5
+    },
+    "answer": {
+      "numerator": 13,
+      "denominator": 10
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-20",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 1,
+      "denominator": 3
+    },
+    "right": {
+      "numerator": 4,
+      "denominator": 6
+    },
+    "answer": {
+      "numerator": -1,
+      "denominator": 3
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-21",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 2,
+      "denominator": 4
+    },
+    "right": {
+      "numerator": 2,
+      "denominator": 7
+    },
+    "answer": {
+      "numerator": 11,
+      "denominator": 14
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-22",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 3,
+      "denominator": 5
+    },
+    "right": {
+      "numerator": 2,
+      "denominator": 8
+    },
+    "answer": {
+      "numerator": 7,
+      "denominator": 20
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-23",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 5,
+      "denominator": 6
+    },
+    "right": {
+      "numerator": 4,
+      "denominator": 9
+    },
+    "answer": {
+      "numerator": 23,
+      "denominator": 18
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-24",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 5,
+      "denominator": 7
+    },
+    "right": {
+      "numerator": 8,
+      "denominator": 10
+    },
+    "answer": {
+      "numerator": -3,
+      "denominator": 35
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-25",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 7,
+      "denominator": 8
+    },
+    "right": {
+      "numerator": 1,
+      "denominator": 2
+    },
+    "answer": {
+      "numerator": 11,
+      "denominator": 8
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-26",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 3,
+      "denominator": 9
+    },
+    "right": {
+      "numerator": 1,
+      "denominator": 3
+    },
+    "answer": {
+      "numerator": 0,
+      "denominator": 1
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-27",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 8,
+      "denominator": 10
+    },
+    "right": {
+      "numerator": 2,
+      "denominator": 4
+    },
+    "answer": {
+      "numerator": 13,
+      "denominator": 10
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-28",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 1,
+      "denominator": 2
+    },
+    "right": {
+      "numerator": 3,
+      "denominator": 5
+    },
+    "answer": {
+      "numerator": -1,
+      "denominator": 10
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-29",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 1,
+      "denominator": 3
+    },
+    "right": {
+      "numerator": 1,
+      "denominator": 6
+    },
+    "answer": {
+      "numerator": 1,
+      "denominator": 2
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-30",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 2,
+      "denominator": 4
+    },
+    "right": {
+      "numerator": 5,
+      "denominator": 7
+    },
+    "answer": {
+      "numerator": -3,
+      "denominator": 14
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-31",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 1,
+      "denominator": 5
+    },
+    "right": {
+      "numerator": 1,
+      "denominator": 8
+    },
+    "answer": {
+      "numerator": 13,
+      "denominator": 40
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-32",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 3,
+      "denominator": 6
+    },
+    "right": {
+      "numerator": 7,
+      "denominator": 9
+    },
+    "answer": {
+      "numerator": -5,
+      "denominator": 18
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-33",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 5,
+      "denominator": 7
+    },
+    "right": {
+      "numerator": 8,
+      "denominator": 10
+    },
+    "answer": {
+      "numerator": 53,
+      "denominator": 35
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-34",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 4,
+      "denominator": 8
+    },
+    "right": {
+      "numerator": 1,
+      "denominator": 2
+    },
+    "answer": {
+      "numerator": 0,
+      "denominator": 1
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-35",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 5,
+      "denominator": 9
+    },
+    "right": {
+      "numerator": 2,
+      "denominator": 3
+    },
+    "answer": {
+      "numerator": 11,
+      "denominator": 9
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-36",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 8,
+      "denominator": 10
+    },
+    "right": {
+      "numerator": 2,
+      "denominator": 4
+    },
+    "answer": {
+      "numerator": 3,
+      "denominator": 10
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-37",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 1,
+      "denominator": 2
+    },
+    "right": {
+      "numerator": 2,
+      "denominator": 5
+    },
+    "answer": {
+      "numerator": 9,
+      "denominator": 10
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-38",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 1,
+      "denominator": 3
+    },
+    "right": {
+      "numerator": 3,
+      "denominator": 6
+    },
+    "answer": {
+      "numerator": -1,
+      "denominator": 6
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-39",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 2,
+      "denominator": 4
+    },
+    "right": {
+      "numerator": 2,
+      "denominator": 7
+    },
+    "answer": {
+      "numerator": 11,
+      "denominator": 14
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-40",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 3,
+      "denominator": 5
+    },
+    "right": {
+      "numerator": 7,
+      "denominator": 8
+    },
+    "answer": {
+      "numerator": -11,
+      "denominator": 40
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-41",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 1,
+      "denominator": 6
+    },
+    "right": {
+      "numerator": 2,
+      "denominator": 9
+    },
+    "answer": {
+      "numerator": 7,
+      "denominator": 18
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-42",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 5,
+      "denominator": 7
+    },
+    "right": {
+      "numerator": 8,
+      "denominator": 10
+    },
+    "answer": {
+      "numerator": -3,
+      "denominator": 35
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-43",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 1,
+      "denominator": 8
+    },
+    "right": {
+      "numerator": 1,
+      "denominator": 2
+    },
+    "answer": {
+      "numerator": 5,
+      "denominator": 8
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-44",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 7,
+      "denominator": 9
+    },
+    "right": {
+      "numerator": 1,
+      "denominator": 3
+    },
+    "answer": {
+      "numerator": 4,
+      "denominator": 9
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-45",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 8,
+      "denominator": 10
+    },
+    "right": {
+      "numerator": 2,
+      "denominator": 4
+    },
+    "answer": {
+      "numerator": 13,
+      "denominator": 10
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-46",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 1,
+      "denominator": 2
+    },
+    "right": {
+      "numerator": 1,
+      "denominator": 5
+    },
+    "answer": {
+      "numerator": 3,
+      "denominator": 10
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-47",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 1,
+      "denominator": 3
+    },
+    "right": {
+      "numerator": 5,
+      "denominator": 6
+    },
+    "answer": {
+      "numerator": 7,
+      "denominator": 6
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-48",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 2,
+      "denominator": 4
+    },
+    "right": {
+      "numerator": 5,
+      "denominator": 7
+    },
+    "answer": {
+      "numerator": -3,
+      "denominator": 14
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-49",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 1,
+      "denominator": 5
+    },
+    "right": {
+      "numerator": 6,
+      "denominator": 8
+    },
+    "answer": {
+      "numerator": 19,
+      "denominator": 20
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-50",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 4,
+      "denominator": 6
+    },
+    "right": {
+      "numerator": 5,
+      "denominator": 9
+    },
+    "answer": {
+      "numerator": 1,
+      "denominator": 9
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-51",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 5,
+      "denominator": 7
+    },
+    "right": {
+      "numerator": 8,
+      "denominator": 10
+    },
+    "answer": {
+      "numerator": 53,
+      "denominator": 35
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-52",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 5,
+      "denominator": 8
+    },
+    "right": {
+      "numerator": 1,
+      "denominator": 2
+    },
+    "answer": {
+      "numerator": 1,
+      "denominator": 8
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-53",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 1,
+      "denominator": 9
+    },
+    "right": {
+      "numerator": 2,
+      "denominator": 3
+    },
+    "answer": {
+      "numerator": 7,
+      "denominator": 9
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-54",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 8,
+      "denominator": 10
+    },
+    "right": {
+      "numerator": 2,
+      "denominator": 4
+    },
+    "answer": {
+      "numerator": 3,
+      "denominator": 10
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-55",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 1,
+      "denominator": 2
+    },
+    "right": {
+      "numerator": 4,
+      "denominator": 5
+    },
+    "answer": {
+      "numerator": 13,
+      "denominator": 10
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-56",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 1,
+      "denominator": 3
+    },
+    "right": {
+      "numerator": 2,
+      "denominator": 6
+    },
+    "answer": {
+      "numerator": 0,
+      "denominator": 1
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-57",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 2,
+      "denominator": 4
+    },
+    "right": {
+      "numerator": 2,
+      "denominator": 7
+    },
+    "answer": {
+      "numerator": 11,
+      "denominator": 14
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-58",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 3,
+      "denominator": 5
+    },
+    "right": {
+      "numerator": 5,
+      "denominator": 8
+    },
+    "answer": {
+      "numerator": -1,
+      "denominator": 40
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-59",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 2,
+      "denominator": 6
+    },
+    "right": {
+      "numerator": 8,
+      "denominator": 9
+    },
+    "answer": {
+      "numerator": 11,
+      "denominator": 9
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-60",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 5,
+      "denominator": 7
+    },
+    "right": {
+      "numerator": 8,
+      "denominator": 10
+    },
+    "answer": {
+      "numerator": -3,
+      "denominator": 35
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-61",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 2,
+      "denominator": 8
+    },
+    "right": {
+      "numerator": 1,
+      "denominator": 2
+    },
+    "answer": {
+      "numerator": 3,
+      "denominator": 4
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-62",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 3,
+      "denominator": 9
+    },
+    "right": {
+      "numerator": 1,
+      "denominator": 3
+    },
+    "answer": {
+      "numerator": 0,
+      "denominator": 1
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-63",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 8,
+      "denominator": 10
+    },
+    "right": {
+      "numerator": 2,
+      "denominator": 4
+    },
+    "answer": {
+      "numerator": 13,
+      "denominator": 10
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-64",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 1,
+      "denominator": 2
+    },
+    "right": {
+      "numerator": 3,
+      "denominator": 5
+    },
+    "answer": {
+      "numerator": -1,
+      "denominator": 10
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-65",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 1,
+      "denominator": 3
+    },
+    "right": {
+      "numerator": 4,
+      "denominator": 6
+    },
+    "answer": {
+      "numerator": 1,
+      "denominator": 1
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-66",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 2,
+      "denominator": 4
+    },
+    "right": {
+      "numerator": 5,
+      "denominator": 7
+    },
+    "answer": {
+      "numerator": -3,
+      "denominator": 14
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-67",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 1,
+      "denominator": 5
+    },
+    "right": {
+      "numerator": 4,
+      "denominator": 8
+    },
+    "answer": {
+      "numerator": 7,
+      "denominator": 10
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-68",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 5,
+      "denominator": 6
+    },
+    "right": {
+      "numerator": 3,
+      "denominator": 9
+    },
+    "answer": {
+      "numerator": 1,
+      "denominator": 2
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-69",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 5,
+      "denominator": 7
+    },
+    "right": {
+      "numerator": 8,
+      "denominator": 10
+    },
+    "answer": {
+      "numerator": 53,
+      "denominator": 35
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-70",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 6,
+      "denominator": 8
+    },
+    "right": {
+      "numerator": 1,
+      "denominator": 2
+    },
+    "answer": {
+      "numerator": 1,
+      "denominator": 4
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-71",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 5,
+      "denominator": 9
+    },
+    "right": {
+      "numerator": 2,
+      "denominator": 3
+    },
+    "answer": {
+      "numerator": 11,
+      "denominator": 9
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-72",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 8,
+      "denominator": 10
+    },
+    "right": {
+      "numerator": 2,
+      "denominator": 4
+    },
+    "answer": {
+      "numerator": 3,
+      "denominator": 10
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-73",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 1,
+      "denominator": 2
+    },
+    "right": {
+      "numerator": 2,
+      "denominator": 5
+    },
+    "answer": {
+      "numerator": 9,
+      "denominator": 10
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-74",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 1,
+      "denominator": 3
+    },
+    "right": {
+      "numerator": 1,
+      "denominator": 6
+    },
+    "answer": {
+      "numerator": 1,
+      "denominator": 6
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-75",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 2,
+      "denominator": 4
+    },
+    "right": {
+      "numerator": 2,
+      "denominator": 7
+    },
+    "answer": {
+      "numerator": 11,
+      "denominator": 14
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-76",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 3,
+      "denominator": 5
+    },
+    "right": {
+      "numerator": 3,
+      "denominator": 8
+    },
+    "answer": {
+      "numerator": 9,
+      "denominator": 40
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-77",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 3,
+      "denominator": 6
+    },
+    "right": {
+      "numerator": 6,
+      "denominator": 9
+    },
+    "answer": {
+      "numerator": 7,
+      "denominator": 6
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-78",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 5,
+      "denominator": 7
+    },
+    "right": {
+      "numerator": 8,
+      "denominator": 10
+    },
+    "answer": {
+      "numerator": -3,
+      "denominator": 35
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-79",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 3,
+      "denominator": 8
+    },
+    "right": {
+      "numerator": 1,
+      "denominator": 2
+    },
+    "answer": {
+      "numerator": 7,
+      "denominator": 8
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-80",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 7,
+      "denominator": 9
+    },
+    "right": {
+      "numerator": 1,
+      "denominator": 3
+    },
+    "answer": {
+      "numerator": 4,
+      "denominator": 9
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-81",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 8,
+      "denominator": 10
+    },
+    "right": {
+      "numerator": 2,
+      "denominator": 4
+    },
+    "answer": {
+      "numerator": 13,
+      "denominator": 10
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-82",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 1,
+      "denominator": 2
+    },
+    "right": {
+      "numerator": 1,
+      "denominator": 5
+    },
+    "answer": {
+      "numerator": 3,
+      "denominator": 10
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-83",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 1,
+      "denominator": 3
+    },
+    "right": {
+      "numerator": 3,
+      "denominator": 6
+    },
+    "answer": {
+      "numerator": 5,
+      "denominator": 6
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-84",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 2,
+      "denominator": 4
+    },
+    "right": {
+      "numerator": 5,
+      "denominator": 7
+    },
+    "answer": {
+      "numerator": -3,
+      "denominator": 14
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-85",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 1,
+      "denominator": 5
+    },
+    "right": {
+      "numerator": 2,
+      "denominator": 8
+    },
+    "answer": {
+      "numerator": 9,
+      "denominator": 20
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-86",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 1,
+      "denominator": 6
+    },
+    "right": {
+      "numerator": 1,
+      "denominator": 9
+    },
+    "answer": {
+      "numerator": 1,
+      "denominator": 18
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-87",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 5,
+      "denominator": 7
+    },
+    "right": {
+      "numerator": 8,
+      "denominator": 10
+    },
+    "answer": {
+      "numerator": 53,
+      "denominator": 35
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-88",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 7,
+      "denominator": 8
+    },
+    "right": {
+      "numerator": 1,
+      "denominator": 2
+    },
+    "answer": {
+      "numerator": 3,
+      "denominator": 8
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-89",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 1,
+      "denominator": 9
+    },
+    "right": {
+      "numerator": 2,
+      "denominator": 3
+    },
+    "answer": {
+      "numerator": 7,
+      "denominator": 9
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-90",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 8,
+      "denominator": 10
+    },
+    "right": {
+      "numerator": 2,
+      "denominator": 4
+    },
+    "answer": {
+      "numerator": 3,
+      "denominator": 10
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-91",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 1,
+      "denominator": 2
+    },
+    "right": {
+      "numerator": 4,
+      "denominator": 5
+    },
+    "answer": {
+      "numerator": 13,
+      "denominator": 10
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-92",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 1,
+      "denominator": 3
+    },
+    "right": {
+      "numerator": 5,
+      "denominator": 6
+    },
+    "answer": {
+      "numerator": -1,
+      "denominator": 2
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-93",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 2,
+      "denominator": 4
+    },
+    "right": {
+      "numerator": 2,
+      "denominator": 7
+    },
+    "answer": {
+      "numerator": 11,
+      "denominator": 14
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-94",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 3,
+      "denominator": 5
+    },
+    "right": {
+      "numerator": 1,
+      "denominator": 8
+    },
+    "answer": {
+      "numerator": 19,
+      "denominator": 40
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-95",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 4,
+      "denominator": 6
+    },
+    "right": {
+      "numerator": 4,
+      "denominator": 9
+    },
+    "answer": {
+      "numerator": 10,
+      "denominator": 9
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-96",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 5,
+      "denominator": 7
+    },
+    "right": {
+      "numerator": 8,
+      "denominator": 10
+    },
+    "answer": {
+      "numerator": -3,
+      "denominator": 35
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-97",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 4,
+      "denominator": 8
+    },
+    "right": {
+      "numerator": 1,
+      "denominator": 2
+    },
+    "answer": {
+      "numerator": 1,
+      "denominator": 1
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-98",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 3,
+      "denominator": 9
+    },
+    "right": {
+      "numerator": 1,
+      "denominator": 3
+    },
+    "answer": {
+      "numerator": 0,
+      "denominator": 1
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-addition-99",
+    "category": "different-denominators",
+    "operation": "addition",
+    "left": {
+      "numerator": 8,
+      "denominator": 10
+    },
+    "right": {
+      "numerator": 2,
+      "denominator": 4
+    },
+    "answer": {
+      "numerator": 13,
+      "denominator": 10
+    },
+    "timeLimitMs": 30000
+  },
+  {
+    "id": "different-denominators-subtraction-100",
+    "category": "different-denominators",
+    "operation": "subtraction",
+    "left": {
+      "numerator": 1,
+      "denominator": 2
+    },
+    "right": {
+      "numerator": 3,
+      "denominator": 5
+    },
+    "answer": {
+      "numerator": -1,
+      "denominator": 10
+    },
+    "timeLimitMs": 30000
+  }
+]

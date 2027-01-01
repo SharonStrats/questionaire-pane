@@ -1,0 +1,11 @@
+:host { display: grid; gap: 20px; color: var(--solid-ui-color-gray-900, #252238); }
+header { display: flex; justify-content: space-between; gap: 12px; align-items: start; }
+h1, h2, p { margin: 0; } section { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--solid-ui-color-gray-200, #e5e3eb); border-radius: 12px; }
+.problem { display: flex; align-items: end; gap: 8px; width: fit-content; }
+.long-division { display: grid; grid-template-columns: auto auto; grid-template-rows: 1.5rem auto; font-size: 2rem; font-weight: 600; line-height: 1; }
+.quotient { grid-column: 2; min-width: 4rem; }
+.divisor { grid-column: 1; grid-row: 2; padding: 8px 8px 0 0; }
+.dividend { grid-column: 2; grid-row: 2; min-width: 4rem; padding: 8px 8px 4px; border-top: 2px solid currentColor; border-left: 2px solid currentColor; }
+form { display: grid; gap: 12px; max-width: 22rem; }
+.answers { display: flex; gap: 8px; align-items: end; } label { display: grid; gap: 4px; }
+input { width: 7rem; padding: 8px; font: inherit; } .correction { color: var(--solid-ui-color-red-700, #b42318); }
