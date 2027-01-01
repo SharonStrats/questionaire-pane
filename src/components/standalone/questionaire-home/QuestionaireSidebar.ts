@@ -17,8 +17,9 @@ import '~icons/lucide/list-checks'
 import '~icons/lucide/flame'
 import '~icons/lucide/pen-line'
 import '~icons/lucide/layers-3'
+import '~icons/lucide/calculator'
 
-export type QuestionaireSidebarNav = 'home' | 'friends' | 'contacts' | 'writing-assignments' | 'writing-practice' | 'sentence-workshop' | 'study-modules' | 'documents' | 'inbox' | 'quizzes' | 'study-cards' | 'questionnaires' | 'surveys' | 'results' | 'tracker'
+export type QuestionaireSidebarNav = 'home' | 'friends' | 'contacts' | 'writing-assignments' | 'writing-practice' | 'sentence-workshop' | 'study-modules' | 'math' | 'documents' | 'inbox' | 'quizzes' | 'study-cards' | 'questionnaires' | 'surveys' | 'results' | 'tracker'
 export type QuestionaireSidebarArea = 'learning' | 'content'
 export type QuestionaireSidebarSelection = QuestionaireSidebarItemSelection
 
@@ -92,7 +93,7 @@ export default class QuestionaireSidebar extends WebComponent {
       : this.renderItem(nav, label, icon, options)
 
     if (this.area === 'content') {
-      return html`
+        return html`
         ${render('home', 'Home', html`<icon-lucide-house aria-hidden="true"></icon-lucide-house>`)}
         ${render('questionnaires', 'Questionnaires', html`<icon-lucide-file-text aria-hidden="true"></icon-lucide-file-text>`)}
         ${render('study-modules', 'Study Modules', html`<icon-lucide-layers-3 aria-hidden="true"></icon-lucide-layers-3>`)}
@@ -101,6 +102,8 @@ export default class QuestionaireSidebar extends WebComponent {
       `
     }
 
+    // The mobile menu needs each selectable item to be a direct child.
+    const math = render('math', 'Math', html`<icon-lucide-calculator aria-hidden="true"></icon-lucide-calculator>`)
     return html`
       ${render('home', 'Home', html`<icon-lucide-house aria-hidden="true"></icon-lucide-house>`)}
       ${render('friends', 'Friends', html`<icon-lucide-users aria-hidden="true"></icon-lucide-users>`, { count: this.friendCount })}
@@ -117,6 +120,10 @@ export default class QuestionaireSidebar extends WebComponent {
         ${render('sentence-workshop', 'Sentence Workshop', html`<icon-lucide-pen-line aria-hidden="true"></icon-lucide-pen-line>`, { subitem: true })}
       </div>
       ${render('study-modules', 'My Study Modules', html`<icon-lucide-layers-3 aria-hidden="true"></icon-lucide-layers-3>`)}
+      ${mobile ? math : html`<div class="questionaire-home-sidebar-group" role="group" aria-label="Math">
+        <span class="questionaire-home-sidebar-group-title">Math</span>
+        ${math}
+      </div>`}
     `
   }
 

@@ -27,6 +27,7 @@ import './study-module/QuestionaireStudyModules'
 import QuestionaireStudyModules from './study-module/QuestionaireStudyModules'
 import './QuestionaireDocuments'
 import './QuestionaireCatalogManager'
+import '../math/MathPractice'
 import '../study-planner/StudyPlanner'
 import StudyPlannerAddDialog from '../study-planner/StudyPlannerAddDialog'
 import type { InboxItem } from './inboxTypes'
@@ -34,7 +35,7 @@ import { buildInboxItems } from './buildInboxItems'
 import type { StudyTaskAssignment } from '../../../service/studyTaskNotifications'
 import { getInboxCounts } from './inboxCounts'
 import type { FriendSummary } from './QuestionaireFriendsPanel'
-import type { QuestionaireSidebarArea, QuestionaireSidebarSelection } from './QuestionaireSidebar'
+import type { QuestionaireSidebarArea, QuestionaireSidebarNav, QuestionaireSidebarSelection } from './QuestionaireSidebar'
 import type { StudyDeckSummary } from './QuestionaireStudyCardsSection'
 import type { HomeSection } from './homeNavigation'
 import type { PokemonProgress } from '../../../service/pokemonProgress'
@@ -182,7 +183,7 @@ export default class QuestionaireHome extends WebComponent {
   private contactsDialog: QuestionaireContacts | undefined
 
   @state()
-  private accessor activeNav: 'home' | 'friends' | 'contacts' | 'writing-assignments' | 'writing-practice' | 'sentence-workshop' | 'study-modules' | 'documents' | 'inbox' | 'quizzes' | 'study-cards' | 'questionnaires' | 'surveys' | 'results' | 'tracker' = 'home'
+  private accessor activeNav: QuestionaireSidebarNav = 'home'
 
   @state()
   private accessor area: QuestionaireSidebarArea = 'learning'
@@ -300,6 +301,10 @@ export default class QuestionaireHome extends WebComponent {
     } else if (nav === 'study-modules') {
       this.activeNav = 'study-modules'
       this.section = 'mine'
+    } else if (nav === 'math' && this.area === 'learning') {
+      this.activeNav = 'math'
+      this.section = 'mine'
+      this.dispatchAction('questionaire-home-scroll-top')
     } else if (nav === 'documents') {
       this.activeNav = 'documents'
       this.section = 'mine'
@@ -413,6 +418,7 @@ export default class QuestionaireHome extends WebComponent {
     const showingWritingAssignments = !showingShared && this.activeNav === 'writing-assignments'
     const showingWritingPractice = !showingShared && this.activeNav === 'writing-practice'
     const showingStudyModules = !showingShared && this.activeNav === 'study-modules'
+    const showingMath = !showingShared && this.activeNav === 'math'
     const showingResults = !showingShared && this.activeNav === 'results'
     const showingTracker = !showingShared && this.activeNav === 'tracker'
     const showingContentHome = this.area === 'content' && !showingShared && this.activeNav === 'home'
@@ -444,7 +450,7 @@ export default class QuestionaireHome extends WebComponent {
           ></questionaire-home-header>
           <main class="questionaire-home-main">
             <div class="questionaire-home-content">
-            ${this.area === 'learning' && !showingShared && !showingMyQuizzes ? html`
+            ${this.area === 'learning' && !showingShared && !showingMyQuizzes && !showingMath ? html`
               <questionaire-home-access-actions
                 .sharedCount=${this.sharedItemsToAddCount}
                 .addingShared=${this.addingShared}
@@ -481,6 +487,8 @@ export default class QuestionaireHome extends WebComponent {
                 .progress=${this.studyModuleProgress}
                 .creator=${this.area === 'content'}
               ></questionaire-study-modules>
+            ` : showingMath ? html`
+              <questionaire-math .store=${this.store} .workspaceUrl=${this.workspaceUrl}></questionaire-math>
             ` : showingMyQuizzes ? html`
               <questionaire-my-quizzes
                 .entries=${this.quizzesToTake}

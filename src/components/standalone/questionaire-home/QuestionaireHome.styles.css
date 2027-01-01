@@ -1014,6 +1014,8 @@ h1 {
 .questionaire-home-sidebar-item > icon-lucide-list-checks,
 .questionaire-home-sidebar-item > icon-lucide-pen-line,
 .questionaire-home-sidebar-item > icon-lucide-square-pen,
+.questionaire-home-sidebar-item > icon-lucide-calculator,
+.questionaire-home-mobile-menu icon-lucide-calculator,
 .questionaire-home-sidebar-item > icon-lucide-layers-3 {
   width: 16px;
   height: 16px;
@@ -1031,6 +1033,7 @@ h1 {
 .questionaire-home-sidebar-item--active > icon-lucide-list-checks,
 .questionaire-home-sidebar-item--active > icon-lucide-pen-line,
 .questionaire-home-sidebar-item--active > icon-lucide-square-pen,
+.questionaire-home-sidebar-item--active > icon-lucide-calculator,
 .questionaire-home-sidebar-item--active > icon-lucide-layers-3 {
   color: var(--solid-ui-color-primary, #5e4bd5);
 }

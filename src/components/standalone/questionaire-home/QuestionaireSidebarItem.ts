@@ -77,6 +77,7 @@ export default class QuestionaireSidebarItem extends WebComponent {
       <button
         class="questionaire-home-sidebar-item ${this.active ? 'questionaire-home-sidebar-item--active' : ''} ${this.subitem ? 'questionaire-home-sidebar-subitem' : ''}"
         type="button"
+        aria-current=${this.active && this.nav === 'math' ? 'page' : nothing}
         @click=${this.select}
       >
         ${this.icon} ${this.label}

@@ -7,6 +7,7 @@ import QuestionaireHome from './QuestionaireHome'
 import QuestionaireResultsPage from './QuestionaireResultsPage'
 import QuestionaireStudyModules, { type OpenStudyModuleStep, type SaveStudyModuleRequest } from './study-module/QuestionaireStudyModules'
 import StudyModuleReadingDialog from './study-module/StudyModuleReadingDialog'
+import type MathPractice from '../math/MathPractice'
 
 const styleText = readFileSync(resolve(process.cwd(), 'src/components/standalone/questionaire-home/QuestionaireHome.styles.css'), 'utf8')
 
@@ -493,6 +494,34 @@ describe('questionnaire home quiz list', () => {
     await element.updateComplete
 
     expect(element.shadowRoot!.querySelector('questionaire-study-modules')).not.toBeNull()
+  })
+
+  it('opens Math after Study Modules in the learning sidebar and mobile menu', async () => {
+    const element = new QuestionaireHome()
+    element.workspaceUrl = 'https://pod.example/a/Questionnaires/'
+    document.body.append(element)
+    await element.updateComplete
+    const root = element.shadowRoot!
+    const nav = root.querySelector('.questionaire-home-sidebar-nav')!
+    const group = nav.querySelector('[role=group][aria-label=Math]')!
+    await Promise.all(Array.from(nav.querySelectorAll<LitTestElement>('questionaire-sidebar-item'), item => item.updateComplete))
+    const button = group.querySelector('button')!
+    expect(group.previousElementSibling?.textContent).toContain('My Study Modules')
+    expect(button.querySelector('icon-lucide-calculator')).not.toBeNull()
+
+    button.click()
+    const math = await renderedHomeSection(element, 'questionaire-math')
+    expect(math.shadowRoot?.querySelector('h1')?.textContent).toBe('Math Practice')
+    expect((math as MathPractice).workspaceUrl).toBe(element.workspaceUrl)
+    expect(button.getAttribute('aria-current')).toBe('page')
+
+    nav.querySelector('button')!.click()
+    await element.updateComplete
+    expect(root.querySelector('questionaire-math')).toBeNull()
+    const mobileItems = root.querySelectorAll('solid-ui-menu.questionaire-home-mobile-menu > questionaire-sidebar-item')
+    const mobileMath = Array.from(mobileItems).find(item => (item as HTMLElement & { nav: string }).nav === 'math')!
+    mobileMath.dispatchEvent(new CustomEvent('solid-ui-select', { bubbles: true, composed: true }))
+    await renderedHomeSection(element, 'questionaire-math')
   })
 
   it('dispatches the selected writing practice type from the create buttons', async () => {
