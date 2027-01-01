@@ -46,6 +46,10 @@ origin. The browser client sends no provider API key; credentials remain
 server-side.
 Build the app with `npm run build:standalone`; the static output is
 `standalone-dist/`. `npm run build` remains the pane/library build.
+Keep `src/standalone/**/*.ts` listed in `package.json`'s `sideEffects`:
+standalone views register custom elements when imported. When validating a
+production build, open the built app while signed out and check that the
+welcome screen and account header (including **Log in**) are visible.
 
 ## Question images
 
