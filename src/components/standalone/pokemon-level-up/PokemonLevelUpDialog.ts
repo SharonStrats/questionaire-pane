@@ -10,6 +10,8 @@ import 'solid-ui/components/dialog'
 import 'solid-ui/components/dialog-content'
 import 'solid-ui/components/dialog-header'
 import 'solid-ui/components/button'
+import 'solid-ui/components/spinner'
+import '~icons/lucide/x'
 
 @customElement('questionaire-pokemon-level-up-dialog')
 export default class PokemonLevelUpDialog extends DialogComponent<PokemonProgress> {
@@ -112,7 +114,9 @@ export default class PokemonLevelUpDialog extends DialogComponent<PokemonProgres
         <solid-ui-dialog-header slot="header">
           <h1>You're level ${this.progress.pokemon.level}!</h1>
           <solid-ui-button variant="ghost" aria-label="Close Pokémon level-up dialog"
-            ?disabled=${this.saving} @click=${() => this.finish()}>×</solid-ui-button>
+            ?disabled=${this.saving} @click=${() => this.finish()}>
+            <icon-lucide-x slot="icon" aria-hidden="true"></icon-lucide-x>
+          </solid-ui-button>
         </solid-ui-dialog-header>
         <solid-ui-dialog-content>
           ${keyed(pending.level, html`<div class="celebration" aria-hidden="true">
@@ -139,8 +143,13 @@ export default class PokemonLevelUpDialog extends DialogComponent<PokemonProgres
           </div>
           ${this.error ? html`<p class="error" role="alert">${this.error}</p>` : ''}
           <p class="hint">Your choice is saved to your Pod and appears on Home.</p>
+          ${this.saving ? html`
+            <div class="saving-status" role="status">
+              <solid-ui-spinner label="Saving companion to your Pod"></solid-ui-spinner>
+              <span>Saving companion to your Pod…</span>
+            </div>
+          ` : ''}
           <div class="actions">
-            ${this.saving ? html`<span role="status">Saving companion…</span>` : ''}
             <solid-ui-button variant="ghost" ?disabled=${this.saving} @click=${() => void this.deferChoice()}>Choose later</solid-ui-button>
           </div>
         </solid-ui-dialog-content>

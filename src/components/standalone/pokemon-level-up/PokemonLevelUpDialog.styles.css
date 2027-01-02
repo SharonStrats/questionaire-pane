@@ -10,6 +10,24 @@ p { color: var(--solid-ui-color-gray-700, #344054); line-height: 1.5; }
 .pokemon-choice-content > span { display: block; overflow-wrap: anywhere; }
 .hint { color: var(--solid-ui-color-gray-500, #667085); }
 .actions { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
+.saving-status {
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  min-height: 144px;
+  padding: 32px 16px;
+  margin: 0 0 20px;
+  border: 1px solid var(--solid-ui-color-primary-hover, #e4dfff);
+  border-radius: 12px;
+  color: var(--solid-ui-color-gray-900, #101828);
+  background: var(--solid-ui-color-violet-50, #f6f3fb);
+  font-size: 1rem;
+  font-weight: 600;
+  text-align: center;
+}
+.saving-status solid-ui-spinner { --solid-ui-spinner-size: 32px; }
 .error { color: var(--solid-ui-color-red-700, #b42318); }
 .celebration { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .firework { position: absolute; top: 25%; left: calc(15% + var(--burst) * 23%); }
