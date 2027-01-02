@@ -110,7 +110,9 @@ export default class PokemonLevelUpDialog extends DialogComponent<PokemonProgres
     return html`
       <solid-ui-dialog>
         <solid-ui-dialog-header slot="header">
-          <h1>Level ${pending.level} unlocked!</h1>
+          <h1>You're level ${this.progress.pokemon.level}!</h1>
+          <solid-ui-button variant="ghost" aria-label="Close Pokémon level-up dialog"
+            ?disabled=${this.saving} @click=${() => this.finish()}>×</solid-ui-button>
         </solid-ui-dialog-header>
         <solid-ui-dialog-content>
           ${keyed(pending.level, html`<div class="celebration" aria-hidden="true">
@@ -122,7 +124,7 @@ export default class PokemonLevelUpDialog extends DialogComponent<PokemonProgres
               </div>`)}
             `)}
           </div>
-          <p role="status">You earned ${this.progress.totalPoints} points. Choose your new Pokémon companion!</p>
+          <p role="status">You earned ${this.progress.totalPoints} points. Choose your Pokémon companion for level ${pending.level}.</p>
           <div class="choices" aria-label="Eligible Pokémon" aria-busy=${this.saving}>
             ${pending.options.map(option => html`
               <solid-ui-button variant="secondary" ?disabled=${this.saving}

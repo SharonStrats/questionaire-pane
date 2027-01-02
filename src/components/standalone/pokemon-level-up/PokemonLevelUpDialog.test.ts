@@ -59,7 +59,8 @@ describe('Pokemon level-up dialog', () => {
     dialog.addEventListener('pokemon-progress-changed', changed)
     const choices = dialog.shadowRoot!.querySelectorAll('.choices solid-ui-button')
     expect(choices).toHaveLength(3)
-    expect(dialog.shadowRoot!.textContent).toContain('Level 2 unlocked!')
+    expect(dialog.shadowRoot!.textContent).toContain("You're level 2!")
+    expect(dialog.shadowRoot!.textContent).toContain('companion for level 2')
     expect(dialog.shadowRoot!.querySelectorAll('.pokemon-choice-content')).toHaveLength(3)
     expect(dialog.shadowRoot!.querySelector('.pokemon-choice-content')?.children[0].tagName).toBe('IMG')
     expect(dialog.shadowRoot!.querySelector('.pokemon-choice-content')?.children[1].textContent).toBe('Ivysaur')
@@ -80,6 +81,15 @@ describe('Pokemon level-up dialog', () => {
     expect(done).not.toHaveBeenCalled()
     expect(dialog.progress.pendingChoices).toHaveLength(1)
     expect(dialog.isConnected).toBe(true)
+  })
+
+  it('closes from the header without losing the pending choice', async () => {
+    const dialog = await fixture()
+    const done = vi.fn()
+    dialog.onDone = done
+    dialog.shadowRoot!.querySelector('[aria-label="Close Pokémon level-up dialog"]')?.dispatchEvent(new MouseEvent('click'))
+    await vi.waitFor(() => expect(done).toHaveBeenCalledWith(dialog.progress))
+    expect(dialog.isConnected).toBe(false)
   })
 
   it('persists a deferred choice and the helper prevents overlapping dialogs', async () => {
@@ -125,7 +135,7 @@ describe('Pokemon level-up dialog', () => {
     const next = { ...progress(), totalPoints: 10, pendingChoices: [{ level: 3, options: pokemonChoicesForLevel(3) }] }
     vi.mocked(choosePokemonCompanion).mockResolvedValue(next)
     dialog.shadowRoot!.querySelector('.choices solid-ui-button')!.dispatchEvent(new MouseEvent('click'))
-    await vi.waitFor(() => expect(dialog.shadowRoot!.textContent).toContain('Level 3 unlocked!'))
+    await vi.waitFor(() => expect(dialog.shadowRoot!.textContent).toContain('companion for level 3'))
     expect(dialog.shadowRoot!.querySelectorAll('.choices solid-ui-button')).toHaveLength(3)
     expect(dialog.isConnected).toBe(true)
   })
@@ -143,7 +153,7 @@ describe('Pokemon level-up dialog', () => {
       .mockResolvedValueOnce(deferredLevelTwo)
       .mockResolvedValueOnce(deferredAll)
     dialog.shadowRoot!.querySelector('.actions solid-ui-button')!.dispatchEvent(new MouseEvent('click'))
-    await vi.waitFor(() => expect(dialog.shadowRoot!.textContent).toContain('Level 3 unlocked!'))
+    await vi.waitFor(() => expect(dialog.shadowRoot!.textContent).toContain('companion for level 3'))
     dialog.shadowRoot!.querySelector('.actions solid-ui-button')!.dispatchEvent(new MouseEvent('click'))
     expect(await first).toEqual(deferredAll)
   })
