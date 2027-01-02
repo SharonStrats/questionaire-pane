@@ -50,6 +50,19 @@ export function fractionAnswerIsCorrect (example: FractionExample, numerator: nu
   return denominator !== 0 && numerator * example.answer.denominator === example.answer.numerator * denominator
 }
 
+function greatestCommonDivisor (left: number, right: number): number {
+  let a = Math.abs(left)
+  let b = Math.abs(right)
+  while (b !== 0) {
+    ;[a, b] = [b, a % b]
+  }
+  return a
+}
+
+export function fractionIsReduced (numerator: number, denominator: number): boolean {
+  return denominator !== 0 && greatestCommonDivisor(numerator, denominator) === 1
+}
+
 export function fractionRequiresMixedNumber (example: FractionExample): boolean {
   return example.answer.numerator > example.answer.denominator
 }
@@ -65,6 +78,7 @@ export function mixedFractionAnswerIsCorrect (
     Number.isInteger(numerator) && numerator >= 0 &&
     Number.isInteger(denominator) && denominator > 0 &&
     numerator < denominator &&
+    fractionIsReduced(numerator, denominator) &&
     (whole * denominator + numerator) * example.answer.denominator ===
       example.answer.numerator * denominator
 }

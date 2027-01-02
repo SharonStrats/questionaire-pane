@@ -1,0 +1,119 @@
+:host {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+  color: var(--solid-ui-color-gray-900, #20264a);
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  h1,
+  h2,
+  p {
+    margin: 0;
+  }
+
+  h1 {
+    font-size: 1.75rem;
+    font-weight: 600;
+  }
+
+  h2 {
+    font-size: 1.125rem;
+    font-weight: 600;
+    text-transform: capitalize;
+  }
+
+  section {
+    display: grid;
+    gap: 16px;
+    padding: 28px;
+    border: 1px solid var(--solid-ui-color-gray-200, #e1e4ed);
+    border-radius: 20px;
+    background: var(--solid-ui-color-white, #fff);
+    box-shadow: 0 2px 6px rgb(32 38 74 / 8%);
+  }
+
+  progress {
+    width: 100%;
+    height: 8px;
+    accent-color: var(--solid-ui-color-primary, #5845cf);
+  }
+
+  .prompt {
+    padding: 28px 20px;
+    border-radius: 14px;
+    color: var(--solid-ui-color-gray-900, #20264a);
+    background: var(--solid-ui-color-violet-50, #f6f3fb);
+    font-size: 1.75rem;
+    font-weight: 600;
+    text-align: center;
+  }
+
+  form {
+    display: grid;
+    gap: 12px;
+    width: min(100%, 420px);
+    margin-inline: auto;
+  }
+
+  .answer-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .answer-row > span {
+    font-size: 1.125rem;
+    font-weight: 600;
+  }
+
+  .answer-row input {
+    width: 90px;
+    flex: 0 0 90px;
+  }
+
+  label {
+    font-weight: 600;
+  }
+
+  input {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 46px;
+    padding: 8px 12px;
+    border: 1px solid var(--solid-ui-color-gray-500, #77758b);
+    border-radius: 8px;
+    color: inherit;
+    font: inherit;
+  }
+
+  input:focus-visible,
+  #complete:focus {
+    outline: 2px solid var(--solid-ui-color-primary, #5845cf);
+    outline-offset: 3px;
+  }
+
+  .correction {
+    padding: 14px;
+    border-radius: 10px;
+    color: var(--solid-ui-color-gray-700, #4e495f);
+    background: var(--solid-ui-color-violet-50, #f0edff);
+    line-height: 1.5;
+  }
+
+  .completion {
+    border-color: var(--solid-ui-color-lavender-200, #e9e5ff);
+    background: linear-gradient(135deg, var(--solid-ui-color-violet-50, #f6f3fb), var(--solid-ui-color-white, #fff));
+  }
+
+  .completion h2 {
+    color: var(--solid-ui-color-primary, #5845cf);
+    font-size: 1.5rem;
+  }
+}

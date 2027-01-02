@@ -77,6 +77,28 @@
     overflow-wrap: anywhere;
   }
 
+  .save-status {
+    display: grid;
+    align-items: center;
+    justify-items: center;
+    gap: 12px;
+    box-sizing: border-box;
+    min-height: 144px;
+    padding: 32px 16px;
+    margin: 0 0 32px;
+    border: 1px solid var(--solid-ui-color-primary-hover, #e4dfff);
+    border-radius: 12px;
+    color: var(--solid-ui-color-gray-900, #101828);
+    background: var(--solid-ui-color-violet-50, #f6f3fb);
+    font-size: 1rem;
+    font-weight: 600;
+    text-align: center;
+  }
+
+  .save-status solid-ui-spinner {
+    --solid-ui-spinner-size: 32px;
+  }
+
   p[role='alert'] {
     color: var(--solid-ui-color-red-700, #b42318);
   }

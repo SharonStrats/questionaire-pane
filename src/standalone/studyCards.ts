@@ -140,10 +140,10 @@ export async function renderStudyDeck (
     const { selected, revealed, hintVisible } = state
     const header = document.createElement('header')
     header.className = 'study-card-player-header'
-    header.innerHTML = `<div><span class="study-card-kicker">STUDY SESSION</span><h1>${escapeHtml(title)}</h1></div><div class="study-card-xp"><span>XP</span><strong>${score * 2}</strong><small>+2 each</small></div>`
+    header.innerHTML = `<div><span class="study-card-kicker">STUDY SESSION</span><h1>${escapeHtml(title)}</h1></div><div class="study-card-xp"><span>XP</span><strong>${score}</strong><small>+1 each</small></div>`
     if (completed) {
       const summary = document.createElement('p')
-      summary.textContent = `Session complete — ${sessionCards.length} cards reviewed, ${score} correct without revealing, ${score * 2} XP earned.`
+      summary.textContent = `Session complete — ${sessionCards.length} cards reviewed, ${score} correct without revealing, ${score} XP earned.`
       const another = document.createElement('button')
       another.type = 'button'
       another.textContent = 'Study another set'
@@ -246,7 +246,7 @@ export async function renderStudyDeck (
         state.saved = true
       }
       if (state.outcome === 'correct' && !state.awarded) {
-        await updatePokemonProgress(store, 2, sym(`${uri}#study-${sessionId}-${sessionCards.indexOf(card)}`), deck, me)
+        await updatePokemonProgress(store, 1, sym(`${uri}#study-${sessionId}-${sessionCards.indexOf(card)}`), deck, me)
         state.awarded = true
         score += 1
       }

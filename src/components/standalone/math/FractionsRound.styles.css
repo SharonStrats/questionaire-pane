@@ -31,6 +31,28 @@
     background: var(--solid-ui-color-white, #ffffff);
   }
 
+  .completion {
+    gap: 8px;
+    padding: 28px;
+    border-color: var(--solid-ui-color-lavender-200, #e9e5ff);
+    background: linear-gradient(135deg, var(--solid-ui-color-violet-50, #f6f3fb), var(--solid-ui-color-white, #fff));
+  }
+
+  .completion h2 {
+    color: var(--solid-ui-color-primary, #6656d1);
+    font-size: 1.5rem;
+  }
+
+  .completion h2:focus {
+    outline: 2px solid var(--solid-ui-color-primary, #6656d1);
+    outline-offset: 4px;
+    border-radius: 4px;
+  }
+
+  .completion p {
+    color: var(--solid-ui-color-gray-700, #4e495f);
+  }
+
   .card-header {
     display: grid;
     gap: 12px;
@@ -109,6 +131,18 @@
     overflow: hidden;
     clip: rect(0 0 0 0);
     white-space: nowrap;
+  }
+
+  .original-fraction {
+    color: var(--solid-ui-color-navy-900, #1d2748);
+    font-size: 1.125rem;
+    font-weight: 600;
+  }
+
+  .answer-step-label {
+    color: var(--solid-ui-color-gray-600, #596783);
+    font-size: 1rem;
+    font-weight: 600;
   }
 
   .answer {

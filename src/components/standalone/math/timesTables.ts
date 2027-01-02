@@ -29,13 +29,13 @@ export function selectRound (tables: readonly number[], random = Math.random, co
   return pool.slice(0, selected)
 }
 
-const developingFluency = { id: 'developing', label: 'Developing fluency – some hesitation', lowerMs: 3000 } as const
+const developingFluency = { id: 'developing', label: 'Developing fluency – some hesitation', lowerMs: 7000 } as const
 const excellentFluency = { id: 'excellent', label: 'Excellent – automatic recall', lowerMs: 0 } as const
 const fluencyBands = [
-  { id: 'not-automatic', label: 'Not yet automatic', lowerMs: 8000, exclusive: true },
-  { id: 'working-it-out', label: 'Probably still working it out', lowerMs: 5000 },
+  { id: 'not-automatic', label: 'Not yet automatic', lowerMs: 12000, exclusive: true },
+  { id: 'working-it-out', label: 'Probably still working it out', lowerMs: 9000 },
   developingFluency,
-  { id: 'good', label: 'Good – confident recall', lowerMs: 2000 },
+  { id: 'good', label: 'Good – confident recall', lowerMs: 6000 },
   excellentFluency
 ] as const
 

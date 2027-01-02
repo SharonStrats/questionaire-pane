@@ -1,6 +1,10 @@
 :host { display: grid; gap: 20px; color: var(--solid-ui-color-gray-900, #252238); }
 header { display: flex; justify-content: space-between; gap: 12px; align-items: start; }
 h1, h2, p { margin: 0; } section { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--solid-ui-color-gray-200, #e5e3eb); border-radius: 12px; }
+.completion { gap: 8px; padding: 28px; border-color: var(--solid-ui-color-lavender-200, #e9e5ff); background: linear-gradient(135deg, var(--solid-ui-color-violet-50, #f6f3fb), var(--solid-ui-color-white, #fff)); }
+.completion h2 { color: var(--solid-ui-color-primary, #6656d1); font-size: 1.5rem; }
+.completion h2:focus { outline: 2px solid var(--solid-ui-color-primary, #6656d1); outline-offset: 4px; border-radius: 4px; }
+.completion p { color: var(--solid-ui-color-gray-700, #4e495f); }
 .problem { display: flex; align-items: end; gap: 8px; width: fit-content; }
 .long-division { display: grid; grid-template-columns: auto auto; grid-template-rows: 1.5rem auto; font-size: 2rem; font-weight: 600; line-height: 1; }
 .quotient { grid-column: 2; min-width: 4rem; }

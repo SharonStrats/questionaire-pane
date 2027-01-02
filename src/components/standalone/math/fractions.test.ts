@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   fractionAnswerIsCorrect, fractionExamples, fractionRequiresMixedNumber,
-  mixedFractionAnswerIsCorrect, recordFractionAttempt, selectFractionRound
+  fractionIsReduced, mixedFractionAnswerIsCorrect, recordFractionAttempt, selectFractionRound
 } from './fractions'
 
 describe('fraction examples', () => {
@@ -36,6 +36,18 @@ describe('fraction examples', () => {
     expect(fractionRequiresMixedNumber(example!)).toBe(true)
     expect(mixedFractionAnswerIsCorrect(example!, 1, 5, 18)).toBe(true)
     expect(mixedFractionAnswerIsCorrect(example!, 1, 23, 18)).toBe(false)
+    expect(mixedFractionAnswerIsCorrect(example!, 1, 10, 36)).toBe(false)
+  })
+
+  it('identifies fractions that still need reducing', () => {
+    expect(fractionIsReduced(23, 18)).toBe(true)
+    expect(fractionIsReduced(46, 36)).toBe(false)
+  })
+
+  it('accepts a negative reduced answer', () => {
+    const example = fractionExamples.find(item => item.answer.numerator === -1 && item.answer.denominator === 4)
+    expect(example).toBeDefined()
+    expect(fractionAnswerIsCorrect(example!, -1, 4)).toBe(true)
   })
 
   it('stores the mathematically correct answer for every fraction example', () => {

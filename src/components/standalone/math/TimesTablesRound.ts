@@ -71,7 +71,14 @@ export default class TimesTablesRound extends LitElement {
     }
     this.phase = 'complete'
     this.dispatchEvent(new CustomEvent('times-tables-complete', {
-      detail: { activityType: 'multiplication', score: this.initialAttempts.filter(attempt => attempt.correct).length, outOf: this.questions.length }
+      detail: {
+        activityType: 'multiplication',
+        score: this.initialAttempts.filter(attempt => attempt.correct).length,
+        outOf: this.questions.length,
+        perfect: this.retryAttempts.length === 0 &&
+          this.initialAttempts.every(attempt => attempt.correct),
+        elapsedMs: [...this.initialAttempts, ...this.retryAttempts].reduce((total, attempt) => total + attempt.elapsedMs, 0)
+      }
     }))
   }
 
@@ -103,7 +110,7 @@ export default class TimesTablesRound extends LitElement {
         </solid-ui-button>
       </header>
       ${this.phase === 'complete' ? html`
-        <section aria-labelledby="complete">
+        <section class="completion" aria-labelledby="complete">
           <h2 id="complete" tabindex="-1">Practice complete</h2>
           <p>${this.initialAttempts.filter(attempt => attempt.correct).length} of ${this.questions.length} correct in the first round.</p>
           ${this.retryAttempts.length ? html`

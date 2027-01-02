@@ -7,6 +7,7 @@ import type FractionsSettings from './FractionsSettings'
 import type FractionsRound from './FractionsRound'
 import type DivisionSettings from './DivisionSettings'
 import type DivisionRound from './DivisionRound'
+import type AlgebraSettings from './AlgebraSettings'
 
 if (!HTMLElement.prototype.attachInternals) {
   Object.defineProperty(HTMLElement.prototype, 'attachInternals', {
@@ -95,6 +96,20 @@ it('shows the Math Practice hero, opens Fractions settings, and starts a fractio
   expect(round.shadowRoot?.querySelector('#denominator')).not.toBeNull()
 })
 
+it('opens Algebra Mechanics settings with all four skills selected', async () => {
+  const math = new MathPractice()
+  document.body.append(math)
+  await math.updateComplete
+  const root = math.shadowRoot!
+  click(root, 'Open Algebra mechanics')
+  await math.updateComplete
+  const settings = root.querySelector<AlgebraSettings>('questionaire-algebra-settings')!
+  await settings.updateComplete
+
+  expect(settings.shadowRoot?.querySelector('h1')?.textContent).toBe('Algebra mechanics')
+  expect(settings.shadowRoot?.querySelector('solid-ui-combobox[aria-label="Algebra skill"]')).not.toBeNull()
+})
+
 it('restores assigned table selections and question count', async () => {
   const math = new MathPractice()
   math.initialModule = 'multiplication'
@@ -178,7 +193,7 @@ it('holds the correction, excludes feedback time, and tries slow or wrong facts 
 
   await submit(4, 2999.9)
   expect(progress()).toBe('Question 3 of 3')
-  await submit(6, 3000)
+  await submit(6, 7000)
   expect(progress()).toBe('Retry 1 of 2')
   expect(prompt()).toBe('2 × 1')
   expect(input().value).toBe('')
@@ -189,7 +204,7 @@ it('holds the correction, excludes feedback time, and tries slow or wrong facts 
 
   expect(progress()).toBe('Retry 2 of 2')
   expect(prompt()).toBe('2 × 3')
-  await submit(6, 3000)
+  await submit(6, 7000)
   expect(root.querySelector('#complete')?.textContent).toBe('Practice complete')
   expect(root.textContent).toContain('2 of 3 correct in the first round.')
   expect(root.textContent).toContain('1 of 2 correct in the retry.')

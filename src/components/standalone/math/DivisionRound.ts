@@ -43,7 +43,14 @@ export default class DivisionRound extends LitElement {
     }
     this.phase = 'complete'
     this.dispatchEvent(new CustomEvent('division-complete', {
-      detail: { activityType: 'long-division', score: this.initialAttempts.filter(attempt => attempt.correct).length, outOf: this.questions.length }
+      detail: {
+        activityType: 'long-division',
+        score: this.initialAttempts.filter(attempt => attempt.correct).length,
+        outOf: this.questions.length,
+        perfect: this.retryAttempts.length === 0 &&
+          this.initialAttempts.every(attempt => attempt.correct),
+        elapsedMs: [...this.initialAttempts, ...this.retryAttempts].reduce((total, attempt) => total + attempt.elapsedMs, 0)
+      }
     }))
   }
 
@@ -59,7 +66,7 @@ export default class DivisionRound extends LitElement {
     const problem = this.currentQuestions[this.index]
     return html`<header><div><h1>Long division</h1><p>${this.replay ? 'Saved practice' : 'Practice online'}</p></div>
       <solid-ui-button variant="secondary" @click=${() => this.dispatchEvent(new Event('division-back'))}>Back to settings</solid-ui-button></header>
-      ${this.phase === 'complete' ? html`<section><h2 id="complete" tabindex="-1">Practice complete</h2><p>${this.initialAttempts.filter(attempt => attempt.correct).length} of ${this.questions.length} correct in the first round.</p></section>`
+      ${this.phase === 'complete' ? html`<section class="completion"><h2 id="complete" tabindex="-1">Practice complete</h2><p>${this.initialAttempts.filter(attempt => attempt.correct).length} of ${this.questions.length} correct in the first round.</p></section>`
         : problem ? keyed(problem.id, html`<section><h2 id="progress">${this.phase === 'retry' ? 'Retry' : 'Question'} ${this.index + 1} of ${this.currentQuestions.length}</h2>
           <progress aria-labelledby="progress" max=${this.currentQuestions.length} value=${this.index + 1}></progress>
           <div class="problem" aria-label="${problem.dividend} divided by ${problem.divisor}">

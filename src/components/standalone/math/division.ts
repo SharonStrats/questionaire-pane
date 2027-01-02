@@ -70,7 +70,7 @@ export function recordDivisionAttempt (
   elapsedMs: number
 ): DivisionAttempt {
   const correct = quotient === problem.quotient && remainder === problem.remainder
-  return { problem, quotient, remainder, correct, elapsedMs, needsFurtherPractice: !correct || elapsedMs >= 5000 }
+  return { problem, quotient, remainder, correct, elapsedMs, needsFurtherPractice: !correct }
 }
 
 export function selectRetryDivisionProblems (attempts: readonly DivisionAttempt[]): DivisionProblem[] {

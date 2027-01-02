@@ -11,7 +11,7 @@ describe('long division practice', () => {
     }
   })
 
-  it('selects a distinct round and retries wrong or slow problems once', () => {
+  it('selects a distinct round and retries only incorrect problems once', () => {
     const round = selectDivisionRound('two-by-one', () => 0)
     expect(round).toHaveLength(10)
     expect(new Set(round.map(problem => problem.id)).size).toBe(10)
@@ -20,6 +20,6 @@ describe('long division practice', () => {
       recordDivisionAttempt(round[1], round[1].quotient, round[1].remainder, 5000),
       recordDivisionAttempt(round[2], round[2].quotient, round[2].remainder, 1000)
     ]
-    expect(selectRetryDivisionProblems(attempts)).toEqual([round[0], round[1]])
+    expect(selectRetryDivisionProblems(attempts)).toEqual([round[0]])
   })
 })

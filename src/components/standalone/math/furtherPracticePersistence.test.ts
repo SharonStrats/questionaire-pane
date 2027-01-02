@@ -40,6 +40,22 @@ it('allows a future activity to use the same summary writer', () => {
   expect(turtle).toContain('quiz:outOf "5"')
 })
 
+it('stores per-skill Algebra progress in the existing summary document', () => {
+  const turtle = buildPracticeSummaryTurtle(
+    {
+      activityType: 'algebra',
+      score: 8,
+      outOf: 10,
+      skillScores: { 'expand-binomial': 5, factorise: 3 }
+    },
+    'https://pod.example/a/custom/Questionnaires/math/practice-summaries/algebra.ttl',
+    new Date('2027-01-03T00:00:00.000Z')
+  )
+  expect(turtle).toContain('dct:description')
+  expect(turtle).toContain('expand-binomial')
+  expect(turtle).toContain('factorise')
+})
+
 function pod () {
   const containers = new Set([workspace])
   let data: string | undefined
@@ -116,7 +132,7 @@ it('re-reads a conditional write conflict instead of dropping another session’
   const { session } = pod()
   await Promise.all([
     saveFurtherPracticeAttempt(session(), workspace, recordAttempt(fourByFive, 0, 1000)),
-    saveFurtherPracticeAttempt(session(), workspace, recordAttempt(fiveByFour, 20, 3000))
+    saveFurtherPracticeAttempt(session(), workspace, recordAttempt(fiveByFour, 20, 7000))
   ])
   expect(new Set(await loadFurtherPractice(session(), workspace))).toEqual(new Set([fourByFive, fiveByFour]))
 })
@@ -193,7 +209,7 @@ it('replays saved facts in a fresh session and saves the retry outcome after sho
   const replay = root.querySelector<TimesTablesRound>('questionaire-times-tables-round')!
   await replay.updateComplete
   const replayRoot = replay.shadowRoot!
-  now += 3000
+  now += 7000
   await submitAnswer(replay, '20')
   expect(replayRoot.querySelector('#progress')?.textContent).toBe('Retry 1 of 1')
   now += 2999.9

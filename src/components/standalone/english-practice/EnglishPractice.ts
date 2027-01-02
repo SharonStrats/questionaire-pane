@@ -32,6 +32,9 @@ import {
 import StudyPlannerAddDialog from '../study-planner/StudyPlannerAddDialog'
 import './EnglishPracticeHistory'
 import { essayWeightedScore, writingPracticeRubric } from './writingPracticeRubrics'
+import { pointsForPercentage } from '../../../service/learningPoints'
+import { updatePokemonProgress } from '../../../service/pokemonProgress'
+import { showPokemonLevelUp } from '../pokemon-level-up/PokemonLevelUpDialog'
 import type { EnglishSourceFocus, PracticePrompt } from './writingPracticeTypes'
 import '../sentence-workshop/SentenceWorkshop'
 import type { SentenceWorkshopCompletedDetail } from '../sentence-workshop/SentenceWorkshop'
@@ -715,9 +718,32 @@ export default class EnglishPractice extends WebComponent {
         bubbles: true, composed: true, detail: { resource: this.practiceResource?.uri }
       }))
       this.pendingAttempt = undefined
+      await this.awardLearningPoints(saved)
     } catch (error) {
       this.error = `Feedback is available, but this English attempt was not saved to your Pod: ${error instanceof Error ? error.message : String(error)}`
       throw error
+    }
+  }
+
+  private async awardLearningPoints (attempt: EnglishPracticeAttempt): Promise<void> {
+    if (!this.store || !this.user) return
+    const percentage = this.feedbackScore(attempt.feedback)
+    if (percentage === undefined) return
+    try {
+      const progress = await updatePokemonProgress(
+        this.store,
+        pointsForPercentage(percentage),
+        sym(`https://sharonstrats.github.io/solidnext-vocab/vocab/quiz#english-${attempt.id}`),
+        sym('https://sharonstrats.github.io/solidnext-vocab/vocab/quiz#EnglishPractice'),
+        this.user,
+        10
+      )
+      this.dispatchEvent(new CustomEvent('pokemon-progress-changed', {
+        detail: progress, bubbles: true, composed: true
+      }))
+      await showPokemonLevelUp(this.store, this.user, progress)
+    } catch (error) {
+      this.error = `English practice was saved, but points could not be updated: ${error instanceof Error ? error.message : String(error)}`
     }
   }
 

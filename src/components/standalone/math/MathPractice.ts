@@ -2,14 +2,16 @@ import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { customElement, property, state } from 'lit/decorators.js'
 import { sym, type LiveStore, type NamedNode } from 'rdflib'
 import styles from './MathPractice.styles.css'
-import { loadDivisionPractice, loadFurtherPractice, saveDivisionPracticeAttempt, saveFurtherPracticeAttempt, savePracticeSummary, type PracticeSummary } from './furtherPracticePersistence'
+import { loadAlgebraProgress, loadDivisionPractice, loadFurtherPractice, saveDivisionPracticeAttempt, saveFurtherPracticeAttempt, savePracticeSummary, type PracticeSummary } from './furtherPracticePersistence'
 import { selectRound, type MultiplicationFact, type TimesTablesAttempt } from './timesTables'
 import { selectFractionRound, type FractionCategory, type FractionExample, type FractionOperation } from './fractions'
 import { selectDivisionRound, type DivisionAttempt, type DivisionDifficulty, type DivisionProblem } from './division'
+import { algebraLevelsForProgress, selectAlgebraRound, type AlgebraQuestion, type AlgebraSkill } from './algebra'
 import { updatePokemonProgress } from '../../../service/pokemonProgress'
 import { showPokemonLevelUp } from '../pokemon-level-up/PokemonLevelUpDialog'
 
 import 'solid-ui/components/button'
+import 'solid-ui/components/spinner'
 import '~icons/lucide/calculator'
 import './TimesTablesSettings'
 import './TimesTablesRound'
@@ -17,8 +19,11 @@ import './FractionsSettings'
 import './FractionsRound'
 import './DivisionSettings'
 import './DivisionRound'
+import './AlgebraSettings'
+import './AlgebraRound'
 import './MathPrintControls'
 import './MathPlannerButton'
+import './MathCelebration'
 import type { MathWorksheetData } from './MathWorksheet'
 
 @customElement('questionaire-math')
@@ -44,10 +49,10 @@ export default class MathPractice extends LitElement {
   accessor initialTables: readonly number[] = []
 
   @property({ type: String })
-  accessor initialModule: 'multiplication' | 'fractions' | 'division' | '' = ''
+  accessor initialModule: 'multiplication' | 'fractions' | 'division' | 'algebra' | '' = ''
 
   @state()
-  private accessor screen: 'math' | 'settings' | 'round' | 'fractions-settings' | 'fractions-round' | 'division-settings' | 'division-round' = 'math'
+  private accessor screen: 'math' | 'settings' | 'round' | 'fractions-settings' | 'fractions-round' | 'division-settings' | 'division-round' | 'algebra-settings' | 'algebra-round' = 'math'
 
   @state()
   private accessor tables: readonly number[] = []
@@ -69,6 +74,17 @@ export default class MathPractice extends LitElement {
 
   @state()
   private accessor divisionQuestions: readonly DivisionProblem[] = []
+
+  @state()
+  private accessor algebraSkills: readonly AlgebraSkill[] = ['expand-binomial', 'factorise', 'index-laws', 'solve-equations']
+
+  @state()
+  private accessor algebraQuestions: readonly AlgebraQuestion[] = []
+
+  @state()
+  private accessor algebraProgress: Partial<Record<AlgebraSkill, number>> = {}
+
+  private algebraTaskStartedAt: number | undefined
 
   @state()
   private accessor savedDivision: readonly DivisionProblem[] = []
@@ -97,6 +113,11 @@ export default class MathPractice extends LitElement {
   @state()
   private accessor saveError = ''
 
+  @state()
+  private accessor showCelebration = false
+
+  private celebrationTimer: ReturnType<typeof setTimeout> | undefined
+
   private storageRevision = 0
   private readRevision = 0
 
@@ -107,6 +128,17 @@ export default class MathPractice extends LitElement {
     if (this.initialModule === 'division') {
       this.screen = 'division-settings'
       void this.reloadDivision()
+    }
+    if (this.initialModule === 'algebra') this.screen = 'algebra-settings'
+    if (this.store && this.workspaceUrl) void this.reloadAlgebraProgress()
+  }
+
+  private async reloadAlgebraProgress (): Promise<void> {
+    if (!this.store || !this.workspaceUrl) return
+    try {
+      this.algebraProgress = await loadAlgebraProgress(this.store, this.workspaceUrl)
+    } catch (error) {
+      this.saveError = error instanceof Error ? error.message : String(error)
     }
   }
 
@@ -150,9 +182,23 @@ export default class MathPractice extends LitElement {
     const { store, workspaceUrl, storageRevision } = this
     if (!store || !workspaceUrl) return
     this.pendingWrites += 1
+    if (event.detail.perfect === true) {
+      this.showCelebration = true
+      if (this.celebrationTimer) clearTimeout(this.celebrationTimer)
+      this.celebrationTimer = setTimeout(() => {
+        this.showCelebration = false
+        this.celebrationTimer = undefined
+      }, 8000)
+    }
     try {
       const completedAt = new Date()
       await savePracticeSummary(store, workspaceUrl, { ...event.detail, completedAt })
+      if (event.detail.activityType === 'algebra' && event.detail.skillScores) {
+        this.algebraProgress = Object.entries(event.detail.skillScores).reduce((progress, [skill, score]) => ({
+          ...progress,
+          [skill as AlgebraSkill]: (progress[skill as AlgebraSkill] ?? 0) + (score ?? 0)
+        }), { ...this.algebraProgress })
+      }
       if (this.user) {
         const activity = encodeURIComponent(event.detail.activityType)
         const attempt = sym(`https://sharonstrats.github.io/solidnext-vocab/vocab/quiz#math-${activity}-${completedAt.toISOString()}`)
@@ -219,6 +265,13 @@ export default class MathPractice extends LitElement {
         questions: selectFractionRound(this.fractionOperation, this.fractionCategory, Math.random, count)
       }
     }
+    if (kind === 'algebra') {
+      return {
+        kind,
+        title: 'Algebra Mechanics Worksheet',
+        questions: selectAlgebraRound(this.algebraSkills, Math.random, count, algebraLevelsForProgress(this.algebraProgress))
+      }
+    }
     return {
       kind,
       title: 'Long Division Worksheet',
@@ -253,6 +306,14 @@ export default class MathPractice extends LitElement {
     this.screen = 'division-round'
   }
 
+  private startAlgebra (): void {
+    const questions = selectAlgebraRound(this.algebraSkills, Math.random, this.initialQuestionCount, algebraLevelsForProgress(this.algebraProgress))
+    if (!questions.length) return
+    this.algebraQuestions = questions
+    this.algebraTaskStartedAt = this.activityResource ? performance.now() : undefined
+    this.screen = 'algebra-round'
+  }
+
   protected willUpdate (changed: PropertyValues): void {
     if (changed.has('store') || changed.has('workspaceUrl')) {
       const replacedWorkspace = changed.get('store') || changed.get('workspaceUrl')
@@ -262,6 +323,7 @@ export default class MathPractice extends LitElement {
       this.loadingSaved = false
       this.readError = ''
       this.saveError = ''
+      this.showCelebration = false
       if (this.screen === 'round' && replacedWorkspace) this.backToSettings()
     }
     if (this.screen === 'settings' && (changed.has('screen') || changed.has('store') || changed.has('workspaceUrl'))) {
@@ -273,11 +335,22 @@ export default class MathPractice extends LitElement {
     if (changed.has('screen') && this.screen === 'math') this.renderRoot.querySelector<HTMLElement>('h1')?.focus()
   }
 
+  disconnectedCallback (): void {
+    super.disconnectedCallback()
+    if (this.celebrationTimer) clearTimeout(this.celebrationTimer)
+  }
+
   render () {
     const saveStatus = html`
       ${this.saveError ? html`<p role="alert">${this.saveError}</p>` : nothing}
-      ${this.pendingWrites ? html`<p role="status">Saving further practice to your Pod…</p>` : nothing}
+      ${this.pendingWrites ? html`
+        <p class="save-status" role="status">
+          <solid-ui-spinner label="Saving your progress to your Pod"></solid-ui-spinner>
+          Saving your progress to your Pod…
+        </p>
+      ` : nothing}
     `
+    const celebration = this.showCelebration ? html`<questionaire-math-celebration></questionaire-math-celebration>` : nothing
     if (this.screen === 'settings') {
       return html`
         <questionaire-times-tables-settings
@@ -298,6 +371,7 @@ export default class MathPractice extends LitElement {
           <questionaire-math-print-controls slot="print" .buildWorksheet=${(count: number) => this.worksheet('multiplication', count)}></questionaire-math-print-controls>
         </questionaire-times-tables-settings>
         ${saveStatus}
+        ${celebration}
       `
     }
     if (this.screen === 'round') {
@@ -311,6 +385,7 @@ export default class MathPractice extends LitElement {
           @times-tables-complete=${this.saveSummary}
         ></questionaire-times-tables-round>
         ${saveStatus}
+        ${celebration}
         ${!this.store || !this.workspaceUrl ? html`<p role="status">This round cannot save further practice unless your Questionnaire workspace is ready.</p>` : nothing}
       `
     }
@@ -333,7 +408,7 @@ export default class MathPractice extends LitElement {
       return html`<questionaire-fractions-round .questions=${this.fractionQuestions}
         @fractions-back=${() => { this.screen = 'fractions-settings' }}
         @fractions-complete=${this.saveSummary}
-      </questionaire-fractions-round>`
+      </questionaire-fractions-round>${saveStatus}${celebration}`
     }
     if (this.screen === 'division-settings') {
       return html`<questionaire-division-settings .difficulty=${this.divisionDifficulty}
@@ -352,7 +427,29 @@ export default class MathPractice extends LitElement {
       return html`<questionaire-division-round .questions=${this.divisionQuestions} .replay=${this.replay}
         @division-back=${() => { this.screen = 'division-settings' }}
         @division-attempt=${this.saveDivisionAttempt} @division-complete=${this.saveSummary}>
-      </questionaire-division-round>${saveStatus}`
+      </questionaire-division-round>${saveStatus}${celebration}`
+    }
+    if (this.screen === 'algebra-settings') {
+      return html`
+        <questionaire-algebra-settings
+          .skills=${this.algebraSkills}
+          .progress=${this.algebraProgress}
+          @algebra-selection=${(event: CustomEvent<AlgebraSkill[]>) => { this.algebraSkills = event.detail }}
+          @algebra-start=${this.startAlgebra}
+          @algebra-back=${() => { this.screen = 'math' }}>
+          <questionaire-math-print-controls slot="print"
+            .buildWorksheet=${(count: number) => this.worksheet('algebra', count)}></questionaire-math-print-controls>
+        </questionaire-algebra-settings>
+      `
+    }
+    if (this.screen === 'algebra-round') {
+      return html`
+        <questionaire-algebra-round .questions=${this.algebraQuestions}
+          .taskStartedAt=${this.algebraTaskStartedAt}
+          @algebra-back=${() => { this.screen = 'algebra-settings' }}
+          @algebra-complete=${this.saveSummary}>
+        </questionaire-algebra-round>${saveStatus}${celebration}
+      `
     }
     return html`
       <header>
@@ -368,6 +465,17 @@ export default class MathPractice extends LitElement {
           <p>Practise multiplication for tables 1–12.</p>
           <solid-ui-button variant="primary" aria-label="Open Times tables" @click=${() => { this.screen = 'settings' }}>
             Open Times tables
+          </solid-ui-button>
+        </article>
+        <article>
+          <icon-lucide-calculator aria-hidden="true"></icon-lucide-calculator>
+          <h3>Algebra mechanics</h3>
+          <p>Expand, factorise, apply index laws and solve equations.</p>
+          <solid-ui-button variant="primary" aria-label="Open Algebra mechanics" @click=${() => {
+            this.algebraSkills = ['expand-binomial', 'factorise', 'index-laws', 'solve-equations']
+            this.screen = 'algebra-settings'
+          }}>
+            Open Algebra mechanics
           </solid-ui-button>
         </article>
         <article>

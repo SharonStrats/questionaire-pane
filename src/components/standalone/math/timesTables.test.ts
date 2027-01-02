@@ -28,22 +28,22 @@ describe('times tables facts', () => {
 
 describe('recall timing', () => {
   it.each([
-    [1999.9, 'excellent'], [2000, 'good'], [2999.9, 'good'], [3000, 'developing'],
-    [4999.9, 'developing'], [5000, 'working-it-out'], [8000, 'working-it-out'], [8000.1, 'not-automatic']
+    [5999.9, 'excellent'], [6000, 'good'], [6999.9, 'good'], [7000, 'developing'],
+    [8999.9, 'developing'], [9000, 'working-it-out'], [12000, 'working-it-out'], [12000.1, 'not-automatic']
   ])('classifies %s ms as %s without rounding', (elapsedMs, band) => {
     expect(classifyFluency(elapsedMs).id).toBe(band)
   })
 
-  it('retries wrong facts at any speed and correct facts starting at 3000 ms, once per ordered fact', () => {
+  it('retries wrong facts at any speed and correct facts starting at 7000 ms, once per ordered fact', () => {
     const fact = { table: 2, multiplier: 3, product: 6 }
     const reversed = { table: 3, multiplier: 2, product: 6 }
     const fastCorrect = recordAttempt(fact, 6, 2999.9)
-    const slowCorrect = recordAttempt(fact, 6, 3000)
-    const slowWrong = recordAttempt({ ...fact }, 9, 3000)
+    const slowCorrect = recordAttempt(fact, 6, 7000)
+    const slowWrong = recordAttempt({ ...fact }, 9, 7000)
     const fastWrong = recordAttempt(reversed, 9, 1200)
 
     expect(fastCorrect).toMatchObject({ correct: true, elapsedMs: 2999.9 })
-    expect(slowWrong).toMatchObject({ correct: false, elapsedMs: 3000 })
+    expect(slowWrong).toMatchObject({ correct: false, elapsedMs: 7000 })
     expect(fastCorrect.needsFurtherPractice).toBe(false)
     expect(slowCorrect.needsFurtherPractice).toBe(true)
     expect(fastWrong.needsFurtherPractice).toBe(true)

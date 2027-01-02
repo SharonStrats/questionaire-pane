@@ -2,11 +2,13 @@ import { graph, literal, Namespace, parse, sym, type LiveStore } from 'rdflib'
 import { buildTurtleDocument, createContainerIfMissing, ensureTrailingSlash } from '../../../service/types'
 import { factKey, timesTablesFacts, type MultiplicationFact, type TimesTablesAttempt } from './timesTables'
 import { divisionProblemKey, divisionProblems, type DivisionAttempt, type DivisionProblem } from './division'
+import { algebraSkills, type AlgebraSkill } from './algebra'
 
 const rdf = Namespace('http://www.w3.org/1999/02/22-rdf-syntax-ns#')
 const dct = Namespace('http://purl.org/dc/terms/')
 const quiz = Namespace('https://sharonstrats.github.io/solidnext-vocab/vocab/quiz#')
 const collection = sym('http://purl.org/dc/dcmitype/Collection')
+const ldp = Namespace('http://www.w3.org/ns/ldp#')
 const bank = new Map(timesTablesFacts.map(fact => [factKey(fact), fact]))
 const writes = new WeakMap<LiveStore, Map<string, Promise<void>>>()
 
@@ -71,6 +73,10 @@ export interface PracticeSummary<ActivityType extends string = string> {
   readonly activityType: ActivityType
   readonly score: number
   readonly outOf: number
+  readonly elapsedMs?: number
+  readonly perfect?: boolean
+  readonly skill?: AlgebraSkill
+  readonly skillScores?: Partial<Record<AlgebraSkill, number>>
   readonly completedAt?: Date
 }
 
@@ -85,10 +91,65 @@ export function buildPracticeSummaryTurtle (
     updated.add(record, rdf('type'), quiz('Result'), document)
     updated.add(record, dct('type'), literal(summary.activityType), document)
     updated.add(record, dct('created'), literal(completedAt.toISOString()), document)
+    if (summary.skill) updated.add(record, dct('subject'), literal(summary.skill), document)
+    if (summary.skillScores) updated.add(record, dct('description'), literal(JSON.stringify(summary.skillScores)), document)
     updated.add(record, quiz('score'), literal(String(summary.score)), document)
     updated.add(record, quiz('outOf'), literal(String(summary.outOf)), document)
+    if (summary.elapsedMs !== undefined) updated.add(record, quiz('elapsedMs'), literal(String(summary.elapsedMs)), document)
     updated.add(record, quiz('completed'), literal('true'), document)
   })
+}
+
+export async function loadAlgebraProgress (store: LiveStore, workspaceUrl: string): Promise<Record<AlgebraSkill, number>> {
+  const progress = Object.fromEntries(algebraSkills.map(skill => [skill, 0])) as Record<AlgebraSkill, number>
+  const location = summaryPaths(workspaceUrl)
+  const container = sym(location.summaries)
+  const containerResponse = await store.fetcher.webOperation('GET', location.summaries, {
+    headers: { Accept: 'text/turtle' }, cache: 'no-cache'
+  })
+  if (containerResponse.status === 404) return progress
+  if (!containerResponse.ok) throw podError('load', Object.assign(new Error(`HTTP ${containerResponse.status}`), { status: containerResponse.status }))
+  if (containerResponse.responseText === undefined) throw new Error('The Pod did not return Turtle text.')
+  const index = graph()
+  parse(containerResponse.responseText, index, location.summaries, 'text/turtle')
+  const documents = index.each(container, ldp('contains')).filter(term =>
+    term.termType === 'NamedNode' && term.value.endsWith('.ttl')
+  )
+  await Promise.all(documents.map(async term => {
+    const document = sym(term.value)
+    const response = await store.fetcher.webOperation('GET', document.uri, {
+      headers: { Accept: 'text/turtle' }, cache: 'no-cache'
+    })
+    if (!response.ok) {
+      if (response.status === 404) return
+      throw podError('load', Object.assign(new Error(`HTTP ${response.status}`), { status: response.status }))
+    }
+    if (response.responseText === undefined) throw new Error('The Pod did not return Turtle text.')
+    const summary = graph()
+    parse(response.responseText, summary, document.uri, 'text/turtle')
+    const record = sym(`${document.uri}#summary`)
+    const activity = summary.any(record, dct('type'), undefined, document)?.value
+    const skill = summary.any(record, dct('subject'), undefined, document)?.value as AlgebraSkill | undefined
+    const score = Number(summary.any(record, quiz('score'), undefined, document)?.value)
+    if (activity === 'algebra') {
+      const description = summary.any(record, dct('description'), undefined, document)?.value
+      let skillScores: Partial<Record<AlgebraSkill, number>> | undefined
+      try {
+        skillScores = description ? JSON.parse(description) as Partial<Record<AlgebraSkill, number>> : undefined
+      } catch {
+        skillScores = undefined
+      }
+      if (skillScores) {
+        algebraSkills.forEach(candidate => {
+          const candidateScore = skillScores?.[candidate]
+          if (typeof candidateScore === 'number' && candidateScore > 0) progress[candidate] += candidateScore
+        })
+      } else if (skill && algebraSkills.includes(skill) && Number.isFinite(score) && score > 0) {
+        progress[skill] += score
+      }
+    }
+  }))
+  return progress
 }
 
 export async function savePracticeSummary (
@@ -97,7 +158,8 @@ export async function savePracticeSummary (
   summary: PracticeSummary
 ): Promise<void> {
   if (!summary.activityType.trim() || !Number.isInteger(summary.score) || !Number.isInteger(summary.outOf) ||
-    summary.score < 0 || summary.outOf < 1 || summary.score > summary.outOf) {
+    summary.score < 0 || summary.outOf < 1 || summary.score > summary.outOf ||
+    (summary.elapsedMs !== undefined && (!Number.isFinite(summary.elapsedMs) || summary.elapsedMs < 0))) {
     throw new Error('A practice summary must contain a valid score.')
   }
   const location = summaryPaths(workspaceUrl)
