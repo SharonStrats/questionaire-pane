@@ -49,13 +49,17 @@ export default class FractionsSettings extends LitElement {
           </label>
         </div>
       </fieldset>
-      <section>
-        <h2>Practice online</h2>
-        <p>Answer 10 timed fraction questions. Answers may be equivalent fractions.</p>
-        <solid-ui-button variant="primary" @click=${() => this.dispatchEvent(new Event('fractions-start'))}>
-          Start practice
-        </solid-ui-button>
-      </section>
+      <div class="practice-layout">
+        <section>
+          <h2>Practice online</h2>
+          <p>Answer 10 timed fraction questions. Answers may be equivalent fractions.</p>
+          <solid-ui-button variant="primary" @click=${() => this.dispatchEvent(new Event('fractions-start'))}>
+            Start practice
+          </solid-ui-button>
+        </section>
+        <slot name="planner"></slot>
+      </div>
+      <slot name="print"></slot>
     `
   }
 }

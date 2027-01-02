@@ -13,6 +13,7 @@ import { isHttpUrl } from '../../../../standalone/url'
 import styles from './QuestionaireStudyModules.styles.css'
 import './StudyModuleBrowse'
 import { userFacingError } from '../../../../utils/errorHandling'
+import { mathPracticeModuleFromResource } from '../../../../service/mathAssignments'
 
 import '~icons/lucide/layers-3'
 import '~icons/lucide/book-open'
@@ -46,6 +47,7 @@ export interface OpenStudyModuleStep {
   step: StudyModuleStep
   onComplete: (step: StudyModuleStep) => Promise<void>
   isComplete: (step: StudyModuleStep) => boolean
+  retake?: boolean
 }
 
 type ModuleDraft = {
@@ -214,14 +216,15 @@ export default class QuestionaireStudyModules extends WebComponent {
     }
   }
 
-  private openStep (module: StudyModuleEntry, step: StudyModuleStep): void {
+  private openStep (module: StudyModuleEntry, step: StudyModuleStep, retake = false): void {
     this.dispatchEvent(new CustomEvent<OpenStudyModuleStep>('questionaire-home-open-study-module-step', {
       bubbles: true, composed: true,
       detail: {
         module,
         step,
         onComplete: completed => this.recordCompletedStep(module, completed),
-        isComplete: candidate => this.completedStepsFor(module).includes(candidate.id)
+        isComplete: candidate => this.completedStepsFor(module).includes(candidate.id),
+        retake
       }
     }))
   }
@@ -272,7 +275,8 @@ export default class QuestionaireStudyModules extends WebComponent {
       ...this.documents.map(document => ({
         uri: document.resource.uri,
         title: document.title,
-        kind: 'document'
+        kind: mathPracticeModuleFromResource(document.resource) ? 'math practice' : 'document',
+        completionRule: mathPracticeModuleFromResource(document.resource) ? 'submitted' as const : undefined
       }))
     ]
   }
@@ -647,6 +651,7 @@ export default class QuestionaireStudyModules extends WebComponent {
       .onBack=${() => { this.selectedModule = undefined }}
       .onStart=${() => this.startModule(module)}
       .onOpenStep=${(step: StudyModuleStep) => this.openStep(module, step)}
+      .onRetakeStep=${(step: StudyModuleStep) => this.openStep(module, step, true)}
       .onCompleteStep=${(step: StudyModuleStep) => {
         void this.recordCompletedStep(module, step).catch(error => {
           this.dispatchEvent(new CustomEvent('questionaire-home-study-module-progress-error', {

@@ -37,9 +37,26 @@
 .english-paragraph-sidebar h1 {
   margin: 12px 0 14px;
   color: var(--solid-ui-color-gray-900, #17213a);
-  font-size: clamp(25px, 2.5vw, 36px);
-  line-height: 1.05;
+  font-size: clamp(22px, 2vw, 30px);
+  line-height: 1.15;
   letter-spacing: -0.8px;
+}
+
+.english-paragraph-prompt-requirements-label {
+  margin: 0 0 6px;
+  color: var(--solid-ui-color-gray-700, #344054);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.english-paragraph-prompt-requirements {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 14px;
+  padding-left: 20px;
+  color: var(--solid-ui-color-gray-700, #344054);
+  font-size: 14px;
+  line-height: 1.45;
 }
 
 .english-paragraph-sidebar > p {

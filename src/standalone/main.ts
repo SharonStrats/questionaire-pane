@@ -85,6 +85,7 @@ import QuestionnaireAccessSelectionDialog from '../components/standalone/questio
 import { loadChatInboxNotifications, sendChatInboxNotifications, type ChatInboxNotification } from '../service/chatNotifications'
 import { markInboxNotificationRead } from '../service/inboxNotifications'
 import { loadStudyTaskAssignments, type StudyTaskAssignment } from '../service/studyTaskNotifications'
+import { mathPracticeModuleFromResource, mathPracticeQuestionCountFromResource, mathPracticeTablesFromResource, type MathPracticeModule } from '../service/mathAssignments'
 import type { WorkspaceDocument } from '../service/workspaceDocuments'
 import { loadStudyTracker, saveStudyTracker } from '../service/studyTrackerPersistence'
 import './welcome'
@@ -163,6 +164,7 @@ const completeActiveStudyModuleStep = async (event: Event) => {
 }
 app.addEventListener('questionaire-take-submitted', completeActiveStudyModuleStep)
 app.addEventListener('questionaire-english-practice-submitted', completeActiveStudyModuleStep)
+app.addEventListener('questionaire-math-practice-submitted', completeActiveStudyModuleStep)
 app.addEventListener('questionaire-standalone-area-select', event => {
   const area = (event as CustomEvent<'learning' | 'content'>).detail
   const applyArea = (): boolean => {
@@ -597,7 +599,7 @@ async function openSharedSubject (uri: string): Promise<void> {
 }
 
 async function openStudyModuleResource (me: NamedNode, detail: OpenStudyModuleStep): Promise<void> {
-  const { module, step, onComplete, isComplete } = detail
+  const { module, step, onComplete, isComplete, retake = false } = detail
   const { resource } = step
   if (!isHttpUrl(resource.uri)) throw new Error('The resource must be an HTTP(S) URL.')
   const trackCompletion = (activity: NamedNode, requiresSubmission = step.completionRule === 'submitted') => {
@@ -614,6 +616,18 @@ async function openStudyModuleResource (me: NamedNode, detail: OpenStudyModuleSt
   }
   const stepIndex = module.steps.findIndex(candidate => candidate.id === step.id)
   const nextStep = stepIndex >= 0 ? module.steps[stepIndex + 1] : undefined
+  const mathModule = mathPracticeModuleFromResource(resource)
+  if (mathModule) {
+    await loadResource(store, resource)
+    await renderMathPractice(me, mathModule, mathPracticeQuestionCountFromResource(store, resource) ?? 10,
+      mathPracticeTablesFromResource(store, resource))
+    const math = app.querySelector<HTMLElement & { activityResource?: NamedNode }>('questionaire-math')
+    if (math) math.activityResource = resource
+    if (app.currentViewKey !== 'math-practice') throw new Error('Unable to open the Math Practice activity.')
+    if (step.completionRule === 'opened') await onComplete(step)
+    else trackCompletion(resource)
+    return
+  }
   const practice = parseEnglishPracticeResource(resource.uri)
   if (practice) {
     await loadResource(store, resource)
@@ -648,7 +662,7 @@ async function openStudyModuleResource (me: NamedNode, detail: OpenStudyModuleSt
         if (type !== 'paragraph' && type !== 'essay') throw new Error('This writing practice has an invalid activity type.')
         const prompt = store.anyValue(subject, quizVocabulary('prompt'), undefined, document) ?? ''
         await renderEnglishPractice(me, type, type === 'paragraph' ? 'custom-paragraph' : 'custom',
-          prompt, new URL('.', document.uri).href, undefined, false, document)
+          prompt, new URL('.', document.uri).href, undefined, false, document, retake)
         if (app.currentViewKey !== 'english-practice') throw new Error('Unable to open the writing activity.')
         trackCompletion(document)
         return
@@ -832,7 +846,8 @@ async function renderEnglishPractice (
   practiceFolderUrl?: string,
   initialAttempt?: EnglishPracticeAttempt,
   initialShowHistory = false,
-  practiceResource?: NamedNode
+  practiceResource?: NamedNode,
+  initialRetake = false
 ): Promise<void> {
   const workspaceUrl = practiceFolderUrl ?? await ensureQuestionnaireWorkspaceWithConsent(me)
   if (!workspaceUrl) {
@@ -860,10 +875,30 @@ async function renderEnglishPractice (
         .initialPromptText=${initialPromptText}
         .initialAttempt=${initialAttempt}
         .initialShowHistory=${initialShowHistory}
+        .initialRetake=${initialRetake}
       ></questionaire-standalone-english-practice>
     `,
     app.currentViewKey === 'library'
   )
+}
+
+async function renderMathPractice (
+  me: NamedNode,
+  module: MathPracticeModule,
+  questionCount = 10,
+  tables: readonly number[] = []
+): Promise<void> {
+  const workspaceUrl = await ensureQuestionnaireWorkspaceWithConsent(me)
+  if (!workspaceUrl) {
+    message('A Questionnaires workspace is required for Math Practice.')
+    return
+  }
+  setPageHeaderHidden(true)
+  app.classList.add('app-home')
+  app.showView('math-practice', html`
+    <questionaire-math .store=${store} .workspaceUrl=${workspaceUrl} .user=${me}
+      .initialModule=${module} .initialQuestionCount=${questionCount} .initialTables=${tables}></questionaire-math>
+  `, app.currentViewKey === 'library')
 }
 
 function renderSentenceWorkshop (): void {
@@ -1406,6 +1441,19 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       home.chatInboxStatus = 'This task does not contain an activity to open.'
       return
     }
+    const mathModule = mathPracticeModuleFromResource(resource)
+    if (mathModule) {
+      void (async () => {
+        await loadResource(store, resource)
+        await renderMathPractice(me, mathModule, mathPracticeQuestionCountFromResource(store, resource) ?? 10,
+          mathPracticeTablesFromResource(store, resource))
+      })().catch(error => {
+        const failure = error instanceof Error ? error.message : 'Unable to open the assigned Math Practice activity.'
+        home.chatInboxStatus = failure
+        setStatus(failure, 'error')
+      })
+      return
+    }
     const englishPractice = parseEnglishPracticeResource(resource.uri)
     if (!englishPractice) {
       home.chatInboxStatus = 'This task does not contain an English practice activity.'
@@ -1832,7 +1880,7 @@ async function renderLibrary (me: NamedNode): Promise<void> {
     })
   })
   home.addEventListener('questionaire-home-open', (event) => {
-    const detail = (event as CustomEvent<NamedNode | { resource?: NamedNode, label?: string }>).detail
+    const detail = (event as CustomEvent<NamedNode | { resource?: NamedNode, label?: string, retake?: boolean }>).detail
     const subject: NamedNode | undefined = detail && 'resource' in detail
       ? detail.resource
       : detail as NamedNode | undefined
@@ -1840,7 +1888,8 @@ async function renderLibrary (me: NamedNode): Promise<void> {
       const englishPractice = parseEnglishPracticeResource(subject.uri)
       if (englishPractice) {
         const promptText = detail && 'resource' in detail ? detail.label ?? '' : ''
-        void renderEnglishPractice(me, englishPractice.practiceType, englishPractice.promptId, promptText, undefined, undefined, false, subject).catch(error => {
+        void renderEnglishPractice(me, englishPractice.practiceType, englishPractice.promptId, promptText, undefined, undefined,
+          false, subject, detail && 'resource' in detail ? detail.retake === true : false).catch(error => {
           message(error instanceof Error ? error.message : 'Unable to open English practice.', 'error')
         })
         return

@@ -97,7 +97,26 @@ export async function loadWorkspaceDocuments (
     await Promise.all(children.map(async child => {
       if (child.value.endsWith('/')) return visit(child.value)
       const name = fileName(child.value)
-      if (internalFiles.has(name) || !isHumanReadableDocument(name)) return
+      if (internalFiles.has(name)) return
+      if (name.endsWith('.ttl')) {
+        try {
+          await store.fetcher!.load(child)
+          const subject = sym(`${child.value}#this`)
+          const isMath = store.holds(child, rdf('type'), quiz('MathPracticeAssignment'), child) ||
+            store.holds(subject, rdf('type'), quiz('MathPracticeAssignment'), child)
+          if (isMath) {
+            documents.push({
+              resource: child,
+              title: store.anyValue(child, dct('title')) ?? name.replace(/\.ttl$/i, ''),
+              folder: folderName(root, child.value)
+            })
+          }
+        } catch {
+          // A malformed optional resource should not prevent other workspace documents from loading.
+        }
+        return
+      }
+      if (!isHumanReadableDocument(name)) return
       const title = store.anyValue(child, dct('title')) ?? name
       documents.push({ resource: child, title, folder: folderName(root, child.value), mediaType: mediaTypeFor(name) })
     }))

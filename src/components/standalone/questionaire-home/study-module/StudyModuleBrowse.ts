@@ -46,6 +46,9 @@ export default class StudyModuleBrowse extends WebComponent {
   accessor onOpenStep: ((step: StudyModuleStep) => void) | undefined
 
   @property({ attribute: false })
+  accessor onRetakeStep: ((step: StudyModuleStep) => void) | undefined
+
+  @property({ attribute: false })
   accessor onCompleteStep: ((step: StudyModuleStep) => void) | undefined
 
   @state()
@@ -79,10 +82,17 @@ export default class StudyModuleBrowse extends WebComponent {
             ? html`<span class="step-status"><icon-lucide-lock-keyhole aria-hidden="true"></icon-lucide-lock-keyhole> Locked</span>`
             : html`
               <span class="step-actions">
-                <button type="button" class="step-action" @click=${() => this.onOpenStep?.(step)}>
-                  ${completed ? (type.label === 'Quiz' ? 'Retake' : 'Review') : upNext ? 'Up next' : 'Open'}
-                  ${completed || !upNext ? nothing : html`<icon-lucide-arrow-right aria-hidden="true"></icon-lucide-arrow-right>`}
-                </button>
+                ${completed && type.label === 'Paragraph'
+                  ? html`
+                    <button type="button" class="step-action" @click=${() => this.onOpenStep?.(step)}>Review</button>
+                    <button type="button" class="step-action" @click=${() => this.onRetakeStep?.(step)}>Retake</button>
+                  `
+                  : html`
+                    <button type="button" class="step-action" @click=${() => this.onOpenStep?.(step)}>
+                      ${completed ? (type.label === 'Quiz' ? 'Retake' : 'Review') : upNext ? 'Up next' : 'Open'}
+                      ${completed || !upNext ? nothing : html`<icon-lucide-arrow-right aria-hidden="true"></icon-lucide-arrow-right>`}
+                    </button>
+                  `}
                 ${type.label === 'Quiz' && !completed && this.onCompleteStep
                   ? html`<button type="button" class="step-action step-action--recovery"
                       @click=${() => this.onCompleteStep?.(step)}>Mark complete</button>`

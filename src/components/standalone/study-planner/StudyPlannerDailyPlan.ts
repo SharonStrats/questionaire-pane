@@ -88,9 +88,28 @@ export default class StudyPlannerDailyPlan extends WebComponent {
       composed: true,
       detail: {
         resource: task.resource,
-        label: this.taskResourceLabel(task).label
+        label: this.taskResourceLabel(task).label,
+        retake: false
       }
     }))
+  }
+
+  private retakeParagraph (event: MouseEvent, task: StudyPlannerTask): void {
+    event.stopPropagation()
+    if (!task.resource) return
+    this.dispatchEvent(new CustomEvent('questionaire-home-open', {
+      bubbles: true,
+      composed: true,
+      detail: {
+        resource: task.resource,
+        label: this.taskResourceLabel(task).label,
+        retake: true
+      }
+    }))
+  }
+
+  private isParagraphResource (task: StudyPlannerTask): boolean {
+    return Boolean(task.resource?.uri && /paragraph/i.test(decodeURIComponent(task.resource.uri)))
   }
 
   private renderTask (task: StudyPlannerTask, date: string, removable: boolean) {
@@ -126,6 +145,11 @@ export default class StudyPlannerDailyPlan extends WebComponent {
                     <span class="task-prefix">${resourceLabel.prefix}</span>
                     <button type="button" class="task-resource-link" aria-label=${`Open ${resourceLabel.label}`}
                       @click=${(event: MouseEvent) => this.openTaskResource(event, task)}>${resourceLabel.label}</button>
+                    ${task.completed && this.isParagraphResource(task)
+                      ? html`<button type="button" class="task-retake" @click=${(event: MouseEvent) => this.retakeParagraph(event, task)}>
+                          Retake
+                        </button>`
+                      : nothing}
                     <button type="button" class="task-edit-trigger" aria-label=${`Edit ${task.text}`}
                       @click=${() => this.onBeginEditing(task, date)}>
                       <icon-lucide-pencil aria-hidden="true"></icon-lucide-pencil>

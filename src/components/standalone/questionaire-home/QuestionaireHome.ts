@@ -488,7 +488,7 @@ export default class QuestionaireHome extends WebComponent {
                 .creator=${this.area === 'content'}
               ></questionaire-study-modules>
             ` : showingMath ? html`
-              <questionaire-math .store=${this.store} .workspaceUrl=${this.workspaceUrl}></questionaire-math>
+              <questionaire-math .store=${this.store} .workspaceUrl=${this.workspaceUrl} .user=${this.resultsUser}></questionaire-math>
             ` : showingMyQuizzes ? html`
               <questionaire-my-quizzes
                 .entries=${this.quizzesToTake}

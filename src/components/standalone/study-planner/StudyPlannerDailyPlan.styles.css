@@ -136,6 +136,16 @@
   cursor: pointer;
 }
 
+.task-retake {
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--solid-ui-color-lavender-300, #e6dcff);
+  color: var(--solid-ui-color-gray-900, #252238);
+  font: inherit;
+  cursor: pointer;
+}
+
   .task-resource-link:hover,
   .task-resource-link:focus-visible,
   .task-edit-trigger:hover,

@@ -28,9 +28,13 @@ export default class DivisionSettings extends LitElement {
           @click=${() => { this.difficulty = level; this.dispatchEvent(new CustomEvent('division-selection', { detail: level })) }}>
           ${labels[level]}</button>`)}
       </div></fieldset>
-      <section><h2>Practice online</h2><p>Work through ${divisionRoundSize} long-division questions. Enter the quotient and remainder.</p>
-        <solid-ui-button variant="primary" @click=${() => this.dispatchEvent(new Event('division-start'))}>Start practice</solid-ui-button>
-      </section>
+      <div class="practice-layout">
+        <section><h2>Practice online</h2><p>Work through ${divisionRoundSize} long-division questions. Enter the quotient and remainder.</p>
+          <solid-ui-button variant="primary" @click=${() => this.dispatchEvent(new Event('division-start'))}>Start practice</solid-ui-button>
+        </section>
+        <slot name="planner"></slot>
+      </div>
+      <slot name="print"></slot>
       <section><h2>Further practice</h2>
         ${!this.storageReady ? html`<p>Saved practice is unavailable until your Questionnaire workspace is ready.</p>`
           : this.loadingSaved ? html`<p role="status">Loading saved practice…</p>`

@@ -82,6 +82,9 @@ export default class EnglishPractice extends WebComponent {
   @property({ type: Boolean })
   accessor initialShowHistory = false
 
+  @property({ type: Boolean })
+  accessor initialRetake = false
+
   @state()
   private accessor practiceType: EnglishPracticeType = 'paragraph'
 
@@ -197,6 +200,11 @@ export default class EnglishPractice extends WebComponent {
     this.selectedPromptId = this.initialPromptId || this.prompts[0].id
     this.peelDismissed = localStorage.getItem('english-peel-instructions-dismissed') === 'true'
     await this.loadCurrentDraft()
+    if (this.initialRetake) {
+      this.responseText = ''
+      this.feedback = undefined
+      this.draftStatus = 'Ready for a new attempt.'
+    }
     if (this.initialAttempt) {
       this.practiceType = this.initialAttempt.practiceType
       this.grade = this.initialAttempt.grade ?? 9
@@ -307,6 +315,20 @@ export default class EnglishPractice extends WebComponent {
     return category === 'descriptive-creative'
       ? 'Descriptive and creative writing'
       : `${category[0].toUpperCase()}${category.slice(1)} writing`
+  }
+
+  private renderParagraphPrompt (): unknown {
+    const prompt = this.selectedPrompt.prompt || 'Question set by the creator'
+    const match = prompt.match(/^([\s\S]*?)\s+Try to include:\s*([\s\S]*)$/i)
+    if (!match) return html`<h1>${prompt}</h1>`
+    const requirements = match[2].split(/\s+-\s+/).map(item => item.trim()).filter(Boolean)
+    return html`
+      <h1>${match[1].trim()}</h1>
+      <p class="english-paragraph-prompt-requirements-label">Try to include:</p>
+      <ul class="english-paragraph-prompt-requirements">
+        ${requirements.map(requirement => html`<li>${requirement.replace(/^\*\*|\*\*$/g, '')}</li>`)}
+      </ul>
+    `
   }
 
   private setGrade (value: string): void {
@@ -934,7 +956,7 @@ export default class EnglishPractice extends WebComponent {
               <questionaire-pane-formatting-toolbar .formats=${['bold', 'italic', 'bullet']}></questionaire-pane-formatting-toolbar>
             </label>
             <p>Your question and paragraph share one custom draft, saved to your Pod.</p>
-          ` : html`<h1>${this.selectedPrompt.prompt || 'Question set by the creator'}</h1>`}
+          ` : html`${this.renderParagraphPrompt()}`}
           <p>Write a clear, well-structured paragraph responding to the question below.</p>
           <div class="english-paragraph-tags">
             <span>${this.selectedPromptCategory}</span>

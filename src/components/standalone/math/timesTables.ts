@@ -16,17 +16,17 @@ export const timesTablesFacts: readonly MultiplicationFact[] = bank.map(([table,
 export const availableTables = [...new Set(timesTablesFacts.map(fact => fact.table))]
 export const roundSize = 10
 
-export function selectRound (tables: readonly number[], random = Math.random): MultiplicationFact[] {
+export function selectRound (tables: readonly number[], random = Math.random, count = roundSize): MultiplicationFact[] {
   const pool = timesTablesFacts.filter(fact => tables.includes(fact.table))
-  const count = Math.min(roundSize, pool.length)
+  const selected = Math.min(count, pool.length)
   // A partial Fisher–Yates shuffle samples without replacement.
-  for (let index = 0; index < count; index += 1) {
+  for (let index = 0; index < selected; index += 1) {
     const next = index + Math.floor(random() * (pool.length - index))
     const fact = pool[next]
     pool[next] = pool[index]
     pool[index] = fact
   }
-  return pool.slice(0, count)
+  return pool.slice(0, selected)
 }
 
 const developingFluency = { id: 'developing', label: 'Developing fluency – some hesitation', lowerMs: 3000 } as const

@@ -1,11 +1,12 @@
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { customElement, property, state } from 'lit/decorators.js'
-import type { LiveStore } from 'rdflib'
+import { sym, type LiveStore, type NamedNode } from 'rdflib'
 import styles from './MathPractice.styles.css'
 import { loadDivisionPractice, loadFurtherPractice, saveDivisionPracticeAttempt, saveFurtherPracticeAttempt, savePracticeSummary, type PracticeSummary } from './furtherPracticePersistence'
 import { selectRound, type MultiplicationFact, type TimesTablesAttempt } from './timesTables'
 import { selectFractionRound, type FractionCategory, type FractionExample, type FractionOperation } from './fractions'
 import { selectDivisionRound, type DivisionAttempt, type DivisionDifficulty, type DivisionProblem } from './division'
+import { updatePokemonProgress } from '../../../service/pokemonProgress'
 
 import 'solid-ui/components/button'
 import '~icons/lucide/calculator'
@@ -15,6 +16,9 @@ import './FractionsSettings'
 import './FractionsRound'
 import './DivisionSettings'
 import './DivisionRound'
+import './MathPrintControls'
+import './MathPlannerButton'
+import type { MathWorksheetData } from './MathWorksheet'
 
 @customElement('questionaire-math')
 export default class MathPractice extends LitElement {
@@ -25,6 +29,21 @@ export default class MathPractice extends LitElement {
 
   @property({ attribute: false })
   accessor workspaceUrl = ''
+
+  @property({ attribute: false })
+  accessor user: NamedNode | null = null
+
+  @property({ attribute: false })
+  accessor activityResource: NamedNode | null = null
+
+  @property({ type: Number })
+  accessor initialQuestionCount = 10
+
+  @property({ attribute: false })
+  accessor initialTables: readonly number[] = []
+
+  @property({ type: String })
+  accessor initialModule: 'multiplication' | 'fractions' | 'division' | '' = ''
 
   @state()
   private accessor screen: 'math' | 'settings' | 'round' | 'fractions-settings' | 'fractions-round' | 'division-settings' | 'division-round' = 'math'
@@ -80,6 +99,16 @@ export default class MathPractice extends LitElement {
   private storageRevision = 0
   private readRevision = 0
 
+  protected firstUpdated (): void {
+    if (this.initialTables.length) this.tables = [...this.initialTables]
+    if (this.initialModule === 'multiplication') this.screen = 'settings'
+    if (this.initialModule === 'fractions') this.screen = 'fractions-settings'
+    if (this.initialModule === 'division') {
+      this.screen = 'division-settings'
+      void this.reloadDivision()
+    }
+  }
+
   private async reloadSaved (): Promise<void> {
     const { store, workspaceUrl, storageRevision } = this
     if (!store || !workspaceUrl || this.pendingWrites) return
@@ -121,7 +150,27 @@ export default class MathPractice extends LitElement {
     if (!store || !workspaceUrl) return
     this.pendingWrites += 1
     try {
-      await savePracticeSummary(store, workspaceUrl, { ...event.detail, completedAt: new Date() })
+      const completedAt = new Date()
+      await savePracticeSummary(store, workspaceUrl, { ...event.detail, completedAt })
+      if (this.user) {
+        const activity = encodeURIComponent(event.detail.activityType)
+        const attempt = sym(`https://sharonstrats.github.io/solidnext-vocab/vocab/quiz#math-${activity}-${completedAt.toISOString()}`)
+        await updatePokemonProgress(
+          store,
+          event.detail.score,
+          attempt,
+          sym('https://sharonstrats.github.io/solidnext-vocab/vocab/quiz#MathPractice'),
+          this.user,
+          event.detail.outOf
+        )
+      }
+      if (this.activityResource) {
+        this.dispatchEvent(new CustomEvent('questionaire-math-practice-submitted', {
+          bubbles: true,
+          composed: true,
+          detail: { resource: this.activityResource.uri }
+        }))
+      }
     } catch (error) {
       if (this.storageRevision === storageRevision) this.saveError = error instanceof Error ? error.message : String(error)
     } finally {
@@ -147,11 +196,29 @@ export default class MathPractice extends LitElement {
     }
 
   private start (): void {
-    const questions = selectRound(this.tables)
+    const questions = selectRound(this.tables, Math.random, this.initialQuestionCount)
     if (!questions.length) return
     this.questions = questions
     this.replay = false
     this.screen = 'round'
+  }
+
+  private worksheet (kind: MathWorksheetData['kind']): MathWorksheetData {
+    if (kind === 'multiplication') {
+      return { kind, title: 'Times Tables Worksheet', questions: selectRound(this.tables, Math.random, 30) }
+    }
+    if (kind === 'fractions') {
+      return {
+        kind,
+        title: 'Fractions Worksheet',
+        questions: selectFractionRound(this.fractionOperation, this.fractionCategory, Math.random, 30)
+      }
+    }
+    return {
+      kind,
+      title: 'Long Division Worksheet',
+      questions: selectDivisionRound(this.divisionDifficulty, Math.random, 30)
+    }
   }
 
   private startSaved (): void {
@@ -167,14 +234,14 @@ export default class MathPractice extends LitElement {
   }
 
   private startFractions (): void {
-    const questions = selectFractionRound(this.fractionOperation, this.fractionCategory)
+    const questions = selectFractionRound(this.fractionOperation, this.fractionCategory, Math.random, this.initialQuestionCount)
     if (!questions.length) return
     this.fractionQuestions = questions
     this.screen = 'fractions-round'
   }
 
   private startDivision (): void {
-    const questions = selectDivisionRound(this.divisionDifficulty)
+    const questions = selectDivisionRound(this.divisionDifficulty, Math.random, this.initialQuestionCount)
     if (!questions.length) return
     this.divisionQuestions = questions
     this.replay = false
@@ -219,7 +286,12 @@ export default class MathPractice extends LitElement {
           @times-tables-replay=${this.startSaved}
           @times-tables-reload=${this.reloadSaved}
           @times-tables-back=${() => { this.screen = 'math' }}
-        ></questionaire-times-tables-settings>
+        >
+          <questionaire-math-planner-button slot="planner" module="multiplication" activityTitle="Math Practice: Times Tables"
+            .tables=${this.tables}
+            .store=${this.store} .user=${this.user}></questionaire-math-planner-button>
+          <questionaire-math-print-controls slot="print" .buildWorksheet=${() => this.worksheet('multiplication')}></questionaire-math-print-controls>
+        </questionaire-times-tables-settings>
         ${saveStatus}
       `
     }
@@ -246,6 +318,9 @@ export default class MathPractice extends LitElement {
           }}
           @fractions-start=${this.startFractions}
           @fractions-back=${() => { this.screen = 'math' }}>
+          <questionaire-math-planner-button slot="planner" module="fractions" activityTitle="Math Practice: Fractions"
+            .store=${this.store} .user=${this.user}></questionaire-math-planner-button>
+          <questionaire-math-print-controls slot="print" .buildWorksheet=${() => this.worksheet('fractions')}></questionaire-math-print-controls>
         </questionaire-fractions-settings>
       `
     }
@@ -263,6 +338,9 @@ export default class MathPractice extends LitElement {
         @division-start=${this.startDivision}
         @division-replay=${() => { if (this.savedDivision.length) { this.divisionQuestions = this.savedDivision; this.replay = true; this.screen = 'division-round' } }}
         @division-reload=${this.reloadDivision} @division-back=${() => { this.screen = 'math' }}>
+        <questionaire-math-planner-button slot="planner" module="division" activityTitle="Math Practice: Long Division"
+          .store=${this.store} .user=${this.user}></questionaire-math-planner-button>
+        <questionaire-math-print-controls slot="print" .buildWorksheet=${() => this.worksheet('division')}></questionaire-math-print-controls>
       </questionaire-division-settings>${saveStatus}`
     }
     if (this.screen === 'division-round') {

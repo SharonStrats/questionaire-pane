@@ -8,10 +8,11 @@ nav, .difficulty-grid { display: flex; flex-wrap: wrap; align-items: center; gap
 h1, h2, p { margin: 0; }
 h1 { font-size: var(--solid-ui-font-size-2xl, 1.75rem); }
 fieldset, section {
-  display: grid; gap: 12px; margin: 0; padding: 16px;
+  display: grid; justify-items: start; gap: 12px; margin: 0; padding: 16px;
   border: 1px solid var(--solid-ui-color-gray-200, #e5e3eb);
   border-radius: 12px; background: var(--solid-ui-color-white, #fff);
 }
+.practice-layout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
 .difficulty-grid button {
   min-height: 48px; padding: 8px 14px; border: 1px solid var(--solid-ui-color-gray-200, #e5e3eb);
   border-radius: 8px; background: #fff; color: inherit; font: inherit; cursor: pointer;
@@ -21,3 +22,5 @@ fieldset, section {
   background: var(--solid-ui-color-violet-50, #f0edff);
 }
 p { color: var(--solid-ui-color-gray-700, #4e495f); }
+@media (max-width: 768px) { .practice-layout { grid-template-columns: 1fr; } }
+:host([layout='mobile']) .practice-layout { grid-template-columns: 1fr; }

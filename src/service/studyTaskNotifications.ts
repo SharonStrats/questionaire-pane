@@ -13,7 +13,7 @@ const xsd = Namespace('http://www.w3.org/2001/XMLSchema#')
 export interface StudyTaskAssignment {
   uri: string
   title: string
-  kind?: 'study-module'
+  kind?: 'study-module' | 'math-practice'
   subject?: string
   date: string
   resource?: NamedNode
@@ -267,6 +267,9 @@ export async function loadStudyTaskAssignments (
           if (store.holds(resourceRoot, rdf('type'), quiz('StudyModule'), resource.doc()) ||
               store.holds(resource, rdf('type'), quiz('StudyModule'), resource.doc())) {
             kind = 'study-module'
+          } else if (store.holds(resourceRoot, rdf('type'), quiz('MathPracticeAssignment'), resource.doc()) ||
+              store.holds(resource, rdf('type'), quiz('MathPracticeAssignment'), resource.doc())) {
+            kind = 'math-practice'
           }
         } catch (error) {
           options.onWarning?.(`Unable to inspect the study task resource. ${error instanceof Error ? error.message : 'Fetcher request failed.'}`)

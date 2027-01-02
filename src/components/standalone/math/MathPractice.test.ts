@@ -95,6 +95,30 @@ it('shows the Math Practice hero, opens Fractions settings, and starts a fractio
   expect(round.shadowRoot?.querySelector('#denominator')).not.toBeNull()
 })
 
+it('restores assigned table selections and question count', async () => {
+  const math = new MathPractice()
+  math.initialModule = 'multiplication'
+  math.initialTables = [2, 5]
+  math.initialQuestionCount = 3
+  document.body.append(math)
+  await math.updateComplete
+  await math.updateComplete
+  const settings = math.shadowRoot!.querySelector<TimesTablesSettings>('questionaire-times-tables-settings')!
+  await settings.updateComplete
+  const settingsRoot = settings.shadowRoot!
+  expect(settingsRoot.querySelectorAll('button[aria-pressed=true]')).toHaveLength(2)
+  expect(Array.from(settingsRoot.querySelectorAll('button[aria-pressed=true]')).map(button => button.textContent?.trim()))
+    .toEqual(['2', '5'])
+
+  const start = Array.from(settingsRoot.querySelectorAll('solid-ui-button'))
+    .find(button => button.textContent?.trim() === 'Start practice')!
+  ;(start as HTMLElement).click()
+  await math.updateComplete
+  const round = math.shadowRoot!.querySelector<TimesTablesRound>('questionaire-times-tables-round')!
+  await round.updateComplete
+  expect(round.shadowRoot!.querySelector('#progress')?.textContent).toBe('Question 1 of 3')
+})
+
 it('opens long division settings and starts a quotient and remainder round', async () => {
   const math = new MathPractice()
   document.body.append(math)

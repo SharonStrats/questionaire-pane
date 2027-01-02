@@ -37,6 +37,7 @@ export default class StudyPlannerAddDialog extends DialogComponent<void> {
   activityTitle?: string
   activityResource?: NamedNode
   activityResources?: NamedNode[]
+  createActivityResource?: () => Promise<NamedNode>
   activityLabel?: string
   store!: LiveStore
   user!: NamedNode
@@ -133,13 +134,14 @@ export default class StudyPlannerAddDialog extends DialogComponent<void> {
     this.status = ''
     try {
       const assignedRecipientUri = this.recipientUri || this.user.uri
-      const activityResources = [this.resource, ...(this.activityResources ?? [])]
+      const createdResource = this.resource ?? (this.createActivityResource ? await this.createActivityResource() : undefined)
+      const activityResources = [createdResource, ...(this.activityResources ?? [])]
         .filter((resource): resource is NamedNode => resource !== undefined)
       const assignment = {
         title: this.taskName.trim() || this.activityName || `Complete ${this.label}`,
         subject: this.subject.trim() || undefined,
         date: this.date,
-        resource: this.resource,
+        resource: createdResource,
         resources: activityResources
       }
       if (!this.taskMode && assignedRecipientUri !== this.user.uri) {
@@ -162,7 +164,7 @@ export default class StudyPlannerAddDialog extends DialogComponent<void> {
         completed: false,
         ...(assignment.subject ? { subject: assignment.subject } : {}),
         ...(this.reminderTime ? { reminderTime: this.reminderTime } : {}),
-        resource: this.resource
+        resource: createdResource
       }
 
       const savedTracker = await saveStudyTracker(this.store, this.user, tracker, [...tracker.tasks, task])

@@ -59,12 +59,15 @@ export default class TimesTablesSettings extends LitElement {
           `)}
         </div>
       </fieldset>
-      <section aria-labelledby="practice-online">
-        <h2 id="practice-online">Practice online</h2>
-        <p>Answer ${roundSize} timed multiplication questions from your selected tables.</p>
-        <solid-ui-button variant="primary" ?disabled=${!this.tables.length}
-          @click=${() => this.dispatchEvent(new Event('times-tables-start'))}>Start practice</solid-ui-button>
-      </section>
+      <div class="practice-layout">
+        <section aria-labelledby="practice-online">
+          <h2 id="practice-online">Practice online</h2>
+          <p>Answer ${roundSize} timed multiplication questions from your selected tables.</p>
+          <solid-ui-button variant="primary" ?disabled=${!this.tables.length}
+            @click=${() => this.dispatchEvent(new Event('times-tables-start'))}>Start practice</solid-ui-button>
+        </section>
+        <slot name="planner"></slot>
+      </div>
       <section aria-labelledby="further-practice">
         <h2 id="further-practice">Further practice</h2>
         ${!this.storageReady ? html`<p>Saved practice is unavailable until your Questionnaire workspace is ready.</p>`
@@ -77,6 +80,7 @@ export default class TimesTablesSettings extends LitElement {
               <solid-ui-button variant="secondary" @click=${() => this.dispatchEvent(new Event('times-tables-replay'))}>Replay saved facts</solid-ui-button>
             ` : html`<p>No facts saved for further practice.</p>`}
       </section>
+      <slot name="print"></slot>
     `
   }
 }
