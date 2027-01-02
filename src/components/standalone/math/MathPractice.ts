@@ -210,6 +210,16 @@ export default class MathPractice extends LitElement {
           this.user,
           event.detail.outOf
         )
+        if (event.detail.outOf > 0 && event.detail.score / event.detail.outOf >= 0.9) {
+          this.dispatchEvent(new CustomEvent('questionaire-pokemon-celebration', {
+            detail: {
+              progress,
+              percentage: Math.round(event.detail.score / event.detail.outOf * 100)
+            },
+            bubbles: true,
+            composed: true
+          }))
+        }
         this.dispatchEvent(new CustomEvent('pokemon-progress-changed', {
           detail: progress, bubbles: true, composed: true
         }))

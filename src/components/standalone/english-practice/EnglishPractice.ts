@@ -738,6 +738,13 @@ export default class EnglishPractice extends WebComponent {
         this.user,
         10
       )
+      if (percentage > 80) {
+        this.dispatchEvent(new CustomEvent('questionaire-pokemon-celebration', {
+          detail: { progress, percentage },
+          bubbles: true,
+          composed: true
+        }))
+      }
       this.dispatchEvent(new CustomEvent('pokemon-progress-changed', {
         detail: progress, bubbles: true, composed: true
       }))

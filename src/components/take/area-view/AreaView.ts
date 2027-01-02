@@ -219,6 +219,16 @@ export default class QuestionairePaneTakeQuestionAreaView extends WebComponent {
         bubbles: true, composed: true, detail: { resource: subject.uri }
       }))
       if (saved.pokemonProgress) {
+        if (score.availablePoints > 0 && score.earnedPoints / score.availablePoints >= 0.9) {
+          this.dispatchEvent(new CustomEvent('questionaire-pokemon-celebration', {
+            detail: {
+              progress: saved.pokemonProgress,
+              percentage: Math.round(score.earnedPoints / score.availablePoints * 100)
+            },
+            bubbles: true,
+            composed: true
+          }))
+        }
         this.dispatchEvent(new CustomEvent('pokemon-progress-changed', {
           detail: saved.pokemonProgress, bubbles: true, composed: true
         }))

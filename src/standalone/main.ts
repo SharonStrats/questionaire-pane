@@ -20,6 +20,7 @@ import { createStudyModule, deduplicateStudyModules, loadStudyModule, loadStudyM
 import { storeSharedDocument } from '../service/workspaceDocuments'
 import { loadStudyLearningProgress, studyDeckMetrics } from '../service/studyLearningProgress'
 import { showPokemonLevelUp } from '../components/standalone/pokemon-level-up/PokemonLevelUpDialog'
+import PokemonCelebration from '../components/standalone/pokemon-celebration/PokemonCelebration'
 import StudyPlannerAddDialog from '../components/standalone/study-planner/StudyPlannerAddDialog'
 import { getAppServicesEndpoint } from './quizSidecarConfig'
 import '../components/provider/QuestionaireProvider'
@@ -150,6 +151,14 @@ app.addEventListener('questionaire-take-review-visibility', (event) => {
 app.addEventListener('questionaire-standalone-home', () => {
   activeStudyModuleStep = undefined
   returnToHome()
+})
+app.addEventListener('questionaire-pokemon-celebration', event => {
+  const detail = (event as CustomEvent<{ progress: import('../service/pokemonProgress').PokemonProgress, percentage: number }>).detail
+  if (!detail?.progress) return
+  const celebration = new PokemonCelebration()
+  celebration.progress = detail.progress
+  celebration.percentage = detail.percentage
+  document.body.append(celebration)
 })
 const completeActiveStudyModuleStep = async (event: Event) => {
   const pending = activeStudyModuleStep
