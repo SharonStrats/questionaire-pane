@@ -2,11 +2,12 @@ import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { customElement, property, state } from 'lit/decorators.js'
 import { sym, type LiveStore, type NamedNode } from 'rdflib'
 import styles from './MathPractice.styles.css'
-import { loadAlgebraProgress, loadDivisionPractice, loadFurtherPractice, saveDivisionPracticeAttempt, saveFurtherPracticeAttempt, savePracticeSummary, type PracticeSummary } from './furtherPracticePersistence'
+import { loadAlgebraProgress, loadDivisionPractice, loadFurtherPractice, loadMathTopicProgress, saveDivisionPracticeAttempt, saveFurtherPracticeAttempt, savePracticeSummary, type PracticeSummary } from './furtherPracticePersistence'
 import { selectRound, type MultiplicationFact, type TimesTablesAttempt } from './timesTables'
 import { selectFractionRound, type FractionCategory, type FractionExample, type FractionOperation } from './fractions'
 import { selectDivisionRound, type DivisionAttempt, type DivisionDifficulty, type DivisionProblem } from './division'
-import { algebraLevelsForProgress, selectAlgebraRound, type AlgebraQuestion, type AlgebraSkill } from './algebra'
+import { algebraDifficultyForCorrect, algebraLevelsForProgress, selectAlgebraRound, type AlgebraQuestion, type AlgebraSkill } from './algebra'
+import { mathTopicDefinitions, mathTopicDifficultyForCorrect, mathTopicLevelsForProgress, mathTopics, selectMathTopicRound, type MathTopic, type MathTopicQuestion } from './mathTopics'
 import { updatePokemonProgress } from '../../../service/pokemonProgress'
 import { showPokemonLevelUp } from '../pokemon-level-up/PokemonLevelUpDialog'
 
@@ -21,6 +22,8 @@ import './DivisionSettings'
 import './DivisionRound'
 import './AlgebraSettings'
 import './AlgebraRound'
+import './MathTopicSettings'
+import './MathTopicRound'
 import './MathPrintControls'
 import './MathPlannerButton'
 import './MathCelebration'
@@ -52,7 +55,7 @@ export default class MathPractice extends LitElement {
   accessor initialModule: 'multiplication' | 'fractions' | 'division' | 'algebra' | '' = ''
 
   @state()
-  private accessor screen: 'math' | 'settings' | 'round' | 'fractions-settings' | 'fractions-round' | 'division-settings' | 'division-round' | 'algebra-settings' | 'algebra-round' = 'math'
+  private accessor screen: 'math' | 'settings' | 'round' | 'fractions-settings' | 'fractions-round' | 'division-settings' | 'division-round' | 'algebra-settings' | 'algebra-round' | 'topic-settings' | 'topic-round' = 'math'
 
   @state()
   private accessor tables: readonly number[] = []
@@ -85,6 +88,20 @@ export default class MathPractice extends LitElement {
   private accessor algebraProgress: Partial<Record<AlgebraSkill, number>> = {}
 
   private algebraTaskStartedAt: number | undefined
+
+  @state()
+  private accessor topic: MathTopic = 'linear-graphs'
+
+  @state()
+  private accessor topicSkills: readonly string[] = [...mathTopicDefinitions['linear-graphs'].skills]
+
+  @state()
+  private accessor topicQuestions: readonly MathTopicQuestion[] = []
+
+  @state()
+  private accessor topicProgress: Partial<Record<string, number>> = {}
+
+  private topicTaskStartedAt: number | undefined
 
   @state()
   private accessor savedDivision: readonly DivisionProblem[] = []
@@ -142,6 +159,15 @@ export default class MathPractice extends LitElement {
     }
   }
 
+  private async reloadMathTopicProgress (): Promise<void> {
+    if (!this.store || !this.workspaceUrl) return
+    try {
+      this.topicProgress = await loadMathTopicProgress(this.store, this.workspaceUrl, this.topic)
+    } catch (error) {
+      this.saveError = error instanceof Error ? error.message : String(error)
+    }
+  }
+
   private async reloadSaved (): Promise<void> {
     const { store, workspaceUrl, storageRevision } = this
     if (!store || !workspaceUrl || this.pendingWrites) return
@@ -192,12 +218,27 @@ export default class MathPractice extends LitElement {
     }
     try {
       const completedAt = new Date()
+      let skillLevelAdvanced = false
       await savePracticeSummary(store, workspaceUrl, { ...event.detail, completedAt })
       if (event.detail.activityType === 'algebra' && event.detail.skillScores) {
+        skillLevelAdvanced = Object.entries(event.detail.skillScores).some(([skill, score]) =>
+          algebraDifficultyForCorrect(this.algebraProgress[skill as AlgebraSkill] ?? 0 + (score ?? 0)) >
+          algebraDifficultyForCorrect(this.algebraProgress[skill as AlgebraSkill] ?? 0)
+        )
         this.algebraProgress = Object.entries(event.detail.skillScores).reduce((progress, [skill, score]) => ({
           ...progress,
           [skill as AlgebraSkill]: (progress[skill as AlgebraSkill] ?? 0) + (score ?? 0)
         }), { ...this.algebraProgress })
+      }
+      if (event.detail.topic && event.detail.skillScores) {
+        skillLevelAdvanced = Object.entries(event.detail.skillScores).some(([skill, score]) =>
+          mathTopicDifficultyForCorrect(this.topicProgress[skill] ?? 0 + (score ?? 0)) >
+          mathTopicDifficultyForCorrect(this.topicProgress[skill] ?? 0)
+        )
+        this.topicProgress = Object.entries(event.detail.skillScores).reduce((progress, [skill, score]) => ({
+          ...progress,
+          [skill]: (progress[skill] ?? 0) + (score ?? 0)
+        }), { ...this.topicProgress })
       }
       if (this.user) {
         const activity = encodeURIComponent(event.detail.activityType)
@@ -210,11 +251,13 @@ export default class MathPractice extends LitElement {
           this.user,
           event.detail.outOf
         )
-        if (event.detail.outOf > 0 && event.detail.score / event.detail.outOf >= 0.9) {
+        if (skillLevelAdvanced || (event.detail.outOf > 0 && event.detail.score / event.detail.outOf >= 0.9)) {
           this.dispatchEvent(new CustomEvent('questionaire-pokemon-celebration', {
             detail: {
               progress,
-              percentage: Math.round(event.detail.score / event.detail.outOf * 100)
+              percentage: Math.round(event.detail.score / event.detail.outOf * 100),
+              headline: skillLevelAdvanced ? 'New practice level!' : undefined,
+              message: skillLevelAdvanced ? 'You reached 100 correct answers in a skill!' : undefined
             },
             bubbles: true,
             composed: true
@@ -322,6 +365,28 @@ export default class MathPractice extends LitElement {
     this.algebraQuestions = questions
     this.algebraTaskStartedAt = this.activityResource ? performance.now() : undefined
     this.screen = 'algebra-round'
+  }
+
+  private openTopic (topic: MathTopic): void {
+    this.topic = topic
+    this.topicSkills = [...mathTopicDefinitions[topic].skills]
+    this.topicProgress = {}
+    this.screen = 'topic-settings'
+    void this.reloadMathTopicProgress()
+  }
+
+  private startTopic (): void {
+    const questions = selectMathTopicRound(
+      this.topic,
+      this.topicSkills,
+      Math.random,
+      this.initialQuestionCount,
+      mathTopicLevelsForProgress(this.topic, this.topicProgress)
+    )
+    if (!questions.length) return
+    this.topicQuestions = questions
+    this.topicTaskStartedAt = this.activityResource ? performance.now() : undefined
+    this.screen = 'topic-round'
   }
 
   protected willUpdate (changed: PropertyValues): void {
@@ -461,6 +526,29 @@ export default class MathPractice extends LitElement {
         </questionaire-algebra-round>${saveStatus}${celebration}
       `
     }
+    if (this.screen === 'topic-settings') {
+      return html`
+        <questionaire-math-topic-settings
+          .topic=${this.topic}
+          .skills=${this.topicSkills}
+          .progress=${this.topicProgress}
+          @math-topic-selection=${(event: CustomEvent<string[]>) => { this.topicSkills = event.detail }}
+          @math-topic-start=${this.startTopic}
+          @math-topic-back=${() => { this.screen = 'math' }}>
+        </questionaire-math-topic-settings>
+      `
+    }
+    if (this.screen === 'topic-round') {
+      return html`
+        <questionaire-math-topic-round
+          .topic=${this.topic}
+          .questions=${this.topicQuestions}
+          .taskStartedAt=${this.topicTaskStartedAt}
+          @math-topic-back=${() => { this.screen = 'topic-settings' }}
+          @math-topic-complete=${this.saveSummary}>
+        </questionaire-math-topic-round>${saveStatus}${celebration}
+      `
+    }
     return html`
       <header>
         <p class="eyebrow">Learning workspace</p>
@@ -477,6 +565,17 @@ export default class MathPractice extends LitElement {
             Open Times tables
           </solid-ui-button>
         </article>
+        ${mathTopics.map(topic => html`
+          <article>
+            <icon-lucide-calculator aria-hidden="true"></icon-lucide-calculator>
+            <h3>${mathTopicDefinitions[topic].title}</h3>
+            <p>${mathTopicDefinitions[topic].description}</p>
+            <solid-ui-button variant="primary" aria-label=${`Open ${mathTopicDefinitions[topic].title}`}
+              @click=${() => this.openTopic(topic)}>
+              Open ${mathTopicDefinitions[topic].title}
+            </solid-ui-button>
+          </article>
+        `)}
         <article>
           <icon-lucide-calculator aria-hidden="true"></icon-lucide-calculator>
           <h3>Algebra mechanics</h3>

@@ -3,6 +3,7 @@ import { buildTurtleDocument, createContainerIfMissing, ensureTrailingSlash } fr
 import { factKey, timesTablesFacts, type MultiplicationFact, type TimesTablesAttempt } from './timesTables'
 import { divisionProblemKey, divisionProblems, type DivisionAttempt, type DivisionProblem } from './division'
 import { algebraSkills, type AlgebraSkill } from './algebra'
+import { mathTopicDefinitions, type MathTopic } from './mathTopics'
 
 const rdf = Namespace('http://www.w3.org/1999/02/22-rdf-syntax-ns#')
 const dct = Namespace('http://purl.org/dc/terms/')
@@ -77,6 +78,7 @@ export interface PracticeSummary<ActivityType extends string = string> {
   readonly perfect?: boolean
   readonly skill?: AlgebraSkill
   readonly skillScores?: Partial<Record<AlgebraSkill, number>>
+  readonly topic?: MathTopic
   readonly completedAt?: Date
 }
 
@@ -124,6 +126,7 @@ export async function loadAlgebraProgress (store: LiveStore, workspaceUrl: strin
       if (response.status === 404) return
       throw podError('load', Object.assign(new Error(`HTTP ${response.status}`), { status: response.status }))
     }
+
     if (response.responseText === undefined) throw new Error('The Pod did not return Turtle text.')
     const summary = graph()
     parse(response.responseText, summary, document.uri, 'text/turtle')
@@ -148,6 +151,54 @@ export async function loadAlgebraProgress (store: LiveStore, workspaceUrl: strin
         progress[skill] += score
       }
     }
+  }))
+  return progress
+}
+
+export async function loadMathTopicProgress (
+  store: LiveStore,
+  workspaceUrl: string,
+  topic: MathTopic
+): Promise<Record<string, number>> {
+  const progress = Object.fromEntries(mathTopicDefinitions[topic].skills.map(skill => [skill, 0]))
+  const location = summaryPaths(workspaceUrl)
+  const container = sym(location.summaries)
+  const containerResponse = await store.fetcher.webOperation('GET', location.summaries, {
+    headers: { Accept: 'text/turtle' }, cache: 'no-cache'
+  })
+  if (containerResponse.status === 404) return progress
+  if (!containerResponse.ok) throw podError('load', Object.assign(new Error(`HTTP ${containerResponse.status}`), { status: containerResponse.status }))
+  if (containerResponse.responseText === undefined) throw new Error('The Pod did not return Turtle text.')
+  const index = graph()
+  parse(containerResponse.responseText, index, location.summaries, 'text/turtle')
+  const documents = index.each(container, ldp('contains')).filter(term =>
+    term.termType === 'NamedNode' && term.value.endsWith('.ttl')
+  )
+  await Promise.all(documents.map(async term => {
+    const document = sym(term.value)
+    const response = await store.fetcher.webOperation('GET', document.uri, {
+      headers: { Accept: 'text/turtle' }, cache: 'no-cache'
+    })
+    if (!response.ok) {
+      if (response.status === 404) return
+      throw podError('load', Object.assign(new Error(`HTTP ${response.status}`), { status: response.status }))
+    }
+    if (response.responseText === undefined) throw new Error('The Pod did not return Turtle text.')
+    const summary = graph()
+    parse(response.responseText, summary, document.uri, 'text/turtle')
+    const record = sym(`${document.uri}#summary`)
+    if (summary.any(record, dct('type'), undefined, document)?.value !== topic) return
+    const description = summary.any(record, dct('description'), undefined, document)?.value
+    if (!description) return
+    let scores: Record<string, number>
+    try {
+      scores = JSON.parse(description) as Record<string, number>
+    } catch {
+      return
+    }
+    mathTopicDefinitions[topic].skills.forEach(skill => {
+      if (typeof scores[skill] === 'number' && scores[skill] > 0) progress[skill] += scores[skill]
+    })
   }))
   return progress
 }

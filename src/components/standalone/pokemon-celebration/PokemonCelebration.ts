@@ -13,6 +13,12 @@ export default class PokemonCelebration extends LitElement {
   @property({ type: Number })
   accessor percentage = 90
 
+  @property()
+  accessor headline = 'Great work!'
+
+  @property()
+  accessor message = ''
+
   private removalTimer: ReturnType<typeof setTimeout> | undefined
 
   protected firstUpdated (): void {
@@ -32,9 +38,9 @@ export default class PokemonCelebration extends LitElement {
         <div class="card">
           <div class="sparkles" aria-hidden="true">✦ ✧ ✦</div>
           <img src=${pokemon.sprite ?? ''} alt="">
-          <strong>Great work!</strong>
+          <strong>${this.headline}</strong>
           <span>${this.percentage}% correct</span>
-          <small>${pokemon.name} is celebrating with you!</small>
+          <small>${this.message || `${pokemon.name} is celebrating with you!`}</small>
         </div>
       </div>
     `

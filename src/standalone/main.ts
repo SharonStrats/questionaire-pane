@@ -153,11 +153,18 @@ app.addEventListener('questionaire-standalone-home', () => {
   returnToHome()
 })
 app.addEventListener('questionaire-pokemon-celebration', event => {
-  const detail = (event as CustomEvent<{ progress: import('../service/pokemonProgress').PokemonProgress, percentage: number }>).detail
+  const detail = (event as CustomEvent<{
+    progress: import('../service/pokemonProgress').PokemonProgress
+    percentage: number
+    headline?: string
+    message?: string
+  }>).detail
   if (!detail?.progress) return
   const celebration = new PokemonCelebration()
   celebration.progress = detail.progress
   celebration.percentage = detail.percentage
+  if (detail.headline) celebration.headline = detail.headline
+  if (detail.message) celebration.message = detail.message
   document.body.append(celebration)
 })
 const completeActiveStudyModuleStep = async (event: Event) => {
