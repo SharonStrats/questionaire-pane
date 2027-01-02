@@ -775,20 +775,19 @@ async function createWritingPractice (
 
 function requestQuestionnaireWorkspaceConsent (): Promise<boolean> {
   return new Promise(resolve => {
-    const dialog = new WorkspaceConsentDialog()
     let settled = false
     const settle = (accepted: boolean) => {
       if (settled) return
       settled = true
       resolve(accepted)
     }
-    dialog.onContinue = () => settle(true)
-    dialog.onDecline = () => settle(false)
-    dialog.onClose = () => {
-      settle(false)
-      dialog.remove()
-    }
-    document.body.appendChild(dialog)
+    showDialog(WorkspaceConsentDialog, {
+      props: {
+        onContinue: () => settle(true),
+        onDecline: () => settle(false)
+      },
+      onClose: () => settle(false)
+    })
   })
 }
 

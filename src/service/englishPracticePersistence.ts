@@ -58,6 +58,7 @@ export interface SentenceWorkshopAttempt {
   sourceAttemptId: string
   originalParagraph: string
   revisedParagraph: string
+  selectedIndex?: number
   sentences: SentenceWorkshopSentence[]
   linkReview?: SentenceWorkshopLinkReview
   createdAt: string
@@ -523,6 +524,9 @@ export async function saveSentenceWorkshopAttempt (
       target.add(subject, quiz('sourceParagraph'), englishPracticeAttemptResource(workspaceUrl, sourceAttempt), document)
       target.add(subject, quiz('originalText'), literal(attempt.originalParagraph), document)
       target.add(subject, quiz('revision'), literal(attempt.revisedParagraph), document)
+      if (attempt.selectedIndex !== undefined) {
+        target.add(subject, quiz('selectedIndex'), literal(String(attempt.selectedIndex)), document)
+      }
       target.add(subject, quiz('createdAt'), literal(attempt.createdAt), document)
       attempt.sentences.forEach(sentence => {
         const resource = blankNode()
@@ -572,6 +576,8 @@ export async function loadSentenceWorkshopAttempts (
     if (!source || source.termType !== 'NamedNode' || (source as NamedNode).uri !== sourceUri) return undefined
     const originalParagraph = requiredLiteral(store, subject, 'originalText', document)
     const revisedParagraph = requiredLiteral(store, subject, 'revision', document)
+    const selectedIndexValue = store.anyValue(subject, quiz('selectedIndex'), undefined, document)
+    const selectedIndex = selectedIndexValue === undefined ? undefined : Number(selectedIndexValue)
     const createdAt = requiredLiteral(store, subject, 'createdAt', document)
     const id = document.uri.split('/').pop()?.replace(/\.ttl$/, '') ?? ''
     const sentences = store.each(subject, quiz('sentence'), undefined, document).map(resource => {
@@ -612,11 +618,16 @@ export async function loadSentenceWorkshopAttempts (
     if (!/^[a-zA-Z0-9-]+$/.test(id) || !Number.isFinite(Date.parse(createdAt))) {
       throw new Error('Invalid Sentence Workshop attempt metadata.')
     }
+    if (selectedIndex !== undefined &&
+        (!Number.isInteger(selectedIndex) || selectedIndex < 0 || selectedIndex >= sentences.length)) {
+      throw new Error('Invalid Sentence Workshop selected sentence.')
+    }
     return {
       id,
       sourceAttemptId: sourceAttempt.id,
       originalParagraph,
       revisedParagraph,
+      ...(selectedIndex === undefined ? {} : { selectedIndex }),
       sentences,
       ...(linkReview ? { linkReview } : {}),
       createdAt

@@ -152,6 +152,9 @@ export default class EnglishPractice extends WebComponent {
   private accessor showSentenceWorkshop = false
 
   @state()
+  private accessor reviewingSavedAttempt = false
+
+  @state()
   private accessor sentenceWorkshopAttempt: SentenceWorkshopAttempt | undefined
 
   @state()
@@ -658,6 +661,7 @@ export default class EnglishPractice extends WebComponent {
     this.pendingAttempt = undefined
     this.showDrafts = false
     this.showHistory = false
+    this.reviewingSavedAttempt = false
     this.resetReading()
     this.draftDirty = false
     this.draftStatus = 'Draft restored from your Pod.'
@@ -694,10 +698,11 @@ export default class EnglishPractice extends WebComponent {
     if (attempt.practiceType === 'paragraph' && attempt.promptId === customParagraphPromptId) {
       this.customParagraphPrompt = attempt.prompt
     }
-    this.responseText = attempt.practiceType === 'paragraph' ? '' : attempt.response
+    this.responseText = attempt.response
     this.feedbackAttempt = attempt
     this.feedback = attempt.feedback
     this.showHistory = false
+    this.reviewingSavedAttempt = true
     void this.loadSentenceWorkshopForAttempt(attempt)
     if (attempt.practiceType === 'essay') this.scheduleDraftSave()
   }
@@ -762,6 +767,7 @@ export default class EnglishPractice extends WebComponent {
           sourceAttemptId: this.feedbackAttempt.id,
           originalParagraph: this.feedbackAttempt.response,
           revisedParagraph: event.detail.paragraph,
+          selectedIndex: event.detail.selectedIndex,
           sentences: event.detail.sentences,
           ...(event.detail.linkReview ? { linkReview: event.detail.linkReview } : {}),
           createdAt: new Date().toISOString()
@@ -773,6 +779,7 @@ export default class EnglishPractice extends WebComponent {
     }
     this.showSentenceWorkshop = false
     this.sentenceWorkshopAttempt = undefined
+    this.reviewingSavedAttempt = false
     this.responseText = event.detail.paragraph
     this.feedback = undefined
     this.feedbackAttempt = undefined
@@ -782,6 +789,7 @@ export default class EnglishPractice extends WebComponent {
 
   private async assess (): Promise<void> {
     if (!this.endpoint || !this.responseText.trim() || !this.selectedPrompt.prompt.trim() || this.pendingAttempt || this.loading) return
+    this.reviewingSavedAttempt = false
     this.loading = true
     try {
       if (!await this.flushPendingSave()) return
@@ -1125,7 +1133,7 @@ export default class EnglishPractice extends WebComponent {
           ` : nothing}
         </section>
         ${this.feedbackAttempt ? html`
-          <details class="english-practice-submitted-writing">
+          <details class="english-practice-submitted-writing" ?open=${this.reviewingSavedAttempt}>
             <summary>View your ${writingLabel}</summary>
             <div>
               <h2>Your ${writingLabel}</h2>

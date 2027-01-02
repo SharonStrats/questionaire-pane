@@ -21,6 +21,7 @@ interface SentenceEntry {
 
 export interface SentenceWorkshopCompletedDetail {
   paragraph: string
+  selectedIndex: number
   sentences: Array<{
     originalText: string
     revision: string
@@ -135,13 +136,17 @@ export default class SentenceWorkshop extends WebComponent {
           reviewed: saved?.reviewed ?? false
         }
       })
+      this.selectedIndex = Math.min(
+        Math.max(this.initialAttempt.selectedIndex ?? 0, 0),
+        Math.max(this.sentences.length - 1, 0)
+      )
       this.linkSentencePositions = this.initialAttempt.linkReview?.positions ?? []
       if (this.initialAttempt.linkReview) {
         this.linkAssessment = this.initialAttempt.linkReview.assessment
         this.linkRevision = this.initialAttempt.linkReview.revision
         this.linkReviewed = this.initialAttempt.linkReview.reviewed
         this.linkRevisionEvaluated = Boolean(this.initialAttempt.linkReview.assessment)
-        this.showLinkWorkshop = false
+        this.showLinkWorkshop = true
       }
     }
   }
@@ -308,6 +313,7 @@ export default class SentenceWorkshop extends WebComponent {
       composed: true,
       detail: {
         paragraph: this.assembledParagraph(),
+        selectedIndex: this.selectedIndex,
         sentences: this.sentences.map((sentence, position) => ({
           originalText: sentence.original,
           revision: sentence.revision.trim() || sentence.original,

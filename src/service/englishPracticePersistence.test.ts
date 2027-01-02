@@ -7,6 +7,7 @@ import {
   loadEnglishPracticeDrafts,
   deleteEnglishPracticeDraft,
   saveEnglishPracticeAttempt,
+  loadSentenceWorkshopAttempts,
   saveSentenceWorkshopAttempt,
   saveEnglishPracticeDraft,
   type EnglishPracticeAttempt,
@@ -273,6 +274,7 @@ describe('English practice Pod persistence', () => {
       sourceAttemptId: source.id,
       originalParagraph: source.response,
       revisedParagraph: 'A revised paragraph.',
+      selectedIndex: 0,
       createdAt: '2026-11-18T10:05:00.000Z',
       sentences: [{
         position: 0,
@@ -302,7 +304,11 @@ describe('English practice Pod persistence', () => {
     expect(resource?.data).toContain('SentenceWorkshopAttempt')
     expect(resource?.data).toContain('sourceParagraph')
     expect(resource?.data).toContain('Attempt source was revised.')
+    expect(resource?.data).toContain('selectedIndex')
     expect(resource?.data).toContain('linkReview')
     expect(resource?.data).toContain('The ideas connect clearly.')
+    await expect(loadSentenceWorkshopAttempts(store, user, workspace, source)).resolves.toMatchObject([
+      { id: 'source-workshop', selectedIndex: 0 }
+    ])
   })
 })
