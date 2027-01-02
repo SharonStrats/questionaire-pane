@@ -29,13 +29,13 @@ export const fractionCategories: readonly FractionCategory[] = [
 
 export function selectFractionRound (
   operation: FractionOperation | 'both' = 'both',
-  category: FractionCategory | 'all' = 'all',
+  category: FractionCategory = 'mixed-denominators',
   random = Math.random,
   count = 10
 ): FractionExample[] {
   const pool = fractionExamples.filter(example =>
     (operation === 'both' || example.operation === operation) &&
-    (category === 'all' || category === 'mixed-denominators' ||
+    (category === 'mixed-denominators' ||
       example.category === category)
   ).slice()
   const selected = Math.min(count, pool.length)
@@ -48,6 +48,25 @@ export function selectFractionRound (
 
 export function fractionAnswerIsCorrect (example: FractionExample, numerator: number, denominator: number): boolean {
   return denominator !== 0 && numerator * example.answer.denominator === example.answer.numerator * denominator
+}
+
+export function fractionRequiresMixedNumber (example: FractionExample): boolean {
+  return example.answer.numerator > example.answer.denominator
+}
+
+export function mixedFractionAnswerIsCorrect (
+  example: FractionExample,
+  whole: number,
+  numerator: number,
+  denominator: number
+): boolean {
+  return fractionRequiresMixedNumber(example) &&
+    Number.isInteger(whole) && whole >= 0 &&
+    Number.isInteger(numerator) && numerator >= 0 &&
+    Number.isInteger(denominator) && denominator > 0 &&
+    numerator < denominator &&
+    (whole * denominator + numerator) * example.answer.denominator ===
+      example.answer.numerator * denominator
 }
 
 export interface FractionAttempt {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  fractionAnswerIsCorrect, fractionExamples, recordFractionAttempt, selectFractionRound
+  fractionAnswerIsCorrect, fractionExamples, fractionRequiresMixedNumber,
+  mixedFractionAnswerIsCorrect, recordFractionAttempt, selectFractionRound
 } from './fractions'
 
 describe('fraction examples', () => {
@@ -26,6 +27,25 @@ describe('fraction examples', () => {
     expect(fractionAnswerIsCorrect(example, example.answer.numerator * 2, example.answer.denominator * 2)).toBe(true)
     expect(recordFractionAttempt(example, example.answer.numerator, example.answer.denominator, 1234)).toMatchObject({
       correct: true, elapsedMs: 1234
+    })
+  })
+
+  it('requires and validates a second mixed-number step for improper positive answers', () => {
+    const example = fractionExamples.find(item => item.answer.numerator === 23 && item.answer.denominator === 18)
+    expect(example).toBeDefined()
+    expect(fractionRequiresMixedNumber(example!)).toBe(true)
+    expect(mixedFractionAnswerIsCorrect(example!, 1, 5, 18)).toBe(true)
+    expect(mixedFractionAnswerIsCorrect(example!, 1, 23, 18)).toBe(false)
+  })
+
+  it('stores the mathematically correct answer for every fraction example', () => {
+    fractionExamples.forEach(example => {
+      const left = example.left.numerator * example.right.denominator
+      const right = example.right.numerator * example.left.denominator
+      const commonDenominator = example.left.denominator * example.right.denominator
+      const expectedNumerator = example.operation === 'addition' ? left + right : left - right
+      expect(expectedNumerator * example.answer.denominator)
+        .toBe(example.answer.numerator * commonDenominator)
     })
   })
 })

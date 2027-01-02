@@ -1,11 +1,203 @@
-:host { display: grid; gap: 24px; color: var(--solid-ui-color-gray-900, #252238); }
-header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
-h1, h2, p { margin: 0; } h1, h2 { font-weight: 600; } h1 { font-size: 1.75rem; } h2 { font-size: 1.125rem; }
-section { display: grid; gap: 12px; padding: 20px; border: 1px solid var(--solid-ui-color-gray-200, #e5e3eb); border-radius: 12px; background: #fff; }
-progress { width: 100%; accent-color: var(--solid-ui-color-primary, #6656d1); }
-.prompt { margin: 16px 0 8px; font-size: 2.5rem; font-weight: 600; text-align: center; }
-form { display: grid; gap: 12px; width: 100%; max-width: 360px; margin-inline: auto; }
-.answer { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-input { box-sizing: border-box; min-height: 44px; padding: 8px 12px; border: 1px solid #77758b; border-radius: 8px; font: inherit; }
-.fraction-line { border-top: 2px solid currentColor; }
-.correction { padding: 12px; border-radius: 8px; background: var(--solid-ui-color-violet-50, #f0edff); }
+:host {
+  display: grid;
+  gap: 24px;
+  color: var(--solid-ui-color-gray-900, #252238);
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  h1, h2, p {
+    margin: 0;
+  }
+
+  h1, h2 {
+    font-weight: 600;
+  }
+
+  h1 {
+    font-size: 1.75rem;
+  }
+
+  .fraction-card {
+    display: grid;
+    gap: 24px;
+    padding: 28px;
+    border: 1px solid var(--solid-ui-color-gray-200, #e5e3eb);
+    border-radius: 24px;
+    background: var(--solid-ui-color-white, #ffffff);
+  }
+
+  .card-header {
+    display: grid;
+    gap: 12px;
+  }
+
+  .card-header h2 {
+    color: var(--solid-ui-color-navy-900, #1d2748);
+    font-size: 1.125rem;
+  }
+
+  progress {
+    width: 100%;
+    height: 9px;
+    accent-color: var(--solid-ui-color-gray-500, #8a8a8a);
+  }
+
+  .fraction-question {
+    display: grid;
+    gap: 14px;
+    padding: 34px 20px;
+    border: 1px solid var(--solid-ui-color-lavender-200, #e9e5ff);
+    border-radius: 18px;
+    background: var(--solid-ui-color-lavender-50, #f4f1ff);
+    color: var(--solid-ui-color-purple-700, #5544b8);
+    text-align: center;
+  }
+
+  .fraction-question p {
+    font-size: 1.125rem;
+    font-weight: 600;
+  }
+
+  .problem {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 30px;
+    color: var(--solid-ui-color-navy-900, #1d2748);
+  }
+
+  .fraction {
+    display: grid;
+    justify-items: center;
+    min-width: 72px;
+    font-size: 3.75rem;
+    font-weight: 600;
+    line-height: 1;
+  }
+
+  .fraction strong {
+    width: 100%;
+    padding-bottom: 8px;
+    border-bottom: 2px solid currentColor;
+  }
+
+  .fraction span {
+    padding-top: 8px;
+  }
+
+  .operator {
+    font-size: 3.5rem;
+  }
+
+  form {
+    display: grid;
+    justify-items: center;
+    gap: 12px;
+    width: 100%;
+    margin-inline: auto;
+  }
+
+  .answer-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .answer {
+    display: grid;
+    gap: 10px;
+    width: 86px;
+    gap: 0;
+  }
+
+  .mixed-answer {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .mixed-answer > input {
+    width: 86px;
+  }
+
+  input {
+    box-sizing: border-box;
+    width: 86px;
+    min-height: 64px;
+    padding: 8px 12px;
+    border: 1px solid var(--solid-ui-color-gray-300, #c8cfe0);
+    border-radius: 14px;
+    color: var(--solid-ui-color-navy-900, #1d2748);
+    font: inherit;
+    font-size: 1.5rem;
+    text-align: center;
+  }
+
+  .answer input:first-child {
+    border-bottom: 2px solid var(--solid-ui-color-navy-900, #1d2748);
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  .answer input:last-child {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+  }
+
+  .answer-help {
+    color: var(--solid-ui-color-gray-600, #596783);
+    font-size: 1rem;
+    text-align: center;
+  }
+
+  solid-ui-button {
+    margin-top: 4px;
+
+    icon-lucide-chevron-right {
+      width: 18px;
+      height: 18px;
+    }
+  }
+
+  .correction {
+    padding: 12px;
+    border-radius: 8px;
+    background: var(--solid-ui-color-lavender-50, #f0edff);
+  }
+
+  .example-toggle {
+    padding-top: 18px;
+    border-top: 1px solid var(--solid-ui-color-gray-200, #e5e3eb);
+  }
+
+  .example-toggle button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--solid-ui-color-purple-700, #5544b8);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .example-toggle icon-lucide-lightbulb {
+    width: 18px;
+    height: 18px;
+  }
+
+  .example-toggle p {
+    margin-top: 12px;
+    color: var(--solid-ui-color-gray-600, #596783);
+  }
+}

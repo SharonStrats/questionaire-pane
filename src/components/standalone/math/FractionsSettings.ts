@@ -9,12 +9,12 @@ import 'solid-ui/components/combobox'
 export default class FractionsSettings extends LitElement {
   static styles = styles
   @property({ type: String }) accessor operation: FractionOperation | 'both' = 'both'
-  @property({ type: String }) accessor category: FractionCategory | 'all' = 'all'
+  @property({ type: String }) accessor category: FractionCategory = 'mixed-denominators'
 
   private changed (event: Event, name: 'operation' | 'category'): void {
     const value = (event.currentTarget as HTMLElement & { value?: string }).value
     if (name === 'operation') this.operation = (value || 'both') as FractionOperation | 'both'
-    else this.category = (value || 'all') as FractionCategory | 'all'
+    else this.category = (value || 'mixed-denominators') as FractionCategory
     this.dispatchEvent(new CustomEvent('fractions-selection', {
       detail: { operation: this.operation, category: this.category }
     }))
@@ -41,7 +41,6 @@ export default class FractionsSettings extends LitElement {
           <label>Denominators
             <solid-ui-combobox aria-label="Denominators" .value=${this.category}
               @change=${(event: Event) => this.changed(event, 'category')}>
-              <solid-ui-combobox-option value="all">All denominators</solid-ui-combobox-option>
               <solid-ui-combobox-option value="same-denominator">Same denominator</solid-ui-combobox-option>
               <solid-ui-combobox-option value="different-denominators">Different denominators</solid-ui-combobox-option>
               <solid-ui-combobox-option value="mixed-denominators">Mixed denominators</solid-ui-combobox-option>

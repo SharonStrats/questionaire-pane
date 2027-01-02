@@ -90,7 +90,7 @@ it('shows the Math Practice hero, opens Fractions settings, and starts a fractio
   await math.updateComplete
   const round = root.querySelector<FractionsRound>('questionaire-fractions-round')!
   await round.updateComplete
-  expect(round.shadowRoot?.querySelector('h2')?.textContent).toBe('Question 1 of 10')
+  expect(round.shadowRoot?.querySelector('h2')?.textContent).toBe('Card 1 of 10')
   expect(round.shadowRoot?.querySelector('#numerator')).not.toBeNull()
   expect(round.shadowRoot?.querySelector('#denominator')).not.toBeNull()
 })

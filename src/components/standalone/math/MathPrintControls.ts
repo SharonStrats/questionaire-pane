@@ -5,20 +5,20 @@ import QuestionairePrintDialog from '../questionaire-print/QuestionairePrintDial
 import { mathWorksheetMarkdown, type MathWorksheetData } from './MathWorksheet'
 import styles from './MathPrintControls.styles.css'
 import 'solid-ui/components/button'
-import 'solid-ui/components/input'
+import '~icons/lucide/printer'
 
 @customElement('questionaire-math-print-controls')
 export default class MathPrintControls extends LitElement {
   static styles = styles
-  @property({ attribute: false }) accessor buildWorksheet: (() => MathWorksheetData) | undefined
-  @property({ type: Number }) accessor maximum = 30
+  @property({ attribute: false }) accessor buildWorksheet: ((count: number) => MathWorksheetData) | undefined
+  @property({ type: Number }) accessor maximum = 50
   @property({ type: Number }) accessor defaultCount = 10
 
-  private print (): void {
+  private preview (): void {
     if (!this.buildWorksheet) return
-    const data = this.buildWorksheet()
-    const count = Math.max(1, Math.min(this.maximum, Number(this.renderRoot.querySelector<HTMLInputElement>('input')?.value) || this.defaultCount))
-    const questions = data.questions.slice(0, count)
+    const count = Number(this.renderRoot.querySelector<HTMLSelectElement>('select')?.value) || this.defaultCount
+    const data = this.buildWorksheet(count)
+    const questions = data.questions.slice(0, Math.min(this.maximum, count))
     if (!questions.length) return
     showDialog<QuestionairePrintDialog>(QuestionairePrintDialog, {
       props: {
@@ -33,13 +33,20 @@ export default class MathPrintControls extends LitElement {
   render () {
     return html`
       <section aria-labelledby="math-print-heading">
-        <h2 id="math-print-heading">Printable worksheet</h2>
-        <p>Choose how many questions to print, then print or download the worksheet.</p>
+        <h2 id="math-print-heading"><icon-lucide-printer aria-hidden="true"></icon-lucide-printer>Make a worksheet</h2>
         <label>
           Number of questions
-          <input type="number" min="1" max=${this.maximum} .value=${String(this.defaultCount)}>
+          <select aria-label="Number of questions" .value=${String(this.defaultCount)}>
+            ${Array.from({ length: (this.maximum - 10) / 5 + 1 }, (_value, index) => {
+              const count = 10 + index * 5
+              return html`<option value=${count}>${count} questions</option>`
+            })}
+          </select>
         </label>
-        <solid-ui-button variant="primary" @click=${this.print}>Print worksheet</solid-ui-button>
+        <solid-ui-button variant="primary" @click=${this.preview}>
+          <icon-lucide-printer slot="icon" aria-hidden="true"></icon-lucide-printer>
+          Preview worksheet
+        </solid-ui-button>
       </section>
     `
   }

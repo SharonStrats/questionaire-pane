@@ -7,6 +7,7 @@ import { selectRound, type MultiplicationFact, type TimesTablesAttempt } from '.
 import { selectFractionRound, type FractionCategory, type FractionExample, type FractionOperation } from './fractions'
 import { selectDivisionRound, type DivisionAttempt, type DivisionDifficulty, type DivisionProblem } from './division'
 import { updatePokemonProgress } from '../../../service/pokemonProgress'
+import { showPokemonLevelUp } from '../pokemon-level-up/PokemonLevelUpDialog'
 
 import 'solid-ui/components/button'
 import '~icons/lucide/calculator'
@@ -61,7 +62,7 @@ export default class MathPractice extends LitElement {
   private accessor fractionOperation: FractionOperation | 'both' = 'both'
 
   @state()
-  private accessor fractionCategory: FractionCategory | 'all' = 'all'
+  private accessor fractionCategory: FractionCategory = 'mixed-denominators'
 
   @state()
   private accessor divisionDifficulty: DivisionDifficulty = 'two-by-one'
@@ -155,7 +156,7 @@ export default class MathPractice extends LitElement {
       if (this.user) {
         const activity = encodeURIComponent(event.detail.activityType)
         const attempt = sym(`https://sharonstrats.github.io/solidnext-vocab/vocab/quiz#math-${activity}-${completedAt.toISOString()}`)
-        await updatePokemonProgress(
+        const progress = await updatePokemonProgress(
           store,
           event.detail.score,
           attempt,
@@ -163,6 +164,10 @@ export default class MathPractice extends LitElement {
           this.user,
           event.detail.outOf
         )
+        this.dispatchEvent(new CustomEvent('pokemon-progress-changed', {
+          detail: progress, bubbles: true, composed: true
+        }))
+        await showPokemonLevelUp(store, this.user, progress)
       }
       if (this.activityResource) {
         this.dispatchEvent(new CustomEvent('questionaire-math-practice-submitted', {
@@ -203,21 +208,21 @@ export default class MathPractice extends LitElement {
     this.screen = 'round'
   }
 
-  private worksheet (kind: MathWorksheetData['kind']): MathWorksheetData {
+  private worksheet (kind: MathWorksheetData['kind'], count: number): MathWorksheetData {
     if (kind === 'multiplication') {
-      return { kind, title: 'Times Tables Worksheet', questions: selectRound(this.tables, Math.random, 30) }
+      return { kind, title: 'Times Tables Worksheet', questions: selectRound(this.tables, Math.random, count) }
     }
     if (kind === 'fractions') {
       return {
         kind,
         title: 'Fractions Worksheet',
-        questions: selectFractionRound(this.fractionOperation, this.fractionCategory, Math.random, 30)
+        questions: selectFractionRound(this.fractionOperation, this.fractionCategory, Math.random, count)
       }
     }
     return {
       kind,
       title: 'Long Division Worksheet',
-      questions: selectDivisionRound(this.divisionDifficulty, Math.random, 30)
+      questions: selectDivisionRound(this.divisionDifficulty, Math.random, count)
     }
   }
 
@@ -290,7 +295,7 @@ export default class MathPractice extends LitElement {
           <questionaire-math-planner-button slot="planner" module="multiplication" activityTitle="Math Practice: Times Tables"
             .tables=${this.tables}
             .store=${this.store} .user=${this.user}></questionaire-math-planner-button>
-          <questionaire-math-print-controls slot="print" .buildWorksheet=${() => this.worksheet('multiplication')}></questionaire-math-print-controls>
+          <questionaire-math-print-controls slot="print" .buildWorksheet=${(count: number) => this.worksheet('multiplication', count)}></questionaire-math-print-controls>
         </questionaire-times-tables-settings>
         ${saveStatus}
       `
@@ -312,7 +317,7 @@ export default class MathPractice extends LitElement {
     if (this.screen === 'fractions-settings') {
       return html`
         <questionaire-fractions-settings .operation=${this.fractionOperation} .category=${this.fractionCategory}
-          @fractions-selection=${(event: CustomEvent<{ operation: FractionOperation | 'both', category: FractionCategory | 'all' }>) => {
+          @fractions-selection=${(event: CustomEvent<{ operation: FractionOperation | 'both', category: FractionCategory }>) => {
             this.fractionOperation = event.detail.operation
             this.fractionCategory = event.detail.category
           }}
@@ -320,7 +325,7 @@ export default class MathPractice extends LitElement {
           @fractions-back=${() => { this.screen = 'math' }}>
           <questionaire-math-planner-button slot="planner" module="fractions" activityTitle="Math Practice: Fractions"
             .store=${this.store} .user=${this.user}></questionaire-math-planner-button>
-          <questionaire-math-print-controls slot="print" .buildWorksheet=${() => this.worksheet('fractions')}></questionaire-math-print-controls>
+          <questionaire-math-print-controls slot="print" .buildWorksheet=${(count: number) => this.worksheet('fractions', count)}></questionaire-math-print-controls>
         </questionaire-fractions-settings>
       `
     }
@@ -340,7 +345,7 @@ export default class MathPractice extends LitElement {
         @division-reload=${this.reloadDivision} @division-back=${() => { this.screen = 'math' }}>
         <questionaire-math-planner-button slot="planner" module="division" activityTitle="Math Practice: Long Division"
           .store=${this.store} .user=${this.user}></questionaire-math-planner-button>
-        <questionaire-math-print-controls slot="print" .buildWorksheet=${() => this.worksheet('division')}></questionaire-math-print-controls>
+        <questionaire-math-print-controls slot="print" .buildWorksheet=${(count: number) => this.worksheet('division', count)}></questionaire-math-print-controls>
       </questionaire-division-settings>${saveStatus}`
     }
     if (this.screen === 'division-round') {

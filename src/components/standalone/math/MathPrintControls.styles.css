@@ -1,32 +1,58 @@
 :host {
   display: block;
-  margin-top: 24px;
-  padding: 16px;
+  padding: 30px 38px 28px;
   border: 1px solid var(--solid-ui-color-gray-200, #ddd9e8);
-  border-radius: 8px;
+  border-radius: 34px;
+  background: var(--solid-ui-color-white, #ffffff);
+
   h2 {
-    margin: 0 0 8px;
-    font-size: 1.125rem;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin: 0 0 26px;
+    color: var(--solid-ui-color-navy-900, #1d2748);
+    font-size: 1.875rem;
+    font-weight: 600;
+    letter-spacing: -0.5px;
   }
 
-  p {
-    margin: 0 0 12px;
+  h2 icon-lucide-printer {
+    width: 30px;
+    height: 30px;
+    color: var(--solid-ui-color-purple-600, #5b45d8);
   }
 
   label {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 12px;
+    display: grid;
+    gap: 12px;
+    color: var(--solid-ui-color-navy-900, #1d2748);
+    font-size: 1.5rem;
+    font-weight: 600;
   }
 
-  input {
-    width: 72px;
-    padding: 8px;
+  select {
+    width: 100%;
+    min-height: 70px;
+    padding: 0 48px 0 24px;
+    border: 1px solid var(--solid-ui-color-gray-300, #c8cfe0);
+    border-radius: 18px;
+    background: var(--solid-ui-color-white, #ffffff);
+    color: var(--solid-ui-color-navy-900, #1d2748);
     font: inherit;
+    font-size: 1.5rem;
+    font-weight: 600;
   }
 
-  solid-ui-button + solid-ui-button {
-    margin-left: 8px;
+  solid-ui-button {
+    display: block;
+    margin-top: 20px;
+    --solid-ui-button-width: 100%;
+    font-size: 1.25rem;
+    font-weight: 600;
+
+    icon-lucide-printer {
+      width: 24px;
+      height: 24px;
+    }
   }
 }
