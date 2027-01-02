@@ -1,4 +1,5 @@
 import { appServicesFetch } from './appServicesFetch'
+import { workshopFeedbackHttpMessage, workshopFeedbackSignal, workshopFeedbackTimeout } from './sentenceWorkshopFeedbackError'
 
 export type SentenceLinkWorkshopAssistanceLevel = 'identify' | 'hint' | 'example'
 
@@ -48,27 +49,23 @@ export class SentenceLinkWorkshopClient {
     revision?: string
   }): Promise<SentenceLinkWorkshopResponse> {
     let response: Response
+    const signal = workshopFeedbackSignal()
     try {
       response = await this.requestFetch(this.url, {
         method: 'POST',
+        signal,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(input)
       })
     } catch (error) {
       throw new SentenceLinkWorkshopError(
-        error instanceof Error ? error.message : 'Unable to reach the AI feedback service.',
+        signal.aborted ? workshopFeedbackTimeout
+          : error instanceof Error ? error.message : 'Unable to reach the AI feedback service.',
         'network'
       )
     }
     if (!response.ok) {
-      let message = `Sentence linking review failed with HTTP ${response.status}`
-      try {
-        const body = await response.json() as { message?: unknown }
-        if (typeof body.message === 'string') message = body.message
-      } catch {
-        // Keep the HTTP status when the service did not return JSON.
-      }
-      throw new SentenceLinkWorkshopError(message, 'http')
+      throw new SentenceLinkWorkshopError(await workshopFeedbackHttpMessage(response), 'http')
     }
     const result: unknown = await response.json()
     if (!isResponse(result)) {

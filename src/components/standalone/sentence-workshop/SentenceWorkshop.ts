@@ -10,6 +10,7 @@ import {
 } from '../../../service/sentenceLinkWorkshopClient'
 import type { EssayFeedback } from '../../../service/essayFeedbackClient'
 import type { SentenceWorkshopAttempt } from '../../../service/englishPracticePersistence'
+import { workshopFeedbackUnavailable } from '../../../service/sentenceWorkshopFeedbackError'
 
 interface SentenceEntry {
   original: string
@@ -159,7 +160,11 @@ export default class SentenceWorkshop extends WebComponent {
 
   private async requestAnalysis (assistanceLevel: 'identify' | 'hint' | 'example', revision?: string): Promise<void> {
     const sentence = this.selectedSentence
-    if (!sentence || !this.endpoint) return
+    if (!sentence || this.loading) return
+    if (!this.endpoint) {
+      this.error = workshopFeedbackUnavailable
+      return
+    }
     const sentenceIndex = this.selectedIndex
     this.loading = true
     this.error = ''
@@ -254,7 +259,11 @@ export default class SentenceWorkshop extends WebComponent {
     assistanceLevel: SentenceLinkWorkshopAssistanceLevel,
     revision?: string
   ): Promise<void> {
-    if (this.linkSentences.length < 2 || !this.endpoint) return
+    if (this.linkSentences.length < 2 || this.loading) return
+    if (!this.endpoint) {
+      this.error = workshopFeedbackUnavailable
+      return
+    }
     this.loading = true
     this.error = ''
     try {
@@ -456,6 +465,7 @@ export default class SentenceWorkshop extends WebComponent {
             <p>SENTENCE ${this.selectedIndex + 1} OF ${this.sentences.length}</p>
             <h2 id="sentence-heading">Things to check</h2>
             <div class="sentence-workshop-original">${sentence.original}</div>
+            <div class="sentence-workshop-error" role="alert">${this.error || nothing}</div>
             ${assessment ? html`
               <div class="sentence-workshop-dimensions">
                 ${assessment.dimensions.map(dimension => html`
@@ -503,7 +513,6 @@ export default class SentenceWorkshop extends WebComponent {
                 </button>
               </div>
             `}
-            ${this.error ? html`<p class="sentence-workshop-error" role="alert">${this.error}</p>` : nothing}
             ${this.showLinkWorkshop ? this.renderLinkWorkshop() : nothing}
           </section>
         </div>

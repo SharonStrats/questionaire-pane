@@ -89,6 +89,8 @@ question with the feedback in English attempt history.
 For both essay and paragraph feedback, expand **View your essay** or **View your
 paragraph** to read the submitted response alongside its question. This also
 works when reviewing a saved attempt.
+Sentence Workshop shows a message if AI feedback is unavailable, busy, or the
+app's request limit has been reached. You can retry without losing your edits.
 Both editors also save drafts automatically and provide **Save for later**.
 Open **Saved drafts** to retrieve a paragraph or essay and continue writing it.
 Use **Assign to study tracker** to add the current English prompt to your own
@@ -263,7 +265,10 @@ rmdir standalone-dist/standalone
 
 `solid-logic` is built before `solid-ui`, and the standalone app is built last,
 so the selected branch code is included in the generated assets. Repeat the
-build steps after updating either dependency branch. `VITE_BASE_PATH=/` serves
+build steps after updating either dependency branch. On the SolidOS quiz host,
+use the parent checkout's `scripts/build-quiz` for production rebuilds; a plain
+`npm run build:standalone` without the endpoint leaves AI feedback unavailable.
+`VITE_BASE_PATH=/` serves
 the app at the subdomain root. `VITE_SOLID_APP_SERVICES_ENDPOINT` is a
 build-time, public URL; for a same-origin setup it should match the frontend
 origin. The commands above use the app and dependency repository URLs currently
