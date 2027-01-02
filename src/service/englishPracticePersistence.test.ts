@@ -237,7 +237,10 @@ describe('English practice Pod persistence', () => {
   it('keeps every submitted response and feedback in an ordered history', async () => {
     const { store, documents } = fixture()
     const older = attempt('older', '2026-11-17T10:00:00.000Z')
-    const newer = attempt('newer', '2026-11-18T10:00:00.000Z')
+    const newer = {
+      ...attempt('newer', '2026-11-18T10:00:00.000Z'),
+      activity: sym(`${workspace}paragraph-assignment.ttl`)
+    }
 
     await saveEnglishPracticeAttempt(store, user, workspace, older)
     await saveEnglishPracticeAttempt(store, user, workspace, newer)
@@ -307,8 +310,16 @@ describe('English practice Pod persistence', () => {
     expect(resource?.data).toContain('selectedIndex')
     expect(resource?.data).toContain('linkReview')
     expect(resource?.data).toContain('The ideas connect clearly.')
-    await expect(loadSentenceWorkshopAttempts(store, user, workspace, source)).resolves.toMatchObject([
-      { id: 'source-workshop', selectedIndex: 0 }
-    ])
+    const [restored] = await loadSentenceWorkshopAttempts(store, user, workspace, source)
+    expect(restored).toMatchObject({ id: 'workshop', selectedIndex: 0 })
+    const { linkReview, ...progress } = restored
+    await saveSentenceWorkshopAttempt(store, user, workspace, source, {
+      ...progress,
+      sentences: [{ ...progress.sentences[0], revision: '', reviewed: false }]
+    })
+    const updated = await loadSentenceWorkshopAttempts(store, user, workspace, source)
+    expect(updated).toHaveLength(1)
+    expect(updated[0].sentences[0]).toMatchObject({ revision: '', reviewed: false })
+    expect(updated[0].linkReview).toBeUndefined()
   })
 })

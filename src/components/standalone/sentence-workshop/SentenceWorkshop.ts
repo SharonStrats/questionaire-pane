@@ -112,6 +112,8 @@ export default class SentenceWorkshop extends WebComponent {
   @state()
   private accessor linkSentencePositions: number[] = []
 
+  private saveReviewImmediately = false
+
   protected willUpdate (changed: Map<PropertyKey, unknown>): void {
     if (changed.has('paragraph')) {
       this.sentences = segmentSentences(this.paragraph).map(original => ({ original, revision: '', reviewed: false }))
@@ -130,7 +132,7 @@ export default class SentenceWorkshop extends WebComponent {
         const saved = this.initialAttempt?.sentences.find(sentence => sentence.position === position)
         return {
           original,
-          revision: saved?.revision ?? '',
+          revision: saved?.reviewed && !saved.revision.trim() ? original : saved?.revision ?? '',
           ...(saved?.assessment ? { assessment: saved.assessment } : {}),
           ...(saved?.assessment ? { assistanceLevel: 'identify' as const } : {}),
           reviewed: saved?.reviewed ?? false
@@ -145,7 +147,7 @@ export default class SentenceWorkshop extends WebComponent {
         this.linkAssessment = this.initialAttempt.linkReview.assessment
         this.linkRevision = this.initialAttempt.linkReview.revision
         this.linkReviewed = this.initialAttempt.linkReview.reviewed
-        this.linkRevisionEvaluated = Boolean(this.initialAttempt.linkReview.assessment)
+        this.linkRevisionEvaluated = this.initialAttempt.linkReview.reviewed
         this.showLinkWorkshop = true
       }
     }
@@ -158,6 +160,7 @@ export default class SentenceWorkshop extends WebComponent {
   private async requestAnalysis (assistanceLevel: 'identify' | 'hint' | 'example', revision?: string): Promise<void> {
     const sentence = this.selectedSentence
     if (!sentence || !this.endpoint) return
+    const sentenceIndex = this.selectedIndex
     this.loading = true
     this.error = ''
     try {
@@ -178,12 +181,12 @@ export default class SentenceWorkshop extends WebComponent {
             }
           : undefined,
         sentence: sentence.original,
-        sentenceIndex: this.selectedIndex,
+        sentenceIndex,
         sentenceCount: this.sentences.length,
         assistanceLevel,
         ...(revision !== undefined ? { revision } : {})
       })
-      this.sentences = this.sentences.map((entry, index) => index === this.selectedIndex
+      this.sentences = this.sentences.map((entry, index) => index === sentenceIndex
         ? {
             ...entry,
             assessment,
@@ -202,6 +205,13 @@ export default class SentenceWorkshop extends WebComponent {
   private updateRevision (value: string): void {
     this.sentences = this.sentences.map((entry, index) =>
       index === this.selectedIndex ? { ...entry, revision: value } : entry)
+  }
+
+  private markSentenceReviewed (): void {
+    this.saveReviewImmediately = true
+    this.sentences = this.sentences.map((entry, index) => index === this.selectedIndex
+      ? { ...entry, revision: entry.revision.trim() ? entry.revision : entry.original, reviewed: true }
+      : entry)
   }
 
   private get reviewedSentences (): SentenceEntry[] {
@@ -308,7 +318,24 @@ export default class SentenceWorkshop extends WebComponent {
       this.error = 'Finish reviewing the sentence links before putting your paragraph back together.'
       return
     }
-    this.dispatchEvent(new CustomEvent('questionaire-sentence-workshop-completed', {
+    this.emitProgress('questionaire-sentence-workshop-completed')
+  }
+
+  protected updated (changed: Map<PropertyKey, unknown>): void {
+    if (changed.has('paragraph') || changed.has('initialAttempt') || !this.sentences.length) return
+    if (['sentences', 'selectedIndex', 'showLinkWorkshop', 'linkAssessment', 'linkRevision',
+      'linkReviewed', 'linkRevisionEvaluated'].some(key => changed.has(key))) {
+      const event = this.saveReviewImmediately
+        ? 'questionaire-sentence-workshop-reviewed'
+        : 'questionaire-sentence-workshop-progress'
+      this.saveReviewImmediately = false
+      this.emitProgress(event)
+    }
+  }
+
+  private emitProgress (type: 'questionaire-sentence-workshop-completed' | 'questionaire-sentence-workshop-progress' |
+    'questionaire-sentence-workshop-reviewed'): void {
+    this.dispatchEvent(new CustomEvent(type, {
       bubbles: true,
       composed: true,
       detail: {
@@ -316,21 +343,21 @@ export default class SentenceWorkshop extends WebComponent {
         selectedIndex: this.selectedIndex,
         sentences: this.sentences.map((sentence, position) => ({
           originalText: sentence.original,
-          revision: sentence.revision.trim() || sentence.original,
+          revision: sentence.revision,
           position,
           reviewed: sentence.reviewed,
           ...(sentence.assessment ? { assessment: sentence.assessment } : {})
         })),
-        ...(this.showLinkWorkshop && this.linkAssessment
+        ...(this.showLinkWorkshop
           ? {
               linkReview: {
                 positions: [...this.linkSentencePositions],
                 originalText: this.linkSentences
                   .map(sentence => sentence.revision.trim() || sentence.original)
                   .join(' '),
-                revision: this.linkRevision.trim(),
+                revision: this.linkRevision,
                 reviewed: this.hasCompletedLinkReview,
-                assessment: this.linkAssessment
+                ...(this.linkAssessment ? { assessment: this.linkAssessment } : {})
               }
             }
           : {})
@@ -388,7 +415,8 @@ export default class SentenceWorkshop extends WebComponent {
               Mark links as reviewed
             </button>
           </div>
-        ` : html`<p>Loading the link review…</p>`}
+        ` : this.loading ? html`<p role="status">Loading the link review…</p>`
+          : html`<button type="button" @click=${() => { void this.requestLinkAnalysis('identify') }}>Analyze the links</button>`}
       </section>
     `
   }
@@ -466,10 +494,7 @@ export default class SentenceWorkshop extends WebComponent {
                   @click=${() => { void this.requestAnalysis('identify', sentence.revision) }}>
                   ${this.loading ? 'Evaluating…' : 'Evaluate my revision'}
                 </button>
-                <button type="button" ?disabled=${this.loading} @click=${() => {
-                  this.sentences = this.sentences.map((entry, index) => index === this.selectedIndex
-                    ? { ...entry, reviewed: true } : entry)
-                }}>Mark as reviewed</button>
+                <button type="button" ?disabled=${this.loading} @click=${this.markSentenceReviewed}>Mark as reviewed</button>
               </div>
             ` : html`
               <div class="sentence-workshop-actions">

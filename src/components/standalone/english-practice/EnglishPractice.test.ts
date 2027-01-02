@@ -1,12 +1,14 @@
 // @vitest-environment happy-dom
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { sym, type LiveStore } from 'rdflib'
+import { graph, sym, type LiveStore } from 'rdflib'
 import type EnglishPractice from './EnglishPractice'
 import EnglishPracticeView from '../../../standalone/english-practice/EnglishPracticeView'
+import { SentenceWorkshopClient } from '../../../service/sentenceWorkshopClient'
+import type SentenceWorkshop from '../sentence-workshop/SentenceWorkshop'
 import type {
   EnglishPracticeAttempt, EnglishPracticeDraft,
-  loadEnglishPracticeAttempts, loadEnglishPracticeDraft
+  loadEnglishPracticeAttempts, loadEnglishPracticeDraft, loadSentenceWorkshopAttempts, saveSentenceWorkshopAttempt
 } from '../../../service/englishPracticePersistence'
 import './EnglishPractice'
 
@@ -17,13 +19,17 @@ const mocks = vi.hoisted(() => ({
   assess: vi.fn(),
   loadDraft: vi.fn<typeof loadEnglishPracticeDraft>(async () => undefined),
   loadDrafts: vi.fn(async () => [] as EnglishPracticeDraft[]),
-  loadAttempts: vi.fn<typeof loadEnglishPracticeAttempts>(async () => [])
+  loadAttempts: vi.fn<typeof loadEnglishPracticeAttempts>(async () => []),
+  loadWorkshop: vi.fn<typeof loadSentenceWorkshopAttempts>(async () => []),
+  saveWorkshop: vi.fn<typeof saveSentenceWorkshopAttempt>(async () => undefined)
 }))
 
 vi.mock('../../../service/englishPracticePersistence', () => ({
   loadEnglishPracticeDraft: mocks.loadDraft,
   loadEnglishPracticeDrafts: mocks.loadDrafts,
   loadEnglishPracticeAttempts: mocks.loadAttempts,
+  loadSentenceWorkshopAttempts: mocks.loadWorkshop,
+  saveSentenceWorkshopAttempt: mocks.saveWorkshop,
   saveEnglishPracticeDraft: mocks.saveDraft,
   deleteEnglishPracticeDraft: mocks.deleteDraft,
   saveEnglishPracticeAttempt: mocks.saveAttempt,
@@ -53,10 +59,95 @@ function setResponse (editor: TestFormattedEditor, value: string) {
 
 afterEach(() => {
   document.body.replaceChildren()
+  vi.restoreAllMocks()
   vi.resetAllMocks()
 })
 
 describe('English practice submission', () => {
+  it('reviews the latest matching paragraph and immediately saves reviewed sentences for reopening', async () => {
+    const prompt = 'Explain how the setting shapes the story.'
+    const activity = sym('https://pod.example/workspace/story.ttl')
+    const saved: EnglishPracticeAttempt = {
+      id: 'saved',
+      practiceType: 'paragraph',
+      promptId: 'custom-paragraph',
+      prompt,
+      response: 'The setting creates tension. The storm isolates the characters.',
+      feedback: { overallFeedback: 'Well done.', strengths: [], areasToImprove: [], paragraphFeedback: [], needsReview: false },
+      createdAt: '2026-11-18T10:00:00.000Z'
+    }
+    mocks.loadAttempts.mockResolvedValue([
+      { ...saved, id: 'unrelated', activity: sym('https://pod.example/workspace/another.ttl') },
+      saved,
+      { ...saved, id: 'older', response: 'An older response.' }
+    ])
+    vi.spyOn(SentenceWorkshopClient.prototype, 'assess').mockImplementation(async input => ({
+      sentenceIndex: input.sentenceIndex,
+      originalSentence: input.sentence,
+      dimensions: [],
+      primaryIssue: 'Check the wording.',
+      hint: '',
+      exampleRevision: '',
+      revisionReady: false
+    }))
+    const props = {
+      initialReview: true, initialPromptId: saved.promptId, initialPromptText: prompt,
+      practiceResource: activity, store: graph(), user: sym('https://pod.example/profile#me'),
+      workspaceUrl: 'https://pod.example/workspace/', endpoint: 'https://services.example/feedback'
+    }
+    const openReview = async () => {
+      const view = Object.assign(new EnglishPracticeView(), props)
+      document.body.replaceChildren(view)
+      await view.updateComplete
+      return view.shadowRoot!.querySelector<EnglishPractice>('questionaire-english-practice')!.shadowRoot!
+    }
+    const root = await openReview()
+    await vi.waitFor(() => {
+      expect(root.querySelector('details[open]')?.textContent).toContain(saved.response)
+      expect(root.querySelector<HTMLButtonElement>('.english-paragraph-submission button:last-of-type')?.disabled).toBe(false)
+    })
+    expect(mocks.loadDraft).not.toHaveBeenCalled()
+    root.querySelector<HTMLButtonElement>('.english-paragraph-submission button:last-of-type')!.click()
+    await vi.waitFor(() => expect(root.querySelector('questionaire-sentence-workshop')).not.toBeNull())
+    const workshopElement = root.querySelector<SentenceWorkshop>('questionaire-sentence-workshop')!
+    await workshopElement.updateComplete
+    const workshop = workshopElement.shadowRoot!
+    const click = (label: string) => {
+      Array.from(workshop.querySelectorAll('button')).find(button => button.textContent?.trim() === label)!.click()
+    }
+    const reviewSentence = async (text: string) => {
+      click('Analyse this sentence')
+      await vi.waitFor(() => expect(workshop.querySelector('textarea')).not.toBeNull())
+      const editor = workshop.querySelector('textarea')!
+      editor.value = text
+      editor.dispatchEvent(new Event('input', { bubbles: true }))
+      click('Mark as reviewed')
+      await workshopElement.updateComplete
+    }
+    const rewrite = 'The isolated setting creates tension.'
+    await reviewSentence(rewrite)
+    expect(mocks.saveWorkshop.mock.lastCall?.[4].sentences[0]).toMatchObject({ reviewed: true, revision: rewrite })
+    workshop.querySelectorAll<HTMLButtonElement>('.sentence-workshop-sidebar li button')[1].click()
+    await vi.waitFor(() => expect(workshop.querySelector('[aria-current="true"]')?.textContent).toContain('Sentence 2'))
+    await reviewSentence('  ')
+    const checkpoint = mocks.saveWorkshop.mock.lastCall![4]
+    expect(checkpoint.sentences[1]).toMatchObject({ reviewed: true, revision: 'The storm isolates the characters.' })
+    expect(mocks.saveWorkshop).toHaveBeenLastCalledWith(props.store, props.user, props.workspaceUrl, saved,
+      expect.objectContaining({ selectedIndex: 1, sourceAttemptId: saved.id }))
+    root.querySelector<HTMLButtonElement>('.english-practice-history-button')!.click()
+    await vi.waitFor(() => expect(root.querySelector('questionaire-sentence-workshop')).toBeNull())
+    mocks.loadWorkshop.mockResolvedValue([checkpoint])
+    const reopened = await openReview()
+    await vi.waitFor(() => expect(reopened.querySelector('.english-paragraph-submission button:last-of-type')?.textContent)
+      .toContain('Resume sentence workshop'))
+    reopened.querySelector<HTMLButtonElement>('.english-paragraph-submission button:last-of-type')!.click()
+    const resumed = () => reopened.querySelector('questionaire-sentence-workshop')?.shadowRoot
+    await vi.waitFor(() => expect(resumed()?.querySelector('[aria-current="true"]')?.textContent).toContain('Sentence 2 ✓'))
+    expect(resumed()?.querySelector('textarea')?.value).toBe('The storm isolates the characters.')
+    resumed()?.querySelector<HTMLButtonElement>('.sentence-workshop-sidebar li button')?.click()
+    await vi.waitFor(() => expect(resumed()?.querySelector('textarea')?.value).toBe(rewrite))
+  })
+
   it('opens an assigned prompt and locks prompt selection', async () => {
     const element = document.createElement('questionaire-english-practice') as EnglishPractice
     element.initialPromptId = 'assigned-prompt'

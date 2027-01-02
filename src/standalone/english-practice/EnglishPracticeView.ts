@@ -43,6 +43,12 @@ export default class EnglishPracticeView extends WebComponent {
   @property({ type: Boolean })
   accessor initialShowHistory = false
 
+  @property({ type: Boolean })
+  accessor initialRetake = false
+
+  @property({ type: Boolean })
+  accessor initialReview = false
+
   private async returnHome (): Promise<void> {
     const practice = this.renderRoot.querySelector<HTMLElement & { flushPendingSave: () => Promise<boolean> }>(
       'questionaire-english-practice'
@@ -74,6 +80,8 @@ export default class EnglishPracticeView extends WebComponent {
               .initialPromptText=${this.initialPromptText}
               .initialAttempt=${this.initialAttempt}
               .initialShowHistory=${this.initialShowHistory}
+              .initialRetake=${this.initialRetake}
+              .initialReview=${this.initialReview}
             ></questionaire-english-practice>
           `
           : html``}

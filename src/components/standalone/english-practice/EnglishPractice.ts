@@ -85,6 +85,9 @@ export default class EnglishPractice extends WebComponent {
   @property({ type: Boolean })
   accessor initialRetake = false
 
+  @property({ type: Boolean })
+  accessor initialReview = false
+
   @state()
   private accessor practiceType: EnglishPracticeType = 'paragraph'
 
@@ -158,6 +161,15 @@ export default class EnglishPractice extends WebComponent {
   private accessor sentenceWorkshopAttempt: SentenceWorkshopAttempt | undefined
 
   @state()
+  private accessor loadingSentenceWorkshop = false
+
+  @state()
+  private accessor workshopSaveError = ''
+
+  @state()
+  private accessor reviewError = ''
+
+  @state()
   private accessor historyFilter: 'all' | EnglishPracticeType = 'all'
 
   @state()
@@ -188,6 +200,11 @@ export default class EnglishPractice extends WebComponent {
   private draftDirty = false
   private draftLoadGeneration = 0
   private suggestedPromptId = ''
+  private workshopTimer?: ReturnType<typeof setTimeout>
+  private workshopProgress?: SentenceWorkshopAttempt
+  private workshopCheckpoint?: SentenceWorkshopAttempt
+  private workshopSave: Promise<boolean> = Promise.resolve(true)
+  private finishingWorkshop = false
 
   connectedCallback (): void {
     super.connectedCallback()
@@ -202,27 +219,17 @@ export default class EnglishPractice extends WebComponent {
     }
     this.selectedPromptId = this.initialPromptId || this.prompts[0].id
     this.peelDismissed = localStorage.getItem('english-peel-instructions-dismissed') === 'true'
+    if (this.initialReview) {
+      await this.reviewLatestAttempt()
+      return
+    }
     await this.loadCurrentDraft()
     if (this.initialRetake) {
       this.responseText = ''
       this.feedback = undefined
       this.draftStatus = 'Ready for a new attempt.'
     }
-    if (this.initialAttempt) {
-      this.practiceType = this.initialAttempt.practiceType
-      this.grade = this.initialAttempt.grade ?? 9
-      this.selectedPromptId = this.initialAttempt.promptId
-      if (this.initialAttempt.practiceType === 'essay' && this.initialAttempt.promptId === customEssayPromptId) {
-        this.customEssayPrompt = this.initialAttempt.prompt
-      }
-      if (this.initialAttempt.practiceType === 'paragraph' && this.initialAttempt.promptId === customParagraphPromptId) {
-        this.customParagraphPrompt = this.initialAttempt.prompt
-      }
-      this.feedbackAttempt = this.initialAttempt
-      this.feedback = this.initialAttempt.feedback
-      this.showHistory = false
-      await this.loadSentenceWorkshopForAttempt(this.initialAttempt)
-    }
+    if (this.initialAttempt) this.showSavedAttempt(this.initialAttempt)
     if (this.initialShowHistory && !this.initialAttempt) await this.showAttempts()
   }
 
@@ -250,6 +257,7 @@ export default class EnglishPractice extends WebComponent {
     if (this.draftTimer) clearTimeout(this.draftTimer)
     this.draftTimer = undefined
     this.draftLoadGeneration++
+    void this.flushWorkshopProgress()
   }
 
   private feedbackScore (feedback: EssayFeedback): number | undefined {
@@ -565,7 +573,8 @@ export default class EnglishPractice extends WebComponent {
     }
   }
 
-  private async flushPendingSave (): Promise<boolean> {
+  async flushPendingSave (): Promise<boolean> {
+    if (!await this.flushWorkshopProgress()) return false
     try {
       await this.flushDraft()
       if (this.pendingAttempt) await this.persistPendingAttempt()
@@ -628,11 +637,36 @@ export default class EnglishPractice extends WebComponent {
   private async loadSentenceWorkshopForAttempt (attempt: EnglishPracticeAttempt): Promise<void> {
     this.sentenceWorkshopAttempt = undefined
     if (!this.store || !this.user || !this.workspaceUrl) return
+    this.loadingSentenceWorkshop = true
     try {
       const attempts = await loadSentenceWorkshopAttempts(this.store, this.user, this.workspaceUrl, attempt)
-      this.sentenceWorkshopAttempt = attempts[0]
+      if (this.feedbackAttempt === attempt) this.sentenceWorkshopAttempt = attempts[0]
     } catch (error) {
-      this.error = `Unable to load Sentence Workshop feedback: ${error instanceof Error ? error.message : String(error)}`
+      if (this.feedbackAttempt === attempt) {
+        this.error = `Unable to load Sentence Workshop feedback: ${error instanceof Error ? error.message : String(error)}`
+      }
+    } finally {
+      if (this.feedbackAttempt === attempt) this.loadingSentenceWorkshop = false
+    }
+  }
+
+  private async reviewLatestAttempt (): Promise<void> {
+    this.loadingAttempts = true
+    try {
+      if (!this.store || !this.user || !this.workspaceUrl || !this.practiceResource) {
+        throw new Error('Your Pod is not ready to load this paragraph attempt.')
+      }
+      const resource = this.practiceResource
+      const attempts = await loadEnglishPracticeAttempts(this.store, this.user, this.workspaceUrl)
+      const attempt = attempts.find(attempt => attempt.practiceType === this.practiceType &&
+        (attempt.activity ? attempt.activity.equals(resource)
+          : attempt.promptId === this.selectedPromptId && attempt.prompt.trim() === this.initialPromptText.trim()))
+      if (!attempt) throw new Error('No saved attempt was found for this paragraph.')
+      this.showSavedAttempt(attempt)
+    } catch (error) {
+      this.reviewError = error instanceof Error ? error.message : String(error)
+    } finally {
+      this.loadingAttempts = false
     }
   }
 
@@ -689,6 +723,11 @@ export default class EnglishPractice extends WebComponent {
 
   private async continueAttempt (attempt: EnglishPracticeAttempt): Promise<void> {
     if (!await this.flushPendingSave()) return
+    this.showSavedAttempt(attempt)
+    if (attempt.practiceType === 'essay') this.scheduleDraftSave()
+  }
+
+  private showSavedAttempt (attempt: EnglishPracticeAttempt): void {
     this.practiceType = attempt.practiceType
     this.grade = attempt.grade ?? 9
     this.selectedPromptId = attempt.promptId
@@ -703,8 +742,7 @@ export default class EnglishPractice extends WebComponent {
     this.feedback = attempt.feedback
     this.showHistory = false
     this.reviewingSavedAttempt = true
-    void this.loadSentenceWorkshopForAttempt(attempt)
-    if (attempt.practiceType === 'essay') this.scheduleDraftSave()
+    if (attempt.practiceType === 'paragraph') void this.loadSentenceWorkshopForAttempt(attempt)
   }
 
   private get responseWordCount (): number {
@@ -751,31 +789,68 @@ export default class EnglishPractice extends WebComponent {
     this.responseText = ''
     this.feedback = undefined
     this.feedbackAttempt = undefined
+    this.sentenceWorkshopAttempt = undefined
+    this.loadingSentenceWorkshop = false
     this.scheduleDraftSave()
   }
 
   private openSentenceWorkshop (): void {
-    if (!this.feedbackAttempt) return
+    if (!this.feedbackAttempt || this.loadingSentenceWorkshop) return
+    this.workshopSaveError = ''
+    if (this.workshopCheckpoint?.sourceAttemptId === this.feedbackAttempt.id) {
+      this.sentenceWorkshopAttempt = this.workshopCheckpoint
+    }
     this.showSentenceWorkshop = true
   }
 
-  private async finishSentenceWorkshop (event: CustomEvent<SentenceWorkshopCompletedDetail>): Promise<void> {
-    try {
-      if (this.store && this.user && this.workspaceUrl && this.feedbackAttempt) {
-        await saveSentenceWorkshopAttempt(this.store, this.user, this.workspaceUrl, this.feedbackAttempt, {
-          id: `${Date.now()}`,
-          sourceAttemptId: this.feedbackAttempt.id,
-          originalParagraph: this.feedbackAttempt.response,
-          revisedParagraph: event.detail.paragraph,
-          selectedIndex: event.detail.selectedIndex,
-          sentences: event.detail.sentences,
-          ...(event.detail.linkReview ? { linkReview: event.detail.linkReview } : {}),
-          createdAt: new Date().toISOString()
-        })
+  private queueWorkshopProgress (detail: SentenceWorkshopCompletedDetail, immediate = false): void {
+    if (!this.feedbackAttempt) return
+    this.workshopProgress = {
+      id: this.workshopProgress?.id ?? this.sentenceWorkshopAttempt?.id ??
+        (this.workshopCheckpoint?.sourceAttemptId === this.feedbackAttempt.id ? this.workshopCheckpoint.id : crypto.randomUUID()),
+      sourceAttemptId: this.feedbackAttempt.id,
+      originalParagraph: this.feedbackAttempt.response,
+      revisedParagraph: detail.paragraph,
+      selectedIndex: detail.selectedIndex,
+      sentences: detail.sentences,
+      ...(detail.linkReview ? { linkReview: detail.linkReview } : {}),
+      createdAt: new Date().toISOString()
+    }
+    clearTimeout(this.workshopTimer)
+    if (immediate) void this.flushWorkshopProgress()
+    else this.workshopTimer = setTimeout(() => { void this.flushWorkshopProgress() }, 700)
+  }
+
+  private flushWorkshopProgress (): Promise<boolean> {
+    clearTimeout(this.workshopTimer)
+    const progress = this.workshopProgress
+    const source = this.feedbackAttempt
+    if (!progress || !source) return this.workshopSave
+    this.workshopProgress = undefined
+    this.workshopCheckpoint = progress
+    this.workshopSave = this.workshopSave.then(async () => {
+      try {
+        if (!this.store || !this.user || !this.workspaceUrl) throw new Error('Your Pod is not ready.')
+        await saveSentenceWorkshopAttempt(this.store, this.user, this.workspaceUrl, source, progress)
+        this.workshopSaveError = ''
+        return true
+      } catch (error) {
+        if (this.workshopCheckpoint === progress) this.workshopProgress ??= progress
+        this.workshopSaveError = `Unable to save Sentence Workshop progress: ${error instanceof Error ? error.message : String(error)}`
+        return false
       }
-    } catch (error) {
-      this.error = error instanceof Error ? error.message : 'Unable to save the Sentence Workshop attempt.'
-      return
+    })
+    return this.workshopSave
+  }
+
+  private async finishSentenceWorkshop (event: CustomEvent<SentenceWorkshopCompletedDetail>): Promise<void> {
+    if (this.finishingWorkshop) return
+    this.finishingWorkshop = true
+    try {
+      this.queueWorkshopProgress(event.detail)
+      if (!await this.flushPendingSave()) return
+    } finally {
+      this.finishingWorkshop = false
     }
     this.showSentenceWorkshop = false
     this.sentenceWorkshopAttempt = undefined
@@ -785,6 +860,14 @@ export default class EnglishPractice extends WebComponent {
     this.feedbackAttempt = undefined
     this.error = ''
     await this.assess()
+  }
+
+  private async leaveSentenceWorkshop (): Promise<void> {
+    if (this.finishingWorkshop || !await this.flushPendingSave()) return
+    if (this.workshopCheckpoint?.sourceAttemptId === this.feedbackAttempt?.id) {
+      this.sentenceWorkshopAttempt = this.workshopCheckpoint
+    }
+    this.showSentenceWorkshop = false
   }
 
   private async assess (): Promise<void> {
@@ -836,6 +919,7 @@ export default class EnglishPractice extends WebComponent {
         promptId: this.selectedPromptId,
         prompt: this.selectedPrompt.prompt,
         response,
+        ...(this.practiceResource ? { activity: this.practiceResource } : {}),
         feedback,
         createdAt: new Date().toISOString()
       }
@@ -1126,9 +1210,10 @@ export default class EnglishPractice extends WebComponent {
             Try again
           </button>
           ${this.feedbackAttempt ? html`
-            <button type="button" class="english-practice-history-button" ?disabled=${this.loading}
+            <button type="button" class="english-practice-history-button" ?disabled=${this.loading || this.loadingSentenceWorkshop}
               @click=${this.openSentenceWorkshop}>
-              ${this.sentenceWorkshopAttempt ? 'Review sentence workshop' : 'Analyze sentences'}
+              ${this.loadingSentenceWorkshop ? 'Loading sentence workshop…'
+                : this.sentenceWorkshopAttempt ? 'Resume sentence workshop' : 'Analyze sentences'}
             </button>
           ` : nothing}
         </section>
@@ -1370,14 +1455,23 @@ export default class EnglishPractice extends WebComponent {
           : this.showHistory
             ? this.renderHistoryModule('history')
           : this.practiceType === 'paragraph'
-            ? (showWorkshop
-                ? html`<questionaire-sentence-workshop
+            ? (this.initialReview && (this.loadingAttempts || this.reviewError)
+                ? html`<p role=${this.loadingAttempts ? 'status' : 'alert'}>${this.loadingAttempts ? 'Loading your last paragraph attempt…' : this.reviewError}</p>`
+                : showWorkshop
+                ? html`
+                  ${this.workshopSaveError ? html`<p class="english-practice-error" role="alert">${this.workshopSaveError}</p>` : nothing}
+                  <button type="button" class="english-practice-history-button" @click=${this.leaveSentenceWorkshop}>Back to paragraph feedback</button>
+                  <questionaire-sentence-workshop
                     .endpoint=${this.endpoint}
                     .paragraph=${feedbackAttempt.response}
                     .assignment=${feedbackAttempt.prompt}
                     .grade=${this.grade}
                     .paragraphFeedback=${this.feedback}
                     .initialAttempt=${this.sentenceWorkshopAttempt}
+                    @questionaire-sentence-workshop-progress=${(event: CustomEvent<SentenceWorkshopCompletedDetail>) =>
+                      this.queueWorkshopProgress(event.detail)}
+                    @questionaire-sentence-workshop-reviewed=${(event: CustomEvent<SentenceWorkshopCompletedDetail>) =>
+                      this.queueWorkshopProgress(event.detail, true)}
                     @questionaire-sentence-workshop-completed=${(event: CustomEvent<SentenceWorkshopCompletedDetail>) =>
                       { void this.finishSentenceWorkshop(event) }}
                   ></questionaire-sentence-workshop>`

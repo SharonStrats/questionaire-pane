@@ -637,7 +637,8 @@ async function openStudyModuleResource (me: NamedNode, detail: OpenStudyModuleSt
       undefined,
       resource
     ) ?? step.title
-    await renderEnglishPractice(me, practice.practiceType, practice.promptId, prompt, undefined, undefined, false, resource)
+    await renderEnglishPractice(me, practice.practiceType, practice.promptId, prompt, undefined, undefined, false,
+      resource, retake, practice.practiceType === 'paragraph' && isComplete(step) && !retake)
     if (app.currentViewKey !== 'english-practice') throw new Error('Unable to open the writing activity.')
     trackCompletion(resource)
     return
@@ -662,7 +663,8 @@ async function openStudyModuleResource (me: NamedNode, detail: OpenStudyModuleSt
         if (type !== 'paragraph' && type !== 'essay') throw new Error('This writing practice has an invalid activity type.')
         const prompt = store.anyValue(subject, quizVocabulary('prompt'), undefined, document) ?? ''
         await renderEnglishPractice(me, type, type === 'paragraph' ? 'custom-paragraph' : 'custom',
-          prompt, new URL('.', document.uri).href, undefined, false, document, retake)
+          prompt, new URL('.', document.uri).href, undefined, false, document, retake,
+          type === 'paragraph' && isComplete(step) && !retake)
         if (app.currentViewKey !== 'english-practice') throw new Error('Unable to open the writing activity.')
         trackCompletion(document)
         return
@@ -846,7 +848,8 @@ async function renderEnglishPractice (
   initialAttempt?: EnglishPracticeAttempt,
   initialShowHistory = false,
   practiceResource?: NamedNode,
-  initialRetake = false
+  initialRetake = false,
+  initialReview = false
 ): Promise<void> {
   const workspaceUrl = practiceFolderUrl ?? await ensureQuestionnaireWorkspaceWithConsent(me)
   if (!workspaceUrl) {
@@ -875,6 +878,7 @@ async function renderEnglishPractice (
         .initialAttempt=${initialAttempt}
         .initialShowHistory=${initialShowHistory}
         .initialRetake=${initialRetake}
+        .initialReview=${initialReview}
       ></questionaire-standalone-english-practice>
     `,
     app.currentViewKey === 'library'

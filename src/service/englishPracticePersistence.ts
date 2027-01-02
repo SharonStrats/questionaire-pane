@@ -33,6 +33,7 @@ export interface EnglishPracticeAttempt {
   promptId: string
   prompt: string
   response: string
+  activity?: NamedNode
   feedback: EssayFeedback
   createdAt: string
 }
@@ -492,6 +493,7 @@ export async function saveEnglishPracticeAttempt (
       target.add(root, quiz('promptId'), literal(attempt.promptId), document)
       target.add(root, quiz('prompt'), literal(attempt.prompt), document)
       target.add(root, quiz('response'), literal(attempt.response), document)
+      if (attempt.activity) target.add(root, dct('source'), attempt.activity, document)
       target.add(root, quiz('feedback'), literal(JSON.stringify(attempt.feedback)), document)
       target.add(root, quiz('createdAt'), literal(attempt.createdAt), document)
     })
@@ -550,7 +552,7 @@ export async function saveSentenceWorkshopAttempt (
           target.add(resource, quiz('linkAssessment'), literal(JSON.stringify(attempt.linkReview.assessment)), document)
         }
       }
-    }, true)
+    })
   })
 }
 
@@ -579,7 +581,9 @@ export async function loadSentenceWorkshopAttempts (
     const selectedIndexValue = store.anyValue(subject, quiz('selectedIndex'), undefined, document)
     const selectedIndex = selectedIndexValue === undefined ? undefined : Number(selectedIndexValue)
     const createdAt = requiredLiteral(store, subject, 'createdAt', document)
-    const id = document.uri.split('/').pop()?.replace(/\.ttl$/, '') ?? ''
+    const filename = document.uri.split('/').pop() ?? ''
+    const prefix = `${sourceAttempt.id}-`
+    const id = filename.startsWith(prefix) && filename.endsWith('.ttl') ? filename.slice(prefix.length, -4) : ''
     const sentences = store.each(subject, quiz('sentence'), undefined, document).map(resource => {
       const position = Number(requiredLiteral(store, resource as NamedNode | BlankNode, 'sentencePosition', document))
       const originalText = requiredLiteral(store, resource as NamedNode | BlankNode, 'originalText', document)
@@ -659,6 +663,7 @@ export async function loadEnglishPracticeAttempts (
     const promptId = requiredLiteral(store, subject, 'promptId', document)
     const prompt = requiredLiteral(store, subject, 'prompt', document)
     const response = requiredLiteral(store, subject, 'response', document)
+    const activity = store.any(subject, dct('source'), undefined, document)
     const serializedFeedback = requiredLiteral(store, subject, 'feedback', document)
     const createdAt = requiredLiteral(store, subject, 'createdAt', document)
     if (!isEnglishPracticeType(practiceType) || !validGrade(grade)) throw new Error('Invalid English practice metadata.')
@@ -676,7 +681,8 @@ export async function loadEnglishPracticeAttempts (
     return {
       id, practiceType, promptId,
       ...(grade === undefined ? {} : { grade }),
-      prompt, response, feedback, createdAt
+      prompt, response, feedback, createdAt,
+      ...(activity?.termType === 'NamedNode' ? { activity } : {})
     }
   }))).filter((attempt): attempt is EnglishPracticeAttempt => attempt !== undefined)
   return results.sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt))
